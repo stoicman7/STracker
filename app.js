@@ -2234,6 +2234,14 @@ function getCriteria() {
       let detail = outcome.status === "rejected"
         ? String(outcome.reason && outcome.reason.message || outcome.reason || "Request failed")
         : "";
+      const configuredLimit =
+        name === "Europe PMC" || name === "PubMed" ? 500 :
+        ["Semantic Scholar", "Crossref", "arXiv", "bioRxiv", "medRxiv", "DOAJ"].includes(name) ? 100 :
+        null;
+      if (configuredLimit && count !== null && count >= configuredLimit) {
+        status = "Limit reached";
+        detail = "Returned the configured per-request maximum (" + configuredLimit + "). Pagination is not implemented; additional records may exist.";
+      }
       if (name === "CORE" && !CORE_API_KEY) {
         status = "Not configured";
         detail = "Requires a free CORE API key.";
@@ -2587,6 +2595,27 @@ function getCriteria() {
   }
 
 
+  async function fetchResponseWithTimeout(
+    url,
+    options = {},
+    timeoutMs = SOURCE_REQUEST_TIMEOUT_MS
+  ) {
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      return await fetch(url, {
+        ...options,
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+
+  }
+
+
   // ==========================================
   // SHARED QUERY TRANSLATION
   // ------------------------------------------
@@ -2653,7 +2682,7 @@ function getCriteria() {
 
 
     const response =
-      await fetch(url);
+      await fetchResponseWithTimeout(url);
 
 
     if (!response.ok) {
@@ -2891,7 +2920,7 @@ function getCriteria() {
 
 
     const searchResponse =
-      await fetch(searchUrl);
+      await fetchResponseWithTimeout(searchUrl);
 
 
     if (!searchResponse.ok) {
@@ -2972,7 +3001,7 @@ function getCriteria() {
 
 
       const summaryResponse =
-        await fetch(summaryUrl);
+        await fetchResponseWithTimeout(summaryUrl);
 
 
       if (!summaryResponse.ok) {
@@ -6380,6 +6409,15 @@ function matchesAdvancedCriteria(
         tracker.totalNewPapers || 0
       ) +
       newPapers.length;
+
+    window.dispatchEvent(new CustomEvent("stracker:tracker-check", {
+      detail: {
+        newCount: newPapers.length,
+        totalCount: allPapers.length,
+        trackerLabel: getTrackerShortLabel(tracker),
+        checkedAt: tracker.lastChecked
+      }
+    }));
 
 
     return {
