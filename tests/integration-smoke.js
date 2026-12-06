@@ -63,8 +63,8 @@ for (const token of [
 assert.ok(!workbench.includes("Keyword coverage"), "Misleading keyword coverage text must not appear on result cards.");
 assert.ok(!workbench.includes("function relevance("), "Result sorting must not depend on a synthetic relevance score.");
 assert.ok(workbench.includes("const disabled=citationTotal===0") && workbench.includes("if(option.disabled!==disabled)option.disabled=disabled"), "Most cited must be unavailable when no citation counts are present.");
-assert.ok(workbench.includes('if(aCount===null&&bCount!==null)return 1'), "Records without citation counts must sort after records with counts.");
-assert.ok(workbench.includes('return a.sourceIndex-b.sourceIndex'), "Search order must restore the original result order.");
+assert.ok(workbench.includes("if (aCount === null && bCount !== null) return 1;"), "Records without citation counts must sort after records with counts.");
+assert.ok(workbench.includes("return a.sourceIndex - b.sourceIndex;"), "Search order must restore the original result order.");
 
 assert.ok(workbench.includes("if(option.textContent!==label)option.textContent=label"), "Sort option text updates must be idempotent inside the results MutationObserver.");
 assert.ok(workbench.includes("if(option.disabled!==disabled)option.disabled=disabled"), "Sort option state should only be changed when necessary.");
