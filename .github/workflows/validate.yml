@@ -6,6 +6,7 @@ on:
       - feature/research-workbench
       - feature/sidebar-favorites
       - feature/analytics-interface-polish
+      - fix/results-sorting-and-keyword-display
   pull_request:
   workflow_dispatch:
 
