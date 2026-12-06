@@ -16,7 +16,7 @@
   const urlOf = p => p && (p.primary_location && p.primary_location.landing_page_url || p.url || (doiOf(p) ? "https://doi.org/" + doiOf(p) : "")) || "";
   const keyOf = p => doiOf(p) ? "doi:" + doiOf(p).toLowerCase() : p && p.pmid ? "pmid:" + p.pmid : p && p.id || "title:" + norm(p && p.title) + "|" + String(dateOf(p)).slice(0,4);
   const fresh = () => ({schemaVersion:VERSION,library:[],collections:[{id:"inbox",name:"Inbox"}],reviews:[],history:[],preferences:{autoCheckMinutes:0,lastAutoCheck:0,nextTracker:0,notifications:false}});
-  let data = fresh(), activeTab = "library", activeReview = null, searchResults = [], diagnostics = [], searchMeta = null;
+  let data = fresh(), activeTab = null, activeReview = null, searchResults = [], diagnostics = [], searchMeta = null;
 
   function toast(msg) {
     let el = $("#swaToast");
@@ -79,6 +79,31 @@
     if (found) { found.paper = p; found.updatedAt = new Date().toISOString(); }
     else data.library.unshift({key,paper:p,savedAt:new Date().toISOString(),status:"unread",tags:[],collectionIds:["inbox"],notes:"",important:false});
     save(); toast("Saved to My Library."); render();
+  }
+  function toggleFavorite(p) {
+    if (!p || !p.title) return;
+    const key = keyOf(p);
+    let entry = libraryEntry(key);
+    if (!entry) {
+      entry = {key,paper:p,savedAt:new Date().toISOString(),status:"unread",tags:[],collectionIds:["inbox"],notes:"",important:false,favorite:true};
+      data.library.unshift(entry);
+    } else {
+      entry.paper = p;
+      entry.favorite = !Boolean(entry.favorite);
+      entry.updatedAt = new Date().toISOString();
+    }
+    save();
+    updateFavoriteButtons(key, Boolean(entry.favorite));
+    toast(entry.favorite ? "Added to Favorites and saved to My Library." : "Removed from Favorites. The paper remains in My Library.");
+    if (activeTab === "favorites" || activeTab === "library") render();
+  }
+  function updateFavoriteButtons(key, favorite) {
+    $('[data-action="toggle-favorite"]').forEach(button => {
+      if (button.dataset.key !== key) return;
+      button.textContent = favorite ? "★ Favorited" : "☆ Favorite";
+      button.classList.toggle("is-favorite", favorite);
+      button.setAttribute("aria-pressed", favorite ? "true" : "false");
+    });
   }
   function createReview() {
     const title = prompt("Review project title:");
@@ -160,35 +185,80 @@
     s.textContent=[
       ".swa-section{margin:24px 0}.swa-head,.swa-line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.swa-head p,.swa-muted{font-size:12px;color:var(--ink-muted)}",
       ".swa-tabs{display:flex;gap:7px;overflow-x:auto;border-bottom:1px solid var(--line);padding:10px 0 13px;margin:8px 0 16px}.swa-tab,.swa-btn{border:1px solid var(--line-strong)!important;background:var(--paper-raised)!important;color:var(--ink-soft)!important;border-radius:6px!important;padding:8px 11px!important;font-size:12px!important;white-space:nowrap;cursor:pointer}.swa-tab.active,.swa-btn.primary{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important}",
+      "body.swa-app-shell{padding-left:238px}#swaSidebar{position:fixed;z-index:1200;inset:0 auto 0 0;width:238px;height:100vh;overflow-y:auto;background:var(--band-ink);color:#eee5dd;padding:22px 14px;box-sizing:border-box;border-right:1px solid rgba(255,255,255,.08);font-family:var(--font-body)}.swa-side-brand{display:flex;align-items:center;gap:11px;padding:6px 8px 23px;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:18px}.swa-brand-mark{width:34px;height:34px;display:grid;place-items:center;border-radius:8px;background:var(--accent);color:#fff;font-family:var(--font-display);font-size:21px;font-weight:700}.swa-side-brand strong{display:block;color:#fff;font-family:var(--font-display);font-size:19px}.swa-side-brand small{display:block;margin-top:2px;color:#b9a99e;font:10px var(--font-mono);letter-spacing:.12em}.swa-side-label{margin:19px 9px 7px;color:#a9978c;font:10px var(--font-mono);letter-spacing:.13em;text-transform:uppercase}.swa-side-link{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:10px 11px!important;margin:2px 0;border:1px solid transparent!important;border-radius:7px!important;background:transparent!important;color:#d8ccc3!important;font-size:13px!important;font-weight:500!important;white-space:normal}.swa-side-link:hover{background:rgba(255,255,255,.07)!important;color:#fff!important}.swa-side-link.active{background:rgba(149,6,6,.28)!important;border-color:rgba(224,104,90,.22)!important;color:#fff!important}.swa-side-count{min-width:21px;padding:2px 6px;border-radius:12px;background:rgba(255,255,255,.1);color:#d9c9bf;text-align:center;font:10px var(--font-mono)}.swa-side-link.active .swa-side-count{background:var(--accent);color:#fff}.swa-side-divider{height:1px;background:rgba(255,255,255,.12);margin:14px 7px}.swa-menu-toggle{display:none;position:fixed;z-index:1202;top:12px;left:12px;padding:9px 12px!important;background:var(--band-ink)!important;border:1px solid rgba(255,255,255,.2)!important;color:#fff!important;border-radius:7px!important;font-size:12px!important}.swa-sidebar-backdrop{display:none}.swa-workspace-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--line)}.swa-workspace-head h2{margin:0;font-size:23px}.swa-close-workspace{padding:6px 10px!important;background:transparent!important;color:var(--ink-muted)!important;border:1px solid var(--line-strong)!important}.swa-fav-btn.is-favorite{background:var(--accent-tint)!important;border-color:var(--accent-tint-strong)!important;color:var(--accent-dark)!important;font-weight:700!important}.swa-result-actions .swa-btn{min-height:34px}#researchWorkbench[hidden]{display:none!important}",
       ".swa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.swa-stat,.swa-item{background:var(--paper-raised);border:1px solid var(--line);border-radius:8px;padding:12px;margin:9px 0}.swa-stat{background:var(--paper-sunken)}.swa-stat strong{font-size:22px;display:block}.swa-stat span,.swa-label{font-size:11px;color:var(--ink-muted)}",
       ".swa-item h3{font-size:14px;line-height:1.4;margin:4px 0}.swa-item p{font-size:12px;color:var(--ink-muted);line-height:1.5;margin:5px 0}.swa-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.swa-field{display:grid;gap:5px;margin:9px 0}.swa-field label{font-size:11px;color:var(--ink-muted)}.swa-input,.swa-select,.swa-textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line-strong);border-radius:6px;background:var(--paper-raised);color:var(--ink);font:inherit;font-size:13px}.swa-textarea{min-height:75px;resize:vertical}",
       ".swa-empty{border:1px dashed var(--line-strong);border-radius:8px;padding:20px;text-align:center;color:var(--ink-muted);font-size:12px}.swa-pill{font-size:10px;border:1px solid var(--line);border-radius:20px;padding:3px 7px;margin:2px;display:inline-block;color:var(--ink-muted)}.swa-table{width:100%;border-collapse:collapse;font-size:12px}.swa-table td,.swa-table th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}.swa-table th{color:var(--ink-muted)}",
       ".swa-chart{height:150px;display:flex;align-items:flex-end;gap:6px;border-bottom:1px solid var(--line);padding:8px 0}.swa-bar{flex:1;min-width:18px;text-align:center;font-size:10px;color:var(--ink-muted)}.swa-bar i{display:block;max-width:34px;margin:0 auto 5px;background:var(--accent);border-radius:4px 4px 0 0;min-height:2px}",
       ".swa-modal{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.58);display:flex;align-items:center;justify-content:center;padding:12px}.swa-modal[hidden]{display:none}.swa-dialog{background:var(--paper-raised);color:var(--ink);border:1px solid var(--line-strong);border-radius:11px;padding:20px;max-width:740px;width:100%;max-height:90vh;overflow:auto}.swa-dialog h2{font-size:18px;line-height:1.4}.swa-abstract{white-space:pre-wrap;font-size:13px;line-height:1.65;max-height:300px;overflow:auto;color:var(--ink-soft)}.swa-toast{position:fixed;z-index:11000;bottom:18px;left:50%;transform:translate(-50%,12px);opacity:0;pointer-events:none;background:var(--ink);color:var(--paper);padding:10px 14px;border-radius:7px;font-size:12px;max-width:90vw;transition:.2s}.swa-toast.show{opacity:1;transform:translate(-50%,0)}.swa-result-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.swa-match{background:var(--paper-sunken);padding:7px 9px;border-radius:5px;margin-top:8px;font-size:11px;color:var(--ink-muted)}.swa-progress{height:7px;background:var(--paper-sunken);border-radius:9px;overflow:hidden}.swa-progress span{display:block;height:100%;background:var(--accent)}",
-      "@media(max-width:650px){.swa-grid{grid-template-columns:1fr}.swa-dialog{padding:14px;max-height:94vh}.swa-tabs{margin-right:-4px}.swa-result-actions .swa-btn{flex:1}}"
+      "@media(max-width:850px){body.swa-app-shell{padding-left:0}#swaSidebar{transform:translateX(-105%);transition:transform .22s ease;box-shadow:12px 0 35px rgba(0,0,0,.2)}body.swa-sidebar-open #swaSidebar{transform:translateX(0)}.swa-sidebar-backdrop{position:fixed;z-index:1199;inset:0;background:rgba(20,14,11,.48)}body.swa-sidebar-open .swa-sidebar-backdrop{display:block}.swa-menu-toggle{display:inline-flex}main{padding:30px 14px 44px}.swa-result-actions .swa-btn{flex:1}}",
+      "@media(min-width:851px){.swa-menu-toggle{display:none}}",
+      "@media(max-width:650px){.swa-grid{grid-template-columns:1fr}.swa-dialog{padding:14px;max-height:94vh}.swa-result-actions .swa-btn{flex:1}.swa-workspace-head h2{font-size:20px}}"
     ].join(""); document.head.appendChild(s);
   }
   function mount() {
     if ($("#researchWorkbench")) return;
-    const anchor=$("#trackedTopics"); if (!anchor) return;
-    const section=document.createElement("section"); section.id="researchWorkbench"; section.className="card swa-section";
-    section.innerHTML='<div class="swa-head"><div><div class="section-eyebrow">Research workspace</div><h2>Research Workbench</h2><p>Organize papers, conduct literature reviews and inspect search coverage. Personal data stays in this browser.</p></div><div class="swa-actions"><button class="swa-btn" data-action="backup">Export backup</button><button class="swa-btn" data-action="import">Import backup</button><input hidden id="swaImport" type="file" accept=".json,application/json"></div></div><nav class="swa-tabs"><button class="swa-tab active" data-tab="library">My Library</button><button class="swa-tab" data-tab="reviews">Literature Reviews</button><button class="swa-tab" data-tab="history">Search History</button><button class="swa-tab" data-tab="analytics">Analytics</button><button class="swa-tab" data-tab="sources">Source Diagnostics</button><button class="swa-tab" data-tab="settings">Data & Monitoring</button></nav><div id="swaPanel"></div>';
+    const anchor=$("#results") || $("#trackedTopics"); if (!anchor) return;
+    document.body.classList.add("swa-app-shell");
+    const sidebar=document.createElement("aside");
+    sidebar.id="swaSidebar";
+    sidebar.setAttribute("aria-label","Main navigation");
+    sidebar.innerHTML='<div class="swa-side-brand"><span class="swa-brand-mark">S</span><div><strong>STracker</strong><small>RESEARCH DESK</small></div></div><div class="swa-side-label">Discovery</div><button class="swa-side-link" type="button" data-scroll="#searchInput">Search papers</button><button class="swa-side-link" type="button" data-scroll="#advancedTrackButton">Track a topic</button><button class="swa-side-link" type="button" data-scroll="#results">Search results</button><div class="swa-side-divider"></div><div class="swa-side-label">Your workspace</div><button class="swa-side-link" type="button" data-tab="favorites">Favorites <span class="swa-side-count" data-count="favorites">0</span></button><button class="swa-side-link" type="button" data-tab="library">My Library <span class="swa-side-count" data-count="library">0</span></button><button class="swa-side-link" type="button" data-tab="reviews">Literature Reviews <span class="swa-side-count" data-count="reviews">0</span></button><button class="swa-side-link" type="button" data-tab="history">Search History <span class="swa-side-count" data-count="history">0</span></button><div class="swa-side-divider"></div><div class="swa-side-label">Analysis & settings</div><button class="swa-side-link" type="button" data-tab="analytics">Analytics</button><button class="swa-side-link" type="button" data-tab="sources">Source Diagnostics</button><button class="swa-side-link" type="button" data-tab="settings">Settings & Backup</button>';
+    document.body.appendChild(sidebar);
+    const backdrop=document.createElement("div"); backdrop.id="swaSidebarBackdrop"; backdrop.className="swa-sidebar-backdrop"; document.body.appendChild(backdrop);
+    const menu=document.createElement("button"); menu.type="button"; menu.className="swa-menu-toggle"; menu.textContent="Menu"; menu.setAttribute("aria-label","Open navigation"); menu.setAttribute("aria-expanded","false"); document.body.appendChild(menu);
+    menu.addEventListener("click",()=>{const open=document.body.classList.toggle("swa-sidebar-open");menu.setAttribute("aria-expanded",open?"true":"false");});
+    backdrop.addEventListener("click",closeMobileSidebar);
+    sidebar.addEventListener("click",ev=>{
+      const link=ev.target.closest("[data-scroll]");
+      if(!link)return;
+      const target=$(link.dataset.scroll);
+      if(target){target.scrollIntoView({behavior:"smooth",block:"start"});if(target.id==="searchInput")target.focus({preventScroll:true});}
+      $$(".swa-side-link",sidebar).forEach(x=>x.classList.toggle("active",x===link));
+      closeMobileSidebar();
+    });
+    const section=document.createElement("section"); section.id="researchWorkbench"; section.className="card swa-section"; section.hidden=true;
+    section.innerHTML='<div class="swa-workspace-head"><div><div class="section-eyebrow">Workspace</div><h2 id="swaTitle">Favorites</h2></div><button class="swa-btn swa-close-workspace" type="button" data-action="close-workspace" aria-label="Close workspace">Close</button></div><div id="swaPanel"></div><input hidden id="swaImport" type="file" accept=".json,application/json">';
     anchor.insertAdjacentElement("afterend",section);
     const modal=document.createElement("div"); modal.id="swaModal"; modal.className="swa-modal"; modal.hidden=true; modal.innerHTML='<div class="swa-dialog"><div class="swa-line"><div id="swaModalContent"></div><button class="swa-btn" data-action="close">Close</button></div></div>'; document.body.appendChild(modal);
+    updateSidebarCounts();
     render();
   }
-  function setTab(t) { activeTab=t; activeReview=null; $$(".swa-tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===t)); render(); }
-  function render() {
-    const p=$("#swaPanel"); if(!p)return;
-    $$(".swa-tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===activeTab));
-    ({library:renderLibrary,reviews:renderReviews,history:renderHistory,analytics:renderAnalytics,sources:renderSources,settings:renderSettings}[activeTab]||renderLibrary)(p);
+  function closeMobileSidebar() {
+    document.body.classList.remove("swa-sidebar-open");
+    const menu=$(".swa-menu-toggle"); if(menu)menu.setAttribute("aria-expanded","false");
   }
-  function renderLibrary(panel) {
-    const q=window.swaLibraryQuery||"", items=data.library.filter(e=>!q||[e.paper.title,authorsOf(e.paper),e.notes,(e.tags||[]).join(" ")].join(" ").toLowerCase().includes(q.toLowerCase()));
+  function updateSidebarCounts() {
+    const counts={favorites:data.library.filter(e=>e.favorite).length,library:data.library.length,reviews:data.reviews.length,history:data.history.length};
+    Object.keys(counts).forEach(key=>{const el=$('[data-count="'+key+'"]');if(el)el.textContent=String(counts[key]);});
+  }
+  function setTab(t) {
+    activeTab=t; activeReview=null;
+    render();
+    closeMobileSidebar();
+    const section=$("#researchWorkbench");
+    if(section)section.scrollIntoView({behavior:"smooth",block:"start"});
+  }
+  function render() {
+    const section=$("#researchWorkbench"), p=$("#swaPanel");
+    if(!section||!p)return;
+    updateSidebarCounts();
+    $$("#swaSidebar [data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===activeTab));
+    if(!activeTab){section.hidden=true;return;}
+    section.hidden=false;
+    const titles={favorites:"Favorites",library:"My Library",reviews:"Literature Reviews",history:"Search History",analytics:"Analytics",sources:"Source Diagnostics",settings:"Settings & Backup"};
+    const title=$("#swaTitle"); if(title)title.textContent=titles[activeTab]||"Workspace";
+    const views={favorites:p=>renderLibrary(p,true),library:p=>renderLibrary(p,false),reviews:renderReviews,history:renderHistory,analytics:renderAnalytics,sources:renderSources,settings:renderSettings};
+    (views[activeTab]||views.favorites)(p);
+  }
+  function renderLibrary(panel, favoritesOnly) {
+    const q=window.swaLibraryQuery||"", base=favoritesOnly?data.library.filter(e=>e.favorite):data.library;
+    const items=base.filter(e=>!q||[e.paper.title,authorsOf(e.paper),e.notes,(e.tags||[]).join(" ")].join(" ").toLowerCase().includes(q.toLowerCase()));
     const collectionOptions=data.collections.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join("");
-    panel.innerHTML='<div class="swa-line"><strong>'+data.library.length+' saved papers</strong><div class="swa-actions"><button class="swa-btn" data-action="collection">New collection</button><button class="swa-btn" data-action="lib-ris">RIS</button><button class="swa-btn" data-action="lib-bib">BibTeX</button><button class="swa-btn" data-action="lib-csv">CSV</button></div></div><div class="swa-field"><label>Search your library</label><input class="swa-input" id="swaLibSearch" placeholder="Title, author, tag or note" value="'+esc(q)+'"></div>'+(items.length?items.map(e=>'<article class="swa-item"><div class="swa-line"><span class="swa-pill">'+esc(e.status||"unread")+(e.important?" · important":"")+'</span><span class="swa-muted">'+esc(String(dateOf(e.paper)).slice(0,4)||"Date unavailable")+'</span></div><h3>'+esc(e.paper.title)+'</h3><p>'+esc(authorsOf(e.paper))+' · '+esc(journalOf(e.paper))+'</p><p>'+esc(e.notes||"No personal notes yet.")+'</p><div>'+(e.tags||[]).map(t=>'<span class="swa-pill">'+esc(t)+'</span>').join("")+'</div><div class="swa-actions"><button class="swa-btn" data-action="detail-key" data-key="'+esc(e.key)+'">Details & notes</button><select class="swa-select" style="max-width:130px" data-status="'+esc(e.key)+'"><option value="unread">Unread</option><option value="reading">Reading</option><option value="read">Read</option><option value="important">Important</option></select><select class="swa-select" style="max-width:160px" data-collection="'+esc(e.key)+'"><option value="">Move to collection</option>'+collectionOptions+'</select><button class="swa-btn" data-action="tag" data-key="'+esc(e.key)+'">Edit tags</button><button class="swa-btn" data-action="remove-lib" data-key="'+esc(e.key)+'">Remove</button></div></article>').join(""):'<div class="swa-empty">Your library is empty. Save papers directly from search results.</div>');
+    const empty=favoritesOnly?'No favorites yet. Use the ☆ Favorite button on any search result. Favoriting also saves the paper to My Library.':'Your library is empty. Save a paper from its details panel or add it to Favorites.';
+    panel.innerHTML='<div class="swa-line"><strong>'+items.length+' '+(favoritesOnly?"favorite papers":"saved papers")+'</strong><div class="swa-actions"><button class="swa-btn" data-action="collection">New collection</button><button class="swa-btn" data-action="lib-ris">RIS</button><button class="swa-btn" data-action="lib-bib">BibTeX</button><button class="swa-btn" data-action="lib-csv">CSV</button></div></div><div class="swa-field"><label>Search '+(favoritesOnly?"favorites":"your library")+'</label><input class="swa-input" id="swaLibSearch" placeholder="Title, author, tag or note" value="'+esc(q)+'"></div>'+(items.length?items.map(e=>'<article class="swa-item"><div class="swa-line"><span class="swa-pill">'+esc(e.status||"unread")+(e.important?" · important":"")+'</span><span class="swa-muted">'+esc(String(dateOf(e.paper)).slice(0,4)||"Date unavailable")+'</span></div><h3>'+esc(e.paper.title)+'</h3><p>'+esc(authorsOf(e.paper))+' · '+esc(journalOf(e.paper))+'</p><p>'+esc(e.notes||"No personal notes yet.")+'</p><div>'+(e.tags||[]).map(t=>'<span class="swa-pill">'+esc(t)+'</span>').join("")+'</div><div class="swa-actions"><button class="swa-btn" data-action="detail-key" data-key="'+esc(e.key)+'">Details & notes</button><button class="swa-btn swa-fav-btn'+(e.favorite?' is-favorite':'')+'" data-action="toggle-favorite" data-key="'+esc(e.key)+'" aria-pressed="'+(e.favorite?'true':'false')+'">'+(e.favorite?'★ Favorited':'☆ Favorite')+'</button><select class="swa-select" style="max-width:130px" data-status="'+esc(e.key)+'"><option value="unread">Unread</option><option value="reading">Reading</option><option value="read">Read</option><option value="important">Important</option></select><select class="swa-select" style="max-width:160px" data-collection="'+esc(e.key)+'"><option value="">Move to collection</option>'+collectionOptions+'</select><button class="swa-btn" data-action="tag" data-key="'+esc(e.key)+'">Edit tags</button><button class="swa-btn" data-action="remove-lib" data-key="'+esc(e.key)+'">Remove</button></div></article>').join(""):'<div class="swa-empty">'+empty+'</div>');
     items.forEach(e=>{
-      const s=$('[data-status="'+CSS.escape(e.key)+'"]',panel);if(s)s.value=e.status||"unread";
+      const st=$('[data-status="'+CSS.escape(e.key)+'"]',panel);if(st)st.value=e.status||"unread";
       const c=$('[data-collection="'+CSS.escape(e.key)+'"]',panel);if(c)c.value=(e.collectionIds||[])[0]||"";
     });
   }
@@ -247,7 +317,8 @@
       reason.textContent=score.total?"Keyword coverage "+score.score+"% · "+(score.why.slice(0,4).join(" · ")||"No selected term found in inspected fields."):"No field-level keyword coverage available for this quick search.";
       card.appendChild(reason);
       const actions=document.createElement("div");actions.className="swa-result-actions";
-      actions.innerHTML='<button class="swa-btn" data-action="details" data-index="'+papers.indexOf(p)+'">Paper details</button><button class="swa-btn" data-action="save-paper" data-index="'+papers.indexOf(p)+'">Save to library</button><button class="swa-btn" data-action="review-paper" data-index="'+papers.indexOf(p)+'">Add to review</button>';
+      const entry=libraryEntry(keyOf(p)),isFavorite=Boolean(entry&&entry.favorite),paperIndex=papers.indexOf(p),paperKey=keyOf(p);
+      actions.innerHTML='<button class="swa-btn swa-fav-btn'+(isFavorite?" is-favorite":"")+'" data-action="toggle-favorite" data-index="'+paperIndex+'" data-key="'+esc(paperKey)+'" aria-pressed="'+(isFavorite?"true":"false")+'">'+(isFavorite?"★ Favorited":"☆ Favorite")+'</button><button class="swa-btn" data-action="details" data-index="'+paperIndex+'">Paper details</button><button class="swa-btn" data-action="review-paper" data-index="'+paperIndex+'">Add to review</button>';
       card.appendChild(actions);
     });
     const head=$("#results .card:first-child");
@@ -263,7 +334,7 @@
   }
   function onResults(ev) {
     const d=ev.detail||{};searchResults=d.papers||[];searchMeta=d.searchMeta||window.STrackerCurrentSearch||null;
-    storeHistory(d);
+    storeHistory(d); updateSidebarCounts();
     setTimeout(()=>{decorate();if(activeTab==="analytics"||activeTab==="sources")render();},0);
   }
   function exportReview(r) {
@@ -306,12 +377,12 @@
   }
   function bind() {
     const root=$("#researchWorkbench");if(!root)return;
-    root.addEventListener("click",ev=>{
+    document.addEventListener("click",ev=>{
       const tab=ev.target.closest("[data-tab]");if(tab){setTab(tab.dataset.tab);return;}
       const b=ev.target.closest("[data-action]");if(!b)return;
       const a=b.dataset.action,id=b.dataset.id,key=b.dataset.key,idx=Number(b.dataset.index);
       const live=(window.STrackerApp&&window.STrackerApp.getCurrentResults&&window.STrackerApp.getCurrentResults())||searchResults;
-      const p=Number.isInteger(idx)?live[idx]:null;
+      const p=b.dataset.index!==undefined?live[idx]:(key?findPaper(key):null);
       if(a==="backup")backup();
       else if(a==="import")$("#swaImport").click();
       else if(a==="new-review")createReview();
@@ -324,6 +395,7 @@
       else if(a==="remove-review-paper"){const r=data.reviews.find(x=>x.id===id);if(r)r.papers=r.papers.filter(x=>x.key!==key);save();render();}
       else if(a==="protocol"){const r=data.reviews.find(x=>x.id===id);if(r){["population","intervention","comparator","outcomes","inclusion","exclusion"].forEach(f=>{r.protocol[f]=prompt(f+":",r.protocol[f]||"")||r.protocol[f]||"";});save();toast("Review criteria saved.");}}
       else if(a==="save-paper"&&p)savePaper(p);
+      else if(a==="toggle-favorite"&&p)toggleFavorite(p);
       else if(a==="details"&&p)details(p);
       else if(a==="detail-key")details(findPaper(key));
       else if(a==="tag"){const e=libraryEntry(key);if(e){const value=prompt("Tags separated by commas:",(e.tags||[]).join(", "));if(value!==null){e.tags=value.split(",").map(x=>x.trim()).filter(Boolean);save();render();}}}
@@ -362,9 +434,10 @@
       }
       else if(a==="storage-info"){const kb=(new Blob([JSON.stringify(data)]).size/1024).toFixed(1);alert("Approximate workspace size: "+kb+" KB\nPapers: "+data.library.length+"\nReviews: "+data.reviews.length+"\nSearches: "+data.history.length);}
       else if(a==="close")$("#swaModal").hidden=true;
+      else if(a==="close-workspace"){activeTab=null;const section=$("#researchWorkbench");if(section)section.hidden=true;$("#swaSidebar [data-tab]").forEach(x=>x.classList.remove("active"));}
     });
     root.addEventListener("input",ev=>{
-      if(ev.target.id==="swaLibSearch"){window.swaLibraryQuery=ev.target.value;const pos=ev.target.selectionStart;renderLibrary($("#swaPanel"));const f=$("#swaLibSearch");f.focus();f.setSelectionRange(pos,pos);}
+      if(ev.target.id==="swaLibSearch"){window.swaLibraryQuery=ev.target.value;const pos=ev.target.selectionStart;renderLibrary($("#swaPanel"),activeTab==="favorites");const f=$("#swaLibSearch");f.focus();f.setSelectionRange(pos,pos);}
       if(ev.target.matches("[data-review],[data-extract]"))updateReview(ev.target);
     });
     root.addEventListener("change",ev=>{
