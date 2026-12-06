@@ -176,6 +176,12 @@ document.addEventListener("DOMContentLoaded", () => {
         ? searchInput.value.trim()
         : "";
 
+    window.STrackerCurrentSearch = {
+      query: query,
+      criteria: null,
+      type: "quick"
+    };
+
 
     if (!query) {
 
@@ -1814,6 +1820,12 @@ function getCriteria() {
     const criteria =
       getCriteria();
 
+    window.STrackerCurrentSearch = {
+      query: buildSourceQuery(criteria.keywords),
+      criteria: criteria,
+      type: "advanced"
+    };
+
 
     const hasSearchCriteria =
       criteria.keywords.length > 0 ||
@@ -2211,6 +2223,33 @@ function getCriteria() {
         )
       );
 
+    const sourceDiagnostics = settled.map((outcome, index) => {
+      const name = SOURCE_FETCHERS[index].name;
+      const count = outcome.status === "fulfilled" && Array.isArray(outcome.value)
+        ? outcome.value.length
+        : null;
+      let status = outcome.status === "fulfilled"
+        ? (count > 0 ? "Success" : "No results")
+        : "Failed";
+      let detail = outcome.status === "rejected"
+        ? String(outcome.reason && outcome.reason.message || outcome.reason || "Request failed")
+        : "";
+      if (name === "CORE" && !CORE_API_KEY) {
+        status = "Not configured";
+        detail = "Requires a free CORE API key.";
+      }
+      if (name === "AGRIS") {
+        status = "Not implemented";
+        detail = "Connector currently returns no records.";
+      }
+      return { name, status, count, detail };
+    });
+
+    window.STrackerDiagnostics = sourceDiagnostics;
+    window.dispatchEvent(new CustomEvent("stracker:sources", {
+      detail: { sources: sourceDiagnostics, query: query }
+    }));
+
 
     const resultsById =
       new Map();
@@ -2408,89 +2447,42 @@ function getCriteria() {
 
   function mergeSimilarTitles(papers) {
 
-    const buckets =
-      new Map();
+    // Keep near-identical records separate. A preprint and its
+    // peer-reviewed version are distinct publications and should
+    // never be silently collapsed. We only annotate likely title
+    // relationships so the interface can make them discoverable.
 
+    const buckets = new Map();
     const kept = [];
+    let groupCounter = 0;
 
+    papers.forEach(paper => {
+      const bucketKey = titleSimilarityBucketKey(paper.title);
+      const candidates = buckets.get(bucketKey) || [];
+      let relatedGroup = paper.relatedTitleGroup || "";
 
-    papers.forEach(
-      paper => {
+      for (const index of candidates) {
+        const existing = kept[index];
+        if (!existing) continue;
 
-        const bucketKey =
-          titleSimilarityBucketKey(
-            paper.title
-          );
-
-
-        const candidateIndexes =
-          buckets.get(bucketKey) ||
-          [];
-
-
-        let mergedIntoExisting =
-          false;
-
-
-        for (const index of candidateIndexes) {
-
-          const existing =
-            kept[index];
-
-
-          if (!existing) {
-
-            continue;
-
-          }
-
-
-          if (
-            titleSimilarity(
-              existing.title,
-              paper.title
-            ) >= TITLE_SIMILARITY_THRESHOLD
-          ) {
-
-            kept[index] =
-              mergePaperRecords(
-                existing,
-                paper
-              );
-
-            mergedIntoExisting = true;
-
-            break;
-
-          }
-
+        if (titleSimilarity(existing.title, paper.title) >= TITLE_SIMILARITY_THRESHOLD) {
+          relatedGroup = existing.relatedTitleGroup ||
+            relatedGroup ||
+            ("related-title-" + (++groupCounter));
+          existing.relatedTitleGroup = relatedGroup;
+          paper.relatedTitleGroup = relatedGroup;
+          break;
         }
-
-
-        if (!mergedIntoExisting) {
-
-          kept.push(paper);
-
-
-          candidateIndexes.push(
-            kept.length - 1
-          );
-
-          buckets.set(
-            bucketKey,
-            candidateIndexes
-          );
-
-        }
-
       }
-    );
 
+      kept.push(paper);
+      candidates.push(kept.length - 1);
+      buckets.set(bucketKey, candidates);
+    });
 
     return kept;
 
   }
-
 
   // ==========================================
   // NETWORK HELPERS FOR NEW SOURCES
@@ -4564,7 +4556,10 @@ function getCriteria() {
 
     if (!paper.publication_date) {
 
-      return false;
+      // Preserve records whose source does not supply a publication date.
+      // They remain explicitly undated in the interface and exports.
+
+      return true;
 
     }
 
@@ -4577,7 +4572,10 @@ function getCriteria() {
 
     if (Number.isNaN(date.getTime())) {
 
-      return false;
+      // Keep records with malformed or unavailable dates rather than
+      // silently removing them from the result set.
+
+      return true;
 
     }
 
@@ -5573,6 +5571,15 @@ function matchesAdvancedCriteria(
     currentVisible =
       10;
 
+    window.STrackerCurrentResults = currentResults;
+    window.dispatchEvent(new CustomEvent("stracker:results", {
+      detail: {
+        papers: currentResults,
+        title: title,
+        searchMeta: window.STrackerCurrentSearch || null
+      }
+    }));
+
 
     results.innerHTML = `
 
@@ -5771,6 +5778,9 @@ function matchesAdvancedCriteria(
 
     card.className =
       "paper";
+
+    card.dataset.paperIndex =
+      String(currentResults.indexOf(paper));
 
 
     const title =
@@ -8364,5 +8374,37 @@ function matchesAdvancedCriteria(
 
 
   displayTrackedTopics();
+
+  // Public integration surface for browser-only workbench modules.
+  window.STrackerApp = {
+    getCurrentResults: () => currentResults,
+    quickSearch: (query) => {
+      if (searchInput && typeof query === "string") {
+        searchInput.value = query;
+      }
+      quickSearch();
+    },
+    runSavedCriteria: async (criteria) => {
+      if (!criteria) return;
+      window.STrackerCurrentSearch = {
+        query: buildSourceQuery(criteria.keywords || []),
+        criteria: criteria,
+        type: "advanced"
+      };
+      showSearchingMessage(
+        "Re-running saved search…",
+        "Restoring the saved research criteria."
+      );
+      try {
+        const papers = await searchWithCriteria(criteria);
+        displayResults(papers, "Re-run: saved research criteria");
+      } catch (error) {
+        showMessage("<h2>Search failed</h2><p>" +
+          escapeHtml(error && error.message || "Could not rerun this search.") +
+          "</p>");
+      }
+    },
+    getDiagnostics: () => window.STrackerDiagnostics || []
+  };
 
 });
