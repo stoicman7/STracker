@@ -227,6 +227,8 @@ document.addEventListener("DOMContentLoaded", () => {
           <p>
             Try a broader search term.
           </p>
+
+          ${buildResultsCoverageMarkup([])}
         `);
 
         return;
@@ -5474,7 +5476,7 @@ function matchesAdvancedCriteria(
       Array.isArray(paper.authors)
     ) {
 
-      return paper.authors.join(" ");
+      return paper.authors.join(", ");
 
     }
 
@@ -5800,12 +5802,12 @@ function matchesAdvancedCriteria(
 
       Showing
       ${Math.min(
-        10,
+        currentVisible,
         totalCount
       )}
       of
       ${totalCount}
-      papers
+      returned results
 
       &nbsp;•&nbsp;
 
