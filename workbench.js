@@ -16,7 +16,7 @@
   const urlOf = p => p && (p.primary_location && p.primary_location.landing_page_url || p.url || (doiOf(p) ? "https://doi.org/" + doiOf(p) : "")) || "";
   const keyOf = p => doiOf(p) ? "doi:" + doiOf(p).toLowerCase() : p && p.pmid ? "pmid:" + p.pmid : p && p.id || "title:" + norm(p && p.title) + "|" + String(dateOf(p)).slice(0,4);
   const fresh = () => ({schemaVersion:VERSION,library:[],collections:[{id:"inbox",name:"Inbox"}],reviews:[],history:[],preferences:{autoCheckMinutes:0,lastAutoCheck:0,nextTracker:0,notifications:false}});
-  let data = fresh(), activeTab = null, activeReview = null, searchResults = [], diagnostics = [];
+  let data = fresh(), activeTab = null, activeReview = null, searchResults = [], searchOrder = [], diagnostics = [];
 
   function toast(msg) {
     let el = $("#swaToast");
@@ -357,39 +357,32 @@
     return Number.isFinite(value) ? value : null;
   }
   function sortResults(mode) {
-    const list=$("#paperList");if(!list)return;
-    const papers=(window.STrackerApp&&window.STrackerApp.getCurrentResults&&window.STrackerApp.getCurrentResults())||searchResults;
-    const cards=$$(".paper",list).map((card,i)=>{
-      const index=Number(card.dataset.paperIndex);
-      const sourceIndex=Number.isInteger(index)?index:i;
-      return {card,p:Number.isInteger(index)&&papers[index]?papers[index]:papers[i],sourceIndex};
-    });
-    cards.sort((a,b)=>{
-      if(mode==="newest"){
-        const aDate=publicationTimestamp(a.p),bDate=publicationTimestamp(b.p);
-        if(aDate===null&&bDate!==null)return 1;
-        if(bDate===null&&aDate!==null)return -1;
-        if(aDate!==null&&bDate!==null&&aDate!==bDate)return bDate-aDate;
-      } else if(mode==="citations"){
-        const aCount=citationCount(a.p),bCount=citationCount(b.p);
-        if(aCount===null&&bCount!==null)return 1;
-        if(bCount===null&&aCount!==null)return -1;
-        if(aCount!==null&&bCount!==null&&aCount!==bCount)return bCount-aCount;
+    const papers = (searchOrder.length ? searchOrder : searchResults).slice();
+    const ranked = papers.map((paper, sourceIndex) => ({ paper, sourceIndex }));
+    ranked.sort((a, b) => {
+      if (mode === "newest") {
+        const aDate = publicationTimestamp(a.paper), bDate = publicationTimestamp(b.paper);
+        if (aDate === null && bDate !== null) return 1;
+        if (bDate === null && aDate !== null) return -1;
+        if (aDate !== null && bDate !== null && aDate !== bDate) return bDate - aDate;
+      } else if (mode === "citations") {
+        const aCount = citationCount(a.paper), bCount = citationCount(b.paper);
+        if (aCount === null && bCount !== null) return 1;
+        if (bCount === null && aCount !== null) return -1;
+        if (aCount !== null && bCount !== null && aCount !== bCount) return bCount - aCount;
       }
-      return a.sourceIndex-b.sourceIndex;
+      return a.sourceIndex - b.sourceIndex;
     });
-    cards.forEach(x=>list.appendChild(x.card));
+    const ordered = ranked.map(item => item.paper);
+    if (window.STrackerApp && typeof window.STrackerApp.setCurrentResults === "function") {
+      window.STrackerApp.setCurrentResults(ordered);
+    }
   }
   function updateSortControl() {
     const select=$("#swaSort"),list=$("#paperList");
     if(!select||!list)return;
     const papers=(window.STrackerApp&&window.STrackerApp.getCurrentResults&&window.STrackerApp.getCurrentResults())||searchResults;
-    const cards=$$(".paper",list);
-    const citationTotal=cards.reduce((total,card,i)=>{
-      const index=Number(card.dataset.paperIndex);
-      const p=Number.isInteger(index)&&papers[index]?papers[index]:papers[i];
-      return total+(citationCount(p)!==null?1:0);
-    },0);
+    const citationTotal=papers.reduce((total,paper)=>total+(citationCount(paper)!==null?1:0),0);
     const option=$('option[value="citations"]',select);
     if(option){
       const label=citationTotal?"Most cited ("+citationTotal+" with data)":"Most cited (unavailable)";
@@ -418,8 +411,8 @@
     });
     const head=$("#results .card:first-child");
     if(head&&!$("#swaSort")){
-      const row=document.createElement("div");row.className="swa-line";row.style.marginTop="10px";
-      row.innerHTML='<label class="swa-muted" for="swaSort">Order</label><select id="swaSort" class="swa-select" style="max-width:200px" aria-label="Order search results"><option value="search">Search order</option><option value="newest">Newest first</option><option value="citations">Most cited</option></select>';
+      const row=document.createElement("div");row.className="swa-line swa-results-toolbar";row.style.marginTop="10px";row.style.justifyContent="flex-end";
+      row.innerHTML='<select id="swaSort" class="swa-select" style="max-width:200px" aria-label="Sort search results" title="Sort search results"><option value="search">Search order</option><option value="newest">Newest first</option><option value="citations">Most cited</option></select>';
       head.appendChild(row);
       const select=$("#swaSort");
       select.addEventListener("change",()=>sortResults(select.value));
@@ -427,7 +420,8 @@
     updateSortControl();
   }
   function onResults(ev) {
-    const d=ev.detail||{};searchResults=d.papers||[];
+    const d=ev.detail||{};searchResults=Array.isArray(d.papers)?d.papers:[];
+    searchOrder=searchResults.slice();
     storeHistory(d); updateSidebarCounts();
     setTimeout(()=>{decorate();const select=$("#swaSort");if(select){select.value="search";sortResults("search");}updateSortControl();if(activeTab==="analytics"||activeTab==="sources")render();},0);
   }
