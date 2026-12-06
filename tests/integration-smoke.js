@@ -83,14 +83,16 @@ function exerciseSortControl(paper, initialValue) {
   const start = workbench.indexOf("  function updateSortControl() {");
   const end = workbench.indexOf("  function decorate()", start);
   assert.ok(start !== -1 && end > start, "Could not isolate updateSortControl for its regression test.");
-  const updateSortControl = vm.runInNewContext("(" + workbench.slice(start, end).trim() + ")", {
+  const sandbox = {
     $: selector => selector === "#swaSort" ? select : selector === "#paperList" ? list : null,
-    $: () => [{ dataset: { paperIndex: "0" } }],
     window: { STrackerApp: { getCurrentResults: () => [paper] } },
     searchResults: [paper],
     citationCount: p => p && typeof p.cited_by_count === "number" && Number.isFinite(p.cited_by_count) && p.cited_by_count >= 0 ? p.cited_by_count : null,
     sortResults: () => { sortCalls += 1; }
-  });
+  };
+  sandbox["$$"] = () => [{ dataset: { paperIndex: "0" } }];
+  const updateSortControl = vm.runInNewContext("(" + workbench.slice(start, end).trim() + ")", sandbox);
+
   updateSortControl();
   updateSortControl();
   return { textWrites, sortCalls, optionText, disabled: option.disabled, selected: select.value };
