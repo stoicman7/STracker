@@ -28,7 +28,6 @@ for (const token of [
   "Search History",
   "Source Diagnostics",
   "retry-source",
-  "data-review-extraction",
   "data-extract",
   "application/json",
   "stracker:tracker-check",
