@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const vm = require("node:vm");
 
 const app = fs.readFileSync("app.js", "utf8");
 const workbench = fs.readFileSync("workbench.js", "utf8");
@@ -64,6 +65,46 @@ assert.ok(!workbench.includes("function relevance("), "Result sorting must not d
 assert.ok(workbench.includes('option.disabled=citationTotal===0'), "Most cited must be unavailable when no citation counts are present.");
 assert.ok(workbench.includes('if(aCount===null&&bCount!==null)return 1'), "Records without citation counts must sort after records with counts.");
 assert.ok(workbench.includes('return a.sourceIndex-b.sourceIndex'), "Search order must restore the original result order.");
+
+assert.ok(workbench.includes("if(option.textContent!==label)option.textContent=label"), "Sort option text updates must be idempotent inside the results MutationObserver.");
+assert.ok(workbench.includes("if(option.disabled!==disabled)option.disabled=disabled"), "Sort option state should only be changed when necessary.");
+
+function exerciseSortControl(paper, initialValue) {
+  let textWrites = 0;
+  let sortCalls = 0;
+  const option = { disabled: false };
+  let optionText = "Most cited";
+  Object.defineProperty(option, "textContent", {
+    get() { return optionText; },
+    set(value) { textWrites += 1; optionText = value; }
+  });
+  const select = { value: initialValue };
+  const list = {};
+  const start = workbench.indexOf("  function updateSortControl() {");
+  const end = workbench.indexOf("  function decorate()", start);
+  assert.ok(start !== -1 && end > start, "Could not isolate updateSortControl for its regression test.");
+  const updateSortControl = vm.runInNewContext("(" + workbench.slice(start, end).trim() + ")", {
+    $: selector => selector === "#swaSort" ? select : selector === "#paperList" ? list : null,
+    $: () => [{ dataset: { paperIndex: "0" } }],
+    window: { STrackerApp: { getCurrentResults: () => [paper] } },
+    searchResults: [paper],
+    citationCount: p => p && typeof p.cited_by_count === "number" && Number.isFinite(p.cited_by_count) && p.cited_by_count >= 0 ? p.cited_by_count : null,
+    sortResults: () => { sortCalls += 1; }
+  });
+  updateSortControl();
+  updateSortControl();
+  return { textWrites, sortCalls, optionText, disabled: option.disabled, selected: select.value };
+}
+
+const citedControl = exerciseSortControl({ cited_by_count: 12 }, "search");
+assert.equal(citedControl.textWrites, 1, "Repeated observer calls must not rewrite an unchanged citation label.");
+assert.equal(citedControl.optionText, "Most cited (1 with data)");
+const unavailableControl = exerciseSortControl({}, "citations");
+assert.equal(unavailableControl.textWrites, 1, "Unavailable citation labels must also be idempotent.");
+assert.equal(unavailableControl.optionText, "Most cited (unavailable)");
+assert.equal(unavailableControl.disabled, true);
+assert.equal(unavailableControl.selected, "search");
+assert.equal(unavailableControl.sortCalls, 1, "Unavailable Most cited selection should reset only once.");
 assert.ok(app.includes("relatedTitleGroup"));
 assert.ok(app.includes("record:${String(paper.id).toLowerCase()}"), "Source-native identifiers should be preferred over title-only collapse.");
 assert.ok(app.includes("related-title-"), "Near-title records should be annotated rather than destructively merged.");
