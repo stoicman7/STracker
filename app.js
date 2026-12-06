@@ -4465,17 +4465,29 @@ function getCriteria() {
     }
 
 
-    return (
-      `title:${String(
-        paper.title || ""
-      )
-        .toLowerCase()
-        .replace(
-          /[^a-z0-9]+/g,
-          " "
-        )
-        .trim()}`
-    );
+    // Prefer source-native record identifiers when DOI / PMID are absent.
+    // A title-only key can incorrectly collapse a preprint and a published
+    // article with identical titles, so the final fallback is deliberately
+    // conservative and source-aware.
+    if (paper.id) {
+      return `record:${String(paper.id).toLowerCase()}`;
+    }
+
+    const normalizedTitle = String(paper.title || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+
+    const year = String(
+      paper.publication_date ||
+      paper.published ||
+      paper.publicationDate ||
+      ""
+    ).slice(0, 4);
+
+    const source = String(paper.source_name || "unknown").toLowerCase();
+
+    return `title:${normalizedTitle}|year:${year}|source:${source}`;
 
   }
 
