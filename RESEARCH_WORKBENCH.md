@@ -9,9 +9,9 @@ The `feature/research-workbench` branch adds a browser-only research workspace w
 - Paper detail view with abstract, DOI/PMID metadata, external publication link and Semantic Scholar discovery link.
 - APA-like citation copying and RIS, BibTeX and CSV library exports.
 - Literature review projects with title/abstract screening, inclusion/exclusion/uncertain decisions, exclusion reasons, screening notes and structured study-data extraction.
-- Review screening CSV export and local selection counts. Counts are explicitly not represented as a complete PRISMA 2020 flow.
+- Review screening CSV export and local selection counts, refreshed as screening decisions change. Counts are explicitly not represented as a complete PRISMA 2020 flow.
 - Search history with a compact record snapshot and rerun support for saved advanced criteria.
-- Search source diagnostics showing success, zero results, failures, disabled connectors and configured result caps.
+- Search source diagnostics showing success, zero results, failures, disabled connectors and configured result caps, with individual retry for failed sources.
 - Dataset-level publication-year, author and journal analytics.
 - Transparent keyword-coverage explanations and sorting by coverage, date or citation count.
 - JSON backup and restore/merge.
