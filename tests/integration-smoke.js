@@ -110,5 +110,16 @@ assert.equal(unavailableControl.sortCalls, 1, "Unavailable Most cited selection 
 assert.ok(app.includes("relatedTitleGroup"));
 assert.ok(app.includes("record:${String(paper.id).toLowerCase()}"), "Source-native identifiers should be preferred over title-only collapse.");
 assert.ok(app.includes("related-title-"), "Near-title records should be annotated rather than destructively merged.");
-assert.ok(app.includes("return true;") && app.includes("publication date"));
+assert.ok(!app.includes(".filter(isValidDate)"), "Results must not be silently excluded because of their publication date.");
+assert.ok(!app.includes("function isValidDate("), "Date validation must not discard otherwise valid source records.");
+assert.ok(app.includes("function getPaperSourceNames(paper)"), "Every result should retain the names of the sources that supplied it.");
+assert.ok(app.includes("merged.source_names"), "Merged records must preserve provenance from every matching source.");
+assert.ok(app.includes("buildResultsCoverageMarkup"), "The results view must disclose source coverage and provider limitations.");
+assert.ok(app.includes("All records returned by the connected sources are retained below."), "The results view must state that all returned records are retained.");
+assert.ok(app.includes("setCurrentResults: (papers)"), "The app must expose a setter so sorting can cover the full result set.");
+assert.ok(app.includes("Show next ") && app.includes("remaining"), "Pagination must clearly disclose how many returned records remain to be shown.");
+assert.ok(app.includes("paper-abstract") && app.includes("Indexed in"), "Result cards must show abstracts and source provenance.");
+assert.ok(wb.includes("const papers = (searchOrder.length ? searchOrder : searchResults).slice();"), "Sorting must start from the full original result set.");
+assert.ok(!wb.includes('<label class="swa-muted" for="swaSort">Order</label>'), "The visible Order label must be removed.");
+assert.ok(wb.includes("window.STrackerApp.setCurrentResults(ordered)"), "Sorting must rerender the full ordered result array.");
 console.log("STracker integration smoke checks passed.");
