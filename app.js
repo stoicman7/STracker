@@ -236,7 +236,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       displayResults(
         papers,
-        `Latest papers for "${query}"`
+        `Search results for "${query}"`
       );
 
 
@@ -2303,8 +2303,7 @@ function getCriteria() {
     let papers =
       Array.from(
         resultsById.values()
-      )
-        .filter(isValidDate);
+      );
 
 
     papers =
@@ -2332,7 +2331,10 @@ function getCriteria() {
 
     if (!resultsById.has(key)) {
 
-      resultsById.set(key, paper);
+      resultsById.set(key, {
+        ...paper,
+        source_names: getPaperSourceNames(paper)
+      });
 
       return;
 
@@ -4492,6 +4494,18 @@ function getCriteria() {
   }
 
 
+  function getPaperSourceNames(paper) {
+    if (!paper) return [];
+    const supplied = Array.isArray(paper.source_names)
+      ? paper.source_names
+      : (typeof paper.source_names === "string" ? [paper.source_names] : []);
+    const names = supplied.concat(paper.source_name || [])
+      .map(value => String(value || "").trim())
+      .filter(Boolean);
+    return Array.from(new Map(names.map(name => [name.toLowerCase(), name])).values());
+  }
+
+
   // ==========================================
   // MERGE PAPER RECORDS
   // ==========================================
@@ -4505,6 +4519,12 @@ function getCriteria() {
       ...second,
       ...first
     };
+
+    merged.source_names = Array.from(new Map(
+      getPaperSourceNames(first)
+        .concat(getPaperSourceNames(second))
+        .map(name => [name.toLowerCase(), name])
+    ).values());
 
 
     if (
@@ -4585,55 +4605,6 @@ function getCriteria() {
 
 
     return merged;
-
-  }
-
-
-  // ==========================================
-  // DATE VALIDATION
-  // ==========================================
-
-  function isValidDate(paper) {
-
-    if (!paper.publication_date) {
-
-      // Preserve records whose source does not supply a publication date.
-      // They remain explicitly undated in the interface and exports.
-
-      return true;
-
-    }
-
-
-    const date =
-      new Date(
-        paper.publication_date
-      );
-
-
-    if (Number.isNaN(date.getTime())) {
-
-      // Keep records with malformed or unavailable dates rather than
-      // silently removing them from the result set.
-
-      return true;
-
-    }
-
-
-    const today =
-      new Date();
-
-
-    today.setHours(
-      23,
-      59,
-      59,
-      999
-    );
-
-
-    return date <= today;
 
   }
 
@@ -5594,6 +5565,45 @@ function matchesAdvancedCriteria(
   }
 
 
+  function buildResultsCoverageMarkup(papers) {
+    const diagnostics = Array.isArray(window.STrackerDiagnostics)
+      ? window.STrackerDiagnostics
+      : [];
+    const returnedSources = diagnostics.filter(source => Number(source.count) > 0);
+    const rawRecordCount = diagnostics.reduce(
+      (total, source) => total + (Number.isFinite(Number(source.count)) ? Number(source.count) : 0),
+      0
+    );
+    const issues = diagnostics.filter(source =>
+      ["Limit reached", "Failed", "Not configured", "Not implemented"].includes(source.status)
+    );
+
+    const summary = diagnostics.length
+      ? rawRecordCount + " source records received from " + returnedSources.length + " source" + (returnedSources.length === 1 ? "" : "s") + "; " + papers.length + " unique results retained."
+      : papers.length + " unique results retained from the available research sources.";
+
+    const notices = issues.map(source => {
+      if (source.status === "Limit reached") {
+        return source.name + " reached its per-request limit (" + source.count + "); additional matches may exist.";
+      }
+      if (source.status === "Failed") {
+        return source.name + " could not be searched; its records are unavailable in this search.";
+      }
+      if (source.status === "Not configured") {
+        return source.name + " was not searched because it is not configured.";
+      }
+      return source.name + " is not connected yet.";
+    });
+
+    return '<div class="results-overview"><strong>' + escapeHtml(summary) + '</strong>' +
+      '<p>All records returned by the connected sources are retained below. Matching records are consolidated, while similar titles and publication versions remain separate.</p>' +
+      (notices.length
+        ? '<p class="results-coverage-warning"><strong>Coverage notes:</strong> ' + escapeHtml(notices.join(" ")) + ' The search may therefore not include every record held by those providers.</p>'
+        : '<p class="results-coverage-ok">No source limits or connection failures were reported for this search.</p>') +
+      '</div>';
+  }
+
+
   // ==========================================
   // DISPLAY RESULTS
   // ==========================================
@@ -5630,7 +5640,8 @@ function matchesAdvancedCriteria(
           ${escapeHtml(title)}
         </h2>
 
-        <p id="resultCounter"></p>
+        <p id="resultCounter" aria-live="polite"></p>
+        ${buildResultsCoverageMarkup(currentResults)}
 
       </div>
 
@@ -5706,8 +5717,10 @@ function matchesAdvancedCriteria(
 
     if (counter) {
 
-      counter.textContent =
-        `Showing ${visible.length} of ${currentResults.length} papers`;
+      const remaining = Math.max(0, currentResults.length - visible.length);
+      counter.textContent = remaining
+        ? `Showing ${visible.length} of ${currentResults.length} returned results · ${remaining} remaining`
+        : `All ${currentResults.length} returned results are displayed`;
 
     }
 
@@ -5730,8 +5743,10 @@ function matchesAdvancedCriteria(
         );
 
 
-      button.textContent =
-        "Load more";
+      const remaining = currentResults.length - currentVisible;
+      const nextCount = Math.min(10, remaining);
+      button.className = "load-more-button";
+      button.textContent = "Show next " + nextCount + " results (" + remaining + " remaining)";
 
 
       button.addEventListener(
@@ -5810,149 +5825,73 @@ function matchesAdvancedCriteria(
   // ==========================================
 
   function createPaperCard(paper) {
+    const card = document.createElement("article");
+    card.className = "paper";
+    card.dataset.paperIndex = String(currentResults.indexOf(paper));
 
-    const card =
-      document.createElement(
-        "div"
-      );
+    const title = paper.title || "Untitled record";
+    const authors = getAuthors(paper);
+    const journal = getJournal(paper);
+    const sourceNames = getPaperSourceNames(paper);
+    const sourceLabel = sourceNames.length
+      ? sourceNames.join(" · ")
+      : "Source not identified";
+    const abstract = String(paper.abstract_text || paper.abstract || "").replace(/\\s+/g, " ").trim();
+    const abstractPreview = abstract.length > 420
+      ? abstract.slice(0, 420).trimEnd() + "…"
+      : abstract;
+    const rawDoi = String(paper.doi || "").trim();
+    const doi = rawDoi.replace(/^https?:\\/\\/(dx\\.)?doi\\.org\\//i, "");
+    const doiUrl = doi ? "https://doi.org/" + encodeURI(doi) : "";
+    const pmid = String(paper.pmid || "").trim();
+    const publicationDate = String(paper.publication_date || paper.published || paper.publicationDate || "").trim();
+    const dateValue = Date.parse(publicationDate);
+    const isFutureDated = publicationDate && Number.isFinite(dateValue) && dateValue > Date.now();
+    const publicationUrl = paper.primary_location?.landing_page_url || paper.url || doiUrl || "";
+    const type = String(paper.type || "").trim();
 
-
-    card.className =
-      "paper";
-
-    card.dataset.paperIndex =
-      String(currentResults.indexOf(paper));
-
-
-    const title =
-      paper.title ||
-      "Untitled";
-
-
-    const authors =
-      getAuthors(paper) ||
-      "Unknown authors";
-
-
-    const journal =
-      getJournal(paper) ||
-      "Unknown source";
-
-
-    const link =
-      paper.primary_location
-        ?.landing_page_url ||
-      paper.doi ||
-      "#";
-
-
-    const score =
-      paper.strackerScore;
-
-
-    let badges = "";
-
-
-    if (paper.isNewToTracker) {
-
-      badges += `
-
-        <span class="badge badge-new">
-          ${ICONS.bell} New
-        </span>
-
-      `;
-
-    } else if (
-      paper.isPreviouslySeenByTracker
-    ) {
-
-      badges += `
-
-        <span class="badge badge-seen">
-          ${ICONS.layers} Previously seen
-        </span>
-
-      `;
-
+    const badges = [];
+    if (paper.isNewToTracker) badges.push('<span class="badge badge-new">' + ICONS.bell + ' New</span>');
+    else if (paper.isPreviouslySeenByTracker) badges.push('<span class="badge badge-seen">' + ICONS.layers + ' Previously seen</span>');
+    badges.push('<span class="badge">' + escapeHtml(publicationDate || "Date not supplied") + '</span>');
+    if (isFutureDated) badges.push('<span class="badge badge-date-note">Future-dated source record</span>');
+    if (typeof paper.cited_by_count === "number" && Number.isFinite(paper.cited_by_count) && paper.cited_by_count >= 0) {
+      badges.push('<span class="badge">' + escapeHtml("Cited by " + paper.cited_by_count) + '</span>');
+    }
+    if (type && type.toLowerCase() !== "article") {
+      badges.push('<span class="badge">' + escapeHtml(type.charAt(0).toUpperCase() + type.slice(1)) + '</span>');
+    }
+    if (paper.relatedTitleGroup) {
+      badges.push('<span class="badge badge-related" title="Kept as a separate record because similar titles can represent different publications or versions">Related title/version</span>');
     }
 
+    const identifiers = [];
+    if (doi) identifiers.push('<a href="' + escapeAttribute(doiUrl) + '" target="_blank" rel="noopener noreferrer">DOI: ' + escapeHtml(doi) + '</a>');
+    if (pmid) identifiers.push('<a href="https://pubmed.ncbi.nlm.nih.gov/' + encodeURIComponent(pmid) + '/" target="_blank" rel="noopener noreferrer">PMID: ' + escapeHtml(pmid) + '</a>');
 
-    if (score !== undefined) {
-
-      badges += `
-
-        <span class="badge">
-          Relevance: ${score}%
-        </span>
-
-      `;
-
-    }
-
-
-    badges += `
-
-      <span class="badge">
-        ${escapeHtml(
-          paper.publication_date ||
-          "Unknown date"
-        )}
-      </span>
-
-    `;
-
-
-    if (
-      typeof paper.cited_by_count === "number" &&
-      paper.cited_by_count >= 0
-    ) {
-
-      badges += `
-
-        <span class="badge">
-          Cited by ${paper.cited_by_count}
-        </span>
-
-      `;
-
-    }
-
+    const abstractMarkup = abstractPreview
+      ? '<p class="paper-abstract">' + escapeHtml(abstractPreview) +
+        (abstract.length > abstractPreview.length ? '<span class="paper-abstract-note"> Full abstract available in Paper details.</span>' : '') +
+        '</p>'
+      : '<p class="paper-abstract paper-abstract-missing">Abstract not supplied by the indexing source.</p>';
 
     card.innerHTML = `
-
-      ${badges}
-
-      <h2>
-        ${escapeHtml(title)}
-      </h2>
-
-      <p>
-        <strong>Authors:</strong>
-        ${escapeHtml(authors)}
-      </p>
-
-      <p>
-        <strong>Journal:</strong>
-        ${escapeHtml(journal)}
-      </p>
-
-      <a
-        class="paper-link"
-        href="${escapeAttribute(link)}"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        View paper ${ICONS.external}
-      </a>
-
+      <div class="paper-badges">${badges.join("")}</div>
+      <h2>${escapeHtml(title)}</h2>
+      <div class="paper-record-meta">
+        <p><strong>Authors</strong><span>${escapeHtml(authors || "Author information not supplied by the source.")}</span></p>
+        <p><strong>Journal / venue</strong><span>${escapeHtml(journal || "Journal or venue not supplied by the source.")}</span></p>
+        <p><strong>Indexed in</strong><span>${escapeHtml(sourceLabel)}</span></p>
+      </div>
+      ${abstractMarkup}
+      ${identifiers.length ? '<div class="paper-identifiers">' + identifiers.join('<span class="paper-identifier-separator">·</span>') + '</div>' : '<p class="paper-identifiers paper-identifiers-missing">No DOI or PubMed identifier was supplied by the source.</p>'}
+      ${publicationUrl
+        ? '<a class="paper-link" href="' + escapeAttribute(publicationUrl) + '" target="_blank" rel="noopener noreferrer">View publication ' + ICONS.external + '</a>'
+        : '<span class="paper-link paper-link-unavailable">No direct publication link was supplied by the source.</span>'}
     `;
 
-
     return card;
-
   }
-
 
   // ==========================================
   // CREATE OR UPDATE TRACKER
@@ -8428,6 +8367,12 @@ function matchesAdvancedCriteria(
   // Public integration surface for browser-only workbench modules.
   window.STrackerApp = {
     getCurrentResults: () => currentResults,
+    setCurrentResults: (papers) => {
+      if (!Array.isArray(papers)) return;
+      currentResults = papers;
+      window.STrackerCurrentResults = currentResults;
+      renderCurrentResults();
+    },
     quickSearch: (query) => {
       if (searchInput && typeof query === "string") {
         searchInput.value = query;
