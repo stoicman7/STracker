@@ -5836,12 +5836,12 @@ function matchesAdvancedCriteria(
     const sourceLabel = sourceNames.length
       ? sourceNames.join(" · ")
       : "Source not identified";
-    const abstract = String(paper.abstract_text || paper.abstract || "").replace(/\\s+/g, " ").trim();
+    const abstract = String(paper.abstract_text || paper.abstract || "").replace(/\s+/g, " ").trim();
     const abstractPreview = abstract.length > 420
       ? abstract.slice(0, 420).trimEnd() + "…"
       : abstract;
     const rawDoi = String(paper.doi || "").trim();
-    const doi = rawDoi.replace(/^https?:\\/\\/(dx\\.)?doi\\.org\\//i, "");
+    const doi = rawDoi.replace(/^https?:\/\/(dx\.)?doi\.org\//i, "");
     const doiUrl = doi ? "https://doi.org/" + encodeURI(doi) : "";
     const pmid = String(paper.pmid || "").trim();
     const publicationDate = String(paper.publication_date || paper.published || paper.publicationDate || "").trim();
@@ -8422,7 +8422,7 @@ function matchesAdvancedCriteria(
       });
 
       const combined = mergeSimilarTitles(
-        Array.from(merged.values()).filter(isValidDate)
+        Array.from(merged.values())
       );
       sortPapersNewestFirst(combined);
 
