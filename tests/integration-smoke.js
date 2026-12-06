@@ -31,7 +31,11 @@ for (const token of [
   "data-extract",
   "application/json",
   "stracker:tracker-check",
-  "Keyword coverage",
+  "function citationCount(p)",
+  "function sortResults(mode)",
+  "Most cited (",
+  "option value=\"search\"",
+  "select.addEventListener(\"change\"",
   "backup",
   "lib-bib",
   "lib-ris",
@@ -55,6 +59,11 @@ for (const token of [
   assert.ok(workbench.includes(token), "Missing workbench feature: " + token);
 }
 
+assert.ok(!workbench.includes("Keyword coverage"), "Misleading keyword coverage text must not appear on result cards.");
+assert.ok(!workbench.includes("function relevance("), "Result sorting must not depend on a synthetic relevance score.");
+assert.ok(workbench.includes('option.disabled=citationTotal===0'), "Most cited must be unavailable when no citation counts are present.");
+assert.ok(workbench.includes('if(aCount===null&&bCount!==null)return 1'), "Records without citation counts must sort after records with counts.");
+assert.ok(workbench.includes('return a.sourceIndex-b.sourceIndex'), "Search order must restore the original result order.");
 assert.ok(app.includes("relatedTitleGroup"));
 assert.ok(app.includes("record:${String(paper.id).toLowerCase()}"), "Source-native identifiers should be preferred over title-only collapse.");
 assert.ok(app.includes("related-title-"), "Near-title records should be annotated rather than destructively merged.");
