@@ -142,7 +142,7 @@ assert.ok(app.includes("All records returned by the connected sources are retain
 assert.ok(app.includes("setCurrentResults: (papers)"), "The app must expose a setter so sorting can cover the full result set.");
 assert.ok(app.includes("Show next ") && app.includes("remaining"), "Pagination must clearly disclose how many returned records remain to be shown.");
 assert.ok(app.includes("paper-abstract") && app.includes("Indexed in"), "Result cards must show abstracts and source provenance.");
-assert.ok(wb.includes("const papers = (searchOrder.length ? searchOrder : searchResults).slice();"), "Sorting must start from the full original result set.");
-assert.ok(!wb.includes('<label class="swa-muted" for="swaSort">Order</label>'), "The visible Order label must be removed.");
-assert.ok(wb.includes("window.STrackerApp.setCurrentResults(ordered)"), "Sorting must rerender the full ordered result array.");
+assert.ok(workbench.includes("const papers = (searchOrder.length ? searchOrder : searchResults).slice();"), "Sorting must start from the full original result set.");
+assert.ok(!workbench.includes('<label class="swa-muted" for="swaSort">Order</label>'), "The visible Order label must be removed.");
+assert.ok(workbench.includes("window.STrackerApp.setCurrentResults(ordered)"), "Sorting must rerender the full ordered result array.");
 console.log("STracker integration smoke checks passed.");
