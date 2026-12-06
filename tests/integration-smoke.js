@@ -84,7 +84,7 @@ function exerciseSortControl(paper, initialValue) {
   const end = workbench.indexOf("  function decorate()", start);
   assert.ok(start !== -1 && end > start, "Could not isolate updateSortControl for its regression test.");
   const sandbox = {
-    $: selector => selector === "#swaSort" ? select : selector === "#paperList" ? list : null,
+    $: selector => selector === "#swaSort" ? select : selector === "#paperList" ? list : selector === 'option[value="citations"]' ? option : null,
     window: { STrackerApp: { getCurrentResults: () => [paper] } },
     searchResults: [paper],
     citationCount: p => p && typeof p.cited_by_count === "number" && Number.isFinite(p.cited_by_count) && p.cited_by_count >= 0 ? p.cited_by_count : null,
