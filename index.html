@@ -832,6 +832,141 @@
       text-decoration: underline;
     }
 
+    .paper-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+
+    .paper-badges .badge {
+      margin: 0;
+    }
+
+    .paper-record-meta {
+      display: grid;
+      gap: 5px;
+      margin: 12px 0;
+    }
+
+    .paper-record-meta p {
+      display: grid;
+      grid-template-columns: 112px minmax(0, 1fr);
+      gap: 8px;
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .paper-record-meta strong {
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
+
+    .paper-record-meta span {
+      color: var(--ink-soft);
+      overflow-wrap: anywhere;
+    }
+
+    .paper-abstract {
+      margin: 13px 0 10px;
+      padding: 12px 14px;
+      border-left: 2px solid var(--accent-tint-strong);
+      background: var(--paper-sunken);
+      color: var(--ink-soft);
+      font-size: 13.5px;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+
+    .paper-abstract-missing,
+    .paper-identifiers-missing,
+    .paper-link-unavailable {
+      color: var(--ink-muted);
+      font-style: italic;
+    }
+
+    .paper-abstract-note {
+      color: var(--accent-dark);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .paper-identifiers {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      margin: 8px 0;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .paper-identifiers a {
+      color: var(--ink-muted);
+      text-decoration: underline;
+      text-decoration-color: var(--line-strong);
+      text-underline-offset: 2px;
+    }
+
+    .paper-identifier-separator {
+      color: var(--ink-faint);
+    }
+
+    .badge-date-note,
+    .badge-related {
+      background: var(--paper-sunken);
+      color: var(--ink-muted);
+      border: 1px solid var(--line);
+    }
+
+    .results-overview {
+      margin: 12px 0 2px;
+      padding: 12px 14px;
+      background: var(--paper-sunken);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      color: var(--ink-muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .results-overview strong {
+      color: var(--ink-soft);
+      font-weight: 600;
+    }
+
+    .results-overview p {
+      margin: 5px 0 0;
+      font-size: 12px;
+    }
+
+    .results-coverage-warning {
+      color: var(--ink-soft);
+    }
+
+    .results-coverage-ok {
+      color: var(--success-ink);
+    }
+
+    .load-more-button {
+      min-height: 42px;
+      padding: 10px 18px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-sm);
+      background: var(--paper-raised);
+      color: var(--ink-soft);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .load-more-button:hover {
+      border-color: var(--accent);
+      color: var(--accent-dark);
+    }
+
 
     /* =========================================================
        BADGES

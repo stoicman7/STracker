@@ -63,8 +63,8 @@ for (const token of [
 assert.ok(!workbench.includes("Keyword coverage"), "Misleading keyword coverage text must not appear on result cards.");
 assert.ok(!workbench.includes("function relevance("), "Result sorting must not depend on a synthetic relevance score.");
 assert.ok(workbench.includes("const disabled=citationTotal===0") && workbench.includes("if(option.disabled!==disabled)option.disabled=disabled"), "Most cited must be unavailable when no citation counts are present.");
-assert.ok(workbench.includes('if(aCount===null&&bCount!==null)return 1'), "Records without citation counts must sort after records with counts.");
-assert.ok(workbench.includes('return a.sourceIndex-b.sourceIndex'), "Search order must restore the original result order.");
+assert.ok(workbench.includes("if (aCount === null && bCount !== null) return 1;"), "Records without citation counts must sort after records with counts.");
+assert.ok(workbench.includes("return a.sourceIndex - b.sourceIndex;"), "Search order must restore the original result order.");
 
 assert.ok(workbench.includes("if(option.textContent!==label)option.textContent=label"), "Sort option text updates must be idempotent inside the results MutationObserver.");
 assert.ok(workbench.includes("if(option.disabled!==disabled)option.disabled=disabled"), "Sort option state should only be changed when necessary.");
@@ -107,8 +107,42 @@ assert.equal(unavailableControl.optionText, "Most cited (unavailable)");
 assert.equal(unavailableControl.disabled, true);
 assert.equal(unavailableControl.selected, "search");
 assert.equal(unavailableControl.sortCalls, 1, "Unavailable Most cited selection should reset only once.");
+
+const sortStart = workbench.indexOf("  function publicationTimestamp(p) {");
+const sortEnd = workbench.indexOf("  function updateSortControl()", sortStart);
+assert.ok(sortStart !== -1 && sortEnd > sortStart, "Could not isolate full-result sorting logic.");
+let sortedResults = [];
+const sortContext = {
+  dateOf: paper => paper.publication_date || "",
+  citationCount: paper => paper && typeof paper.cited_by_count === "number" && Number.isFinite(paper.cited_by_count) && paper.cited_by_count >= 0 ? paper.cited_by_count : null,
+  searchOrder: [
+    { title: "No citation count", publication_date: "2024-01-01" },
+    { title: "Eight citations", cited_by_count: 8, publication_date: "2022-01-01" },
+    { title: "Seventy citations", cited_by_count: 70, publication_date: "2020-01-01" },
+    { title: "Zero citations", cited_by_count: 0, publication_date: "2023-01-01" }
+  ],
+  searchResults: [],
+  window: { STrackerApp: { setCurrentResults: papers => { sortedResults = papers; } } }
+};
+vm.runInNewContext(workbench.slice(sortStart, sortEnd), sortContext);
+vm.runInNewContext('sortResults("citations")', sortContext);
+assert.deepEqual(Array.from(sortedResults, paper => paper.title), ["Seventy citations", "Eight citations", "Zero citations", "No citation count"], "Citation sorting must cover every result and place records without counts last.");
+assert.equal(sortedResults.length, 4, "Sorting must not drop results that are not currently rendered.");
+vm.runInNewContext('sortResults("newest")', sortContext);
+assert.deepEqual(Array.from(sortedResults, paper => paper.title), ["No citation count", "Zero citations", "Eight citations", "Seventy citations"], "Date sorting must cover the complete result set.");
 assert.ok(app.includes("relatedTitleGroup"));
 assert.ok(app.includes("record:${String(paper.id).toLowerCase()}"), "Source-native identifiers should be preferred over title-only collapse.");
 assert.ok(app.includes("related-title-"), "Near-title records should be annotated rather than destructively merged.");
-assert.ok(app.includes("return true;") && app.includes("publication date"));
+assert.ok(!app.includes(".filter(isValidDate)"), "Results must not be silently excluded because of their publication date.");
+assert.ok(!app.includes("isValidDate"), "No result path may silently discard records by publication date.");
+assert.ok(app.includes("function getPaperSourceNames(paper)"), "Every result should retain the names of the sources that supplied it.");
+assert.ok(app.includes("merged.source_names"), "Merged records must preserve provenance from every matching source.");
+assert.ok(app.includes("buildResultsCoverageMarkup"), "The results view must disclose source coverage and provider limitations.");
+assert.ok(app.includes("All records returned by the connected sources are retained below."), "The results view must state that all returned records are retained.");
+assert.ok(app.includes("setCurrentResults: (papers)"), "The app must expose a setter so sorting can cover the full result set.");
+assert.ok(app.includes("Show next ") && app.includes("remaining"), "Pagination must clearly disclose how many returned records remain to be shown.");
+assert.ok(app.includes("paper-abstract") && app.includes("Indexed in"), "Result cards must show abstracts and source provenance.");
+assert.ok(workbench.includes("const papers = (searchOrder.length ? searchOrder : searchResults).slice();"), "Sorting must start from the full original result set.");
+assert.ok(!workbench.includes('<label class="swa-muted" for="swaSort">Order</label>'), "The visible Order label must be removed.");
+assert.ok(workbench.includes("window.STrackerApp.setCurrentResults(ordered)"), "Sorting must rerender the full ordered result array.");
 console.log("STracker integration smoke checks passed.");
