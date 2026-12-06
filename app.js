@@ -5839,7 +5839,8 @@ function matchesAdvancedCriteria(
       ? sourceNames.join(" · ")
       : "Source not identified";
     const abstract = String(paper.abstract_text || paper.abstract || "").replace(/\s+/g, " ").trim();
-    const abstractPreview = abstract.length > 420
+    const abstractIsTruncated = abstract.length > 420;
+    const abstractPreview = abstractIsTruncated
       ? abstract.slice(0, 420).trimEnd() + "…"
       : abstract;
     const rawDoi = String(paper.doi || "").trim();
@@ -5849,7 +5850,9 @@ function matchesAdvancedCriteria(
     const publicationDate = String(paper.publication_date || paper.published || paper.publicationDate || "").trim();
     const dateValue = Date.parse(publicationDate);
     const isFutureDated = publicationDate && Number.isFinite(dateValue) && dateValue > Date.now();
-    const publicationUrl = paper.primary_location?.landing_page_url || paper.url || doiUrl || "";
+    const directPublicationUrl = [paper.primary_location?.landing_page_url, paper.url]
+      .find(value => typeof value === "string" && /^https?:\/\//i.test(value.trim())) || "";
+    const publicationUrl = directPublicationUrl || doiUrl;
     const type = String(paper.type || "").trim();
 
     const badges = [];
@@ -5873,7 +5876,7 @@ function matchesAdvancedCriteria(
 
     const abstractMarkup = abstractPreview
       ? '<p class="paper-abstract">' + escapeHtml(abstractPreview) +
-        (abstract.length > abstractPreview.length ? '<span class="paper-abstract-note"> Full abstract available in Paper details.</span>' : '') +
+        (abstractIsTruncated ? '<span class="paper-abstract-note"> Full abstract available in Paper details.</span>' : '') +
         '</p>'
       : '<p class="paper-abstract paper-abstract-missing">Abstract not supplied by the indexing source.</p>';
 
