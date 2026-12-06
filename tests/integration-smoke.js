@@ -42,7 +42,15 @@ for (const token of [
   "swaSidebar",
   "swa-menu-toggle",
   "data-scroll",
-  "document.addEventListener(\"click\""
+  "document.addEventListener(\"click\"",
+  "Publication year distribution",
+  "swa-year-chart",
+  "swa-year-bar",
+  "swa-year-track",
+  "With publication year",
+  "header.insertAdjacentElement(\"afterbegin\",menu)",
+  "position:absolute",
+  "Export CSV"
 ]) {
   assert.ok(workbench.includes(token), "Missing workbench feature: " + token);
 }
