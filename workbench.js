@@ -1,0 +1,349 @@
+/* STracker Research Workbench — browser-only edition */
+(() => {
+  "use strict";
+  const KEY = "stracker_workbench";
+  const VERSION = 1;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const uid = p => p + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,7);
+  const norm = v => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  const dateOf = p => p && (p.publication_date || p.published || p.publicationDate || p.date) || "";
+  const authorsOf = p => p && (p.authorship || p.authors || (p.authorships || []).map(a => a.author && a.author.display_name || "").filter(Boolean).join(", ")) || "";
+  const journalOf = p => p && (p.journal_name || p.journal || p.primary_location && p.primary_location.source && p.primary_location.source.display_name) || "";
+  const abstractOf = p => p && (p.abstract_text || p.abstract) || "";
+  const doiOf = p => String(p && p.doi || "").replace(/^https?:\/\/(dx\.)?doi\.org\//i,"");
+  const urlOf = p => p && (p.primary_location && p.primary_location.landing_page_url || p.url || (doiOf(p) ? "https://doi.org/" + doiOf(p) : "")) || "";
+  const keyOf = p => doiOf(p) ? "doi:" + doiOf(p).toLowerCase() : p && p.pmid ? "pmid:" + p.pmid : p && p.id || "title:" + norm(p && p.title) + "|" + String(dateOf(p)).slice(0,4);
+  const fresh = () => ({schemaVersion:VERSION,library:[],collections:[{id:"inbox",name:"Inbox"}],reviews:[],history:[],preferences:{autoCheckMinutes:0,lastAutoCheck:0,nextTracker:0,notifications:false}});
+  let data = fresh(), activeTab = "library", activeReview = null, searchResults = [], diagnostics = [], searchMeta = null;
+
+  function toast(msg) {
+    let el = $("#swaToast");
+    if (!el) { el = document.createElement("div"); el.id = "swaToast"; el.className = "swa-toast"; document.body.appendChild(el); }
+    el.textContent = msg; el.classList.add("show"); clearTimeout(el._timer); el._timer = setTimeout(() => el.classList.remove("show"), 3000);
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); return true; }
+    catch (e) { toast("Local storage is full. Export a backup or remove unused records."); console.error(e); return false; }
+  }
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) { data = fresh(); save(); return; }
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") throw new Error("Invalid workspace data");
+      data = Object.assign(fresh(), parsed);
+      ["library","collections","reviews","history"].forEach(k => { if (!Array.isArray(data[k])) data[k] = []; });
+      data.preferences = Object.assign(fresh().preferences, data.preferences || {});
+      if (!data.collections.length) data.collections.push({id:"inbox",name:"Inbox"});
+      data.schemaVersion = VERSION;
+    } catch (e) {
+      try { const raw = localStorage.getItem(KEY); if (raw) sessionStorage.setItem(KEY + "_recovery", raw); } catch (_) {}
+      data = fresh(); save(); console.error("Workspace restored after a local-data error:",e);
+      setTimeout(() => toast("Workspace data was unreadable. A recovery copy was retained for this session."), 400);
+    }
+  }
+  function download(name, body, type) {
+    const blob = new Blob([body],{type:type || "text/plain;charset=utf-8"});
+    const url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url),1000);
+  }
+  function csv(rows) { return rows.map(r => r.map(v => '"' + String(v == null ? "" : v).replace(/"/g,'""') + '"').join(",")).join("\n"); }
+  function bibtex(p) {
+    const fields = ["  title = {" + String(p.title || "").replace(/[{}]/g,"") + "}"];
+    if (authorsOf(p)) fields.push("  author = {" + authorsOf(p).replace(/,\s*/g," and ") + "}");
+    if (String(dateOf(p)).slice(0,4)) fields.push("  year = {" + String(dateOf(p)).slice(0,4) + "}");
+    if (journalOf(p)) fields.push("  journal = {" + journalOf(p) + "}");
+    if (doiOf(p)) fields.push("  doi = {" + doiOf(p) + "}");
+    return "@article{" + (norm(p.title).replace(/\s+/g,"").slice(0,25) || "paper") + ",\n" + fields.join(",\n") + "\n}";
+  }
+  function ris(p) {
+    const out = ["TY  - JOUR","TI  - " + (p.title || "")];
+    authorsOf(p).split(/,\s*/).filter(Boolean).forEach(a => out.push("AU  - " + a));
+    if (journalOf(p)) out.push("JO  - " + journalOf(p));
+    if (dateOf(p)) out.push("PY  - " + String(dateOf(p)).slice(0,4));
+    if (doiOf(p)) out.push("DO  - " + doiOf(p));
+    if (p.pmid) out.push("AN  - PMID:" + p.pmid);
+    if (urlOf(p)) out.push("UR  - " + urlOf(p));
+    out.push("ER  - "); return out.join("\n");
+  }
+  function citation(p) {
+    const y = String(dateOf(p)).slice(0,4) || "n.d.";
+    return (authorsOf(p) || "Unknown authors") + " (" + y + "). " + (p.title || "Untitled") + ". " + journalOf(p) + (doiOf(p) ? ". https://doi.org/" + doiOf(p) : "");
+  }
+  function libraryEntry(key) { return data.library.find(e => e.key === key); }
+  function savePaper(p) {
+    if (!p || !p.title) return;
+    const key = keyOf(p), found = libraryEntry(key);
+    if (found) { found.paper = p; found.updatedAt = new Date().toISOString(); }
+    else data.library.unshift({key,paper:p,savedAt:new Date().toISOString(),status:"unread",tags:[],collectionIds:["inbox"],notes:"",important:false});
+    save(); toast("Saved to My Library."); render();
+  }
+  function createReview() {
+    const title = prompt("Review project title:");
+    if (!title || !title.trim()) return null;
+    const question = prompt("Research question (optional):") || "";
+    const project = {id:uid("review"),title:title.trim(),question:question.trim(),createdAt:new Date().toISOString(),papers:[],duplicatesSkipped:0,protocol:{population:"",intervention:"",comparator:"",outcomes:"",inclusion:"",exclusion:""}};
+    data.reviews.unshift(project); save(); activeReview = project.id; activeTab = "reviews"; render(); return project;
+  }
+  function addToReview(p, project) {
+    if (!data.reviews.length) project = createReview();
+    project = data.reviews.find(r => r.id === project) || project || data.reviews[0];
+    if (!project || !p) return;
+    const key = keyOf(p);
+    if (project.papers.some(x => x.key === key)) { project.duplicatesSkipped = (project.duplicatesSkipped || 0) + 1; save(); toast("This record is already in the review."); return; }
+    project.papers.push({key,paper:p,decision:"pending",reason:"",notes:"",extraction:{design:"",population:"",sampleSize:"",intervention:"",comparator:"",outcomes:"",findings:"",limitations:""},addedAt:new Date().toISOString()});
+    save(); toast("Added to literature review."); if (activeTab === "reviews") render();
+  }
+  function counts(r) {
+    const a = r.papers || [];
+    return {total:a.length,included:a.filter(x=>x.decision==="include").length,excluded:a.filter(x=>x.decision==="exclude").length,uncertain:a.filter(x=>x.decision==="uncertain").length,pending:a.filter(x=>x.decision==="pending").length,screened:a.filter(x=>x.decision!=="pending").length};
+  }
+  function storeHistory(detail) {
+    const meta = detail.searchMeta || window.STrackerCurrentSearch || {};
+    const papers = Array.isArray(detail.papers) ? detail.papers : [];
+    if (!meta.query && !meta.criteria) return;
+    data.history.unshift({id:uid("search"),title:detail.title || "Search",query:meta.query || "",criteria:meta.criteria || null,mode:meta.type || "quick",runAt:new Date().toISOString(),resultCount:papers.length,papers:papers.slice(0,100).map(p=>({key:keyOf(p),title:p.title,authors:authorsOf(p),date:dateOf(p),doi:doiOf(p),url:urlOf(p)}))});
+    data.history = data.history.slice(0,35); save();
+  }
+  function relevance(p) {
+    const meta = searchMeta || window.STrackerCurrentSearch || {}, criteria = meta.criteria || {};
+    const hay = [p.title,abstractOf(p),authorsOf(p),journalOf(p)].join(" ").toLowerCase();
+    let terms = [];
+    (criteria.keywordGroups || []).forEach(g => (g.keywords || []).forEach(k => terms.push({term:k.keyword,fields:k.fields || []})));
+    if (!terms.length) (criteria.keywords || []).forEach(k => terms.push({term:k,fields:[]}));
+    if (!terms.length && meta.query) String(meta.query).replace(/["()]/g," ").split(/\s+OR\s+|\s+/i).filter(t=>t.length>2).forEach(t=>terms.push({term:t,fields:[]}));
+    let matches = 0; const why = [];
+    terms.forEach(k => {
+      const t = String(k.term || "").toLowerCase().trim();
+      if (!t) return;
+      const fields = k.fields && k.fields.length ? k.fields : ["title","abstract","authors","journal"];
+      const map = {title:String(p.title||"").toLowerCase(),abstract:String(abstractOf(p)).toLowerCase(),authors:String(authorsOf(p)).toLowerCase(),journal:String(journalOf(p)).toLowerCase(),concepts:hay};
+      const found = fields.find(f=>map[f] && map[f].includes(t));
+      if (found) { matches++; why.push(t + " in " + found); }
+    });
+    return {score:terms.length ? Math.round(matches/terms.length*100) : 0,why:why,total:terms.length};
+  }
+  function addStyles() {
+    if ($("#swaStyles")) return;
+    const s=document.createElement("style"); s.id="swaStyles";
+    s.textContent=[
+      ".swa-section{margin:24px 0}.swa-head,.swa-line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.swa-head p,.swa-muted{font-size:12px;color:var(--ink-muted)}",
+      ".swa-tabs{display:flex;gap:7px;overflow-x:auto;border-bottom:1px solid var(--line);padding:10px 0 13px;margin:8px 0 16px}.swa-tab,.swa-btn{border:1px solid var(--line-strong)!important;background:var(--paper-raised)!important;color:var(--ink-soft)!important;border-radius:6px!important;padding:8px 11px!important;font-size:12px!important;white-space:nowrap;cursor:pointer}.swa-tab.active,.swa-btn.primary{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important}",
+      ".swa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.swa-stat,.swa-item{background:var(--paper-raised);border:1px solid var(--line);border-radius:8px;padding:12px;margin:9px 0}.swa-stat{background:var(--paper-sunken)}.swa-stat strong{font-size:22px;display:block}.swa-stat span,.swa-label{font-size:11px;color:var(--ink-muted)}",
+      ".swa-item h3{font-size:14px;line-height:1.4;margin:4px 0}.swa-item p{font-size:12px;color:var(--ink-muted);line-height:1.5;margin:5px 0}.swa-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.swa-field{display:grid;gap:5px;margin:9px 0}.swa-field label{font-size:11px;color:var(--ink-muted)}.swa-input,.swa-select,.swa-textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line-strong);border-radius:6px;background:var(--paper-raised);color:var(--ink);font:inherit;font-size:13px}.swa-textarea{min-height:75px;resize:vertical}",
+      ".swa-empty{border:1px dashed var(--line-strong);border-radius:8px;padding:20px;text-align:center;color:var(--ink-muted);font-size:12px}.swa-pill{font-size:10px;border:1px solid var(--line);border-radius:20px;padding:3px 7px;margin:2px;display:inline-block;color:var(--ink-muted)}.swa-table{width:100%;border-collapse:collapse;font-size:12px}.swa-table td,.swa-table th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}.swa-table th{color:var(--ink-muted)}",
+      ".swa-chart{height:150px;display:flex;align-items:flex-end;gap:6px;border-bottom:1px solid var(--line);padding:8px 0}.swa-bar{flex:1;min-width:18px;text-align:center;font-size:10px;color:var(--ink-muted)}.swa-bar i{display:block;max-width:34px;margin:0 auto 5px;background:var(--accent);border-radius:4px 4px 0 0;min-height:2px}",
+      ".swa-modal{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.58);display:flex;align-items:center;justify-content:center;padding:12px}.swa-modal[hidden]{display:none}.swa-dialog{background:var(--paper-raised);color:var(--ink);border:1px solid var(--line-strong);border-radius:11px;padding:20px;max-width:740px;width:100%;max-height:90vh;overflow:auto}.swa-dialog h2{font-size:18px;line-height:1.4}.swa-abstract{white-space:pre-wrap;font-size:13px;line-height:1.65;max-height:300px;overflow:auto;color:var(--ink-soft)}.swa-toast{position:fixed;z-index:11000;bottom:18px;left:50%;transform:translate(-50%,12px);opacity:0;pointer-events:none;background:var(--ink);color:var(--paper);padding:10px 14px;border-radius:7px;font-size:12px;max-width:90vw;transition:.2s}.swa-toast.show{opacity:1;transform:translate(-50%,0)}.swa-result-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.swa-match{background:var(--paper-sunken);padding:7px 9px;border-radius:5px;margin-top:8px;font-size:11px;color:var(--ink-muted)}.swa-progress{height:7px;background:var(--paper-sunken);border-radius:9px;overflow:hidden}.swa-progress span{display:block;height:100%;background:var(--accent)}",
+      "@media(max-width:650px){.swa-grid{grid-template-columns:1fr}.swa-dialog{padding:14px;max-height:94vh}.swa-tabs{margin-right:-4px}.swa-result-actions .swa-btn{flex:1}}"
+    ].join(""); document.head.appendChild(s);
+  }
+  function mount() {
+    if ($("#researchWorkbench")) return;
+    const anchor=$("#trackedTopics"); if (!anchor) return;
+    const section=document.createElement("section"); section.id="researchWorkbench"; section.className="card swa-section";
+    section.innerHTML='<div class="swa-head"><div><div class="section-eyebrow">Research workspace</div><h2>Research Workbench</h2><p>Organize papers, conduct literature reviews and inspect search coverage. Personal data stays in this browser.</p></div><div class="swa-actions"><button class="swa-btn" data-action="backup">Export backup</button><button class="swa-btn" data-action="import">Import backup</button><input hidden id="swaImport" type="file" accept=".json,application/json"></div></div><nav class="swa-tabs"><button class="swa-tab active" data-tab="library">My Library</button><button class="swa-tab" data-tab="reviews">Literature Reviews</button><button class="swa-tab" data-tab="history">Search History</button><button class="swa-tab" data-tab="analytics">Analytics</button><button class="swa-tab" data-tab="sources">Source Diagnostics</button><button class="swa-tab" data-tab="settings">Data & Monitoring</button></nav><div id="swaPanel"></div>';
+    anchor.insertAdjacentElement("afterend",section);
+    const modal=document.createElement("div"); modal.id="swaModal"; modal.className="swa-modal"; modal.hidden=true; modal.innerHTML='<div class="swa-dialog"><div class="swa-line"><div id="swaModalContent"></div><button class="swa-btn" data-action="close">Close</button></div></div>'; document.body.appendChild(modal);
+    render();
+  }
+  function setTab(t) { activeTab=t; activeReview=null; $$(".swa-tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===t)); render(); }
+  function render() {
+    const p=$("#swaPanel"); if(!p)return;
+    ({library:renderLibrary,reviews:renderReviews,history:renderHistory,analytics:renderAnalytics,sources:renderSources,settings:renderSettings}[activeTab]||renderLibrary)(p);
+  }
+  function renderLibrary(panel) {
+    const q=window.swaLibraryQuery||"", items=data.library.filter(e=>!q||[e.paper.title,authorsOf(e.paper),e.notes,(e.tags||[]).join(" ")].join(" ").toLowerCase().includes(q.toLowerCase()));
+    panel.innerHTML='<div class="swa-line"><strong>'+data.library.length+' saved papers</strong><div class="swa-actions"><button class="swa-btn" data-action="collection">New collection</button><button class="swa-btn" data-action="lib-ris">RIS</button><button class="swa-btn" data-action="lib-bib">BibTeX</button><button class="swa-btn" data-action="lib-csv">CSV</button></div></div><div class="swa-field"><label>Search your library</label><input class="swa-input" id="swaLibSearch" placeholder="Title, author, tag or note" value="'+esc(q)+'"></div>'+(items.length?items.map(e=>'<article class="swa-item"><div class="swa-line"><span class="swa-pill">'+esc(e.status||"unread")+(e.important?" · important":"")+'</span><span class="swa-muted">'+esc(String(dateOf(e.paper)).slice(0,4)||"Date unavailable")+'</span></div><h3>'+esc(e.paper.title)+'</h3><p>'+esc(authorsOf(e.paper))+' · '+esc(journalOf(e.paper))+'</p><p>'+esc(e.notes||"No personal notes yet.")+'</p><div>'+(e.tags||[]).map(t=>'<span class="swa-pill">'+esc(t)+'</span>').join("")+'</div><div class="swa-actions"><button class="swa-btn" data-action="detail-key" data-key="'+esc(e.key)+'">Details & notes</button><select class="swa-select" style="max-width:130px" data-status="'+esc(e.key)+'"><option value="unread">Unread</option><option value="reading">Reading</option><option value="read">Read</option><option value="important">Important</option></select><button class="swa-btn" data-action="tag" data-key="'+esc(e.key)+'">Edit tags</button><button class="swa-btn" data-action="remove-lib" data-key="'+esc(e.key)+'">Remove</button></div></article>').join(""):'<div class="swa-empty">Your library is empty. Save papers directly from search results.</div>');
+    items.forEach(e=>{const s=$('[data-status="'+CSS.escape(e.key)+'"]',panel);if(s)s.value=e.status||"unread";});
+  }
+  function renderReviews(panel) {
+    if(activeReview) { const r=data.reviews.find(x=>x.id===activeReview); if(r)return renderReview(panel,r); activeReview=null; }
+    panel.innerHTML='<div class="swa-line"><strong>'+data.reviews.length+' review projects</strong><button class="swa-btn primary" data-action="new-review">Create review project</button></div>'+(data.reviews.length?data.reviews.map(r=>{const c=counts(r);return '<article class="swa-item"><h3>'+esc(r.title)+'</h3><p>'+esc(r.question||"No research question recorded.")+'</p><div class="swa-grid"><div class="swa-stat"><strong>'+c.total+'</strong><span>Records</span></div><div class="swa-stat"><strong>'+c.included+'</strong><span>Included</span></div><div class="swa-stat"><strong>'+c.excluded+'</strong><span>Excluded</span></div><div class="swa-stat"><strong>'+c.pending+'</strong><span>Pending</span></div></div><div class="swa-actions"><button class="swa-btn primary" data-action="open-review" data-id="'+r.id+'">Open screening</button><button class="swa-btn" data-action="add-current" data-id="'+r.id+'">Add current results</button><button class="swa-btn" data-action="review-export" data-id="'+r.id+'">Export CSV</button><button class="swa-btn" data-action="delete-review" data-id="'+r.id+'">Delete</button></div></article>';}).join(""):'<div class="swa-empty">Create a review project to screen titles and abstracts and extract study information.</div>');
+  }
+  function renderReview(panel,r) {
+    const c=counts(r);
+    panel.innerHTML='<div class="swa-line"><button class="swa-btn" data-action="review-back">← All projects</button><button class="swa-btn" data-action="review-export" data-id="'+r.id+'">Export screening CSV</button></div><h3>'+esc(r.title)+'</h3><p class="swa-muted">'+esc(r.question||"No research question")+'</p><div class="swa-grid"><div class="swa-stat"><strong>'+c.total+'</strong><span>Identified in project</span></div><div class="swa-stat"><strong>'+c.screened+'</strong><span>Screened</span></div><div class="swa-stat"><strong>'+c.included+'</strong><span>Included</span></div><div class="swa-stat"><strong>'+c.pending+'</strong><span>Pending</span></div></div><div class="swa-progress"><span style="width:'+(c.total?c.screened/c.total*100:0)+'%"></span></div><p class="swa-muted">Counts are local project records, not a complete PRISMA 2020 flow. Records from each source and independent deduplication totals must be documented before using them in a formal review. Duplicate additions skipped: '+(r.duplicatesSkipped||0)+'</p><div class="swa-actions"><button class="swa-btn" data-action="add-current" data-id="'+r.id+'">Add current results</button><button class="swa-btn" data-action="protocol" data-id="'+r.id+'">Edit review criteria</button></div>'+(r.papers.length?r.papers.map(x=>'<article class="swa-item" data-review-row="'+esc(x.key)+'"><div class="swa-line"><span class="swa-pill">'+esc(x.decision)+'</span><span class="swa-muted">'+esc(dateOf(x.paper)||"Date unavailable")+'</span></div><h3>'+esc(x.paper.title)+'</h3><p>'+esc(authorsOf(x.paper))+'</p><p>'+esc(String(abstractOf(x.paper)).slice(0,900)||"No abstract supplied.")+'</p><div class="swa-grid"><div class="swa-field"><label>Decision</label><select class="swa-select" data-review="decision" data-key="'+esc(x.key)+'"><option>pending</option><option>include</option><option>exclude</option><option>uncertain</option></select></div><div class="swa-field"><label>Exclusion reason</label><select class="swa-select" data-review="reason" data-key="'+esc(x.key)+'"><option value="">Not chosen</option><option>Wrong population</option><option>Wrong intervention / exposure</option><option>Wrong comparator</option><option>Wrong outcome</option><option>Wrong study design</option><option>Not primary research</option><option>Not relevant</option><option>Other</option></select></div></div><div class="swa-field"><label>Screening notes</label><textarea class="swa-textarea" data-review="notes" data-key="'+esc(x.key)+'">'+esc(x.notes||"")+'</textarea></div><details><summary>Study data extraction</summary><div class="swa-grid">'+["design","population","sampleSize","intervention","comparator","outcomes","findings","limitations"].map(f=>'<div class="swa-field"><label>'+esc(f.replace(/([A-Z])/g," $1"))+'</label><input class="swa-input" data-extract="'+f+'" data-key="'+esc(x.key)+'" value="'+esc(x.extraction&&x.extraction[f]||"")+'"></div>').join("")+'</div></details><div class="swa-actions"><button class="swa-btn" data-action="detail-key" data-key="'+esc(x.key)+'">Paper details</button><button class="swa-btn" data-action="remove-review-paper" data-id="'+r.id+'" data-key="'+esc(x.key)+'">Remove</button></div></article>').join(""):'<div class="swa-empty">No records in this review. Add the current search results.</div>');
+    $$('[data-review="decision"]',panel).forEach(el=>{const x=r.papers.find(y=>y.key===el.dataset.key);if(x)el.value=x.decision;});
+    $$('[data-review="reason"]',panel).forEach(el=>{const x=r.papers.find(y=>y.key===el.dataset.key);if(x)el.value=x.reason||"";});
+  }
+  function renderHistory(panel) {
+    panel.innerHTML='<div class="swa-line"><strong>'+data.history.length+' recent searches</strong><button class="swa-btn" data-action="clear-history">Clear history</button></div>'+(data.history.length?data.history.map(h=>'<article class="swa-item"><div class="swa-line"><h3>'+esc(h.title)+'</h3><span class="swa-muted">'+esc(new Date(h.runAt).toLocaleString())+'</span></div><p>Query: '+esc(h.query||"Advanced criteria")+' · '+h.resultCount+' records</p><div class="swa-actions"><button class="swa-btn" data-action="rerun" data-id="'+h.id+'">Run query again</button><button class="swa-btn" data-action="snapshot" data-id="'+h.id+'">View saved snapshot</button></div></article>').join(""):'<div class="swa-empty">Completed searches will appear here with a compact result snapshot.</div>');
+  }
+  function renderAnalytics(panel) {
+    const live=window.STrackerApp&&window.STrackerApp.getCurrentResults?window.STrackerApp.getCurrentResults():searchResults;
+    const list=live.length?live:data.library.map(e=>e.paper), years={},auth={},journals={};
+    list.forEach(p=>{const y=String(dateOf(p)).slice(0,4);if(/^\d{4}$/.test(y))years[y]=(years[y]||0)+1;authorsOf(p).split(/,\s*/).filter(Boolean).slice(0,5).forEach(a=>auth[a]=(auth[a]||0)+1);if(journalOf(p))journals[journalOf(p)]=(journals[journalOf(p)]||0)+1;});
+    const ys=Object.keys(years).sort().slice(-12), max=Math.max(1,...ys.map(y=>years[y]));
+    panel.innerHTML='<div class="swa-line"><strong>Dataset analytics</strong><span class="swa-pill">'+list.length+' records analyzed</span></div><div class="swa-grid"><div class="swa-stat"><strong>'+list.length+'</strong><span>Records</span></div><div class="swa-stat"><strong>'+ys.length+'</strong><span>Publication years</span></div><div class="swa-stat"><strong>'+Object.keys(auth).length+'</strong><span>Author names</span></div><div class="swa-stat"><strong>'+Object.keys(journals).length+'</strong><span>Journals</span></div></div><h3>Publication year distribution</h3>'+(ys.length?'<div class="swa-chart">'+ys.map(y=>'<div class="swa-bar"><i style="height:'+Math.max(3,years[y]/max*100)+'%"></i>'+y+'<br>'+years[y]+'</div>').join("")+'</div>':'<div class="swa-empty">No publication dates available.</div>')+'<div class="swa-grid"><div><h3>Frequent authors</h3>'+topTable(auth)+'</div><div><h3>Frequent journals</h3>'+topTable(journals)+'</div></div><p class="swa-muted">Statistics describe only the currently retrieved results or saved library, not the entire global literature.</p>';
+  }
+  function topTable(obj) { const rows=Object.entries(obj).sort((a,b)=>b[1]-a[1]).slice(0,8);return rows.length?'<table class="swa-table">'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+r[1]+'</td></tr>').join("")+'</table>':'<p class="swa-muted">No data available.</p>'; }
+  function renderSources(panel) {
+    const rows=diagnostics.length?diagnostics:window.STrackerDiagnostics||[];
+    panel.innerHTML='<div class="swa-line"><strong>Last search source report</strong><span class="swa-muted">Zero results ≠ source failure</span></div>'+(rows.length?'<table class="swa-table"><thead><tr><th>Source</th><th>Status</th><th>Records</th><th>Details</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.count==null?"—":x.count)+'</td><td>'+esc(x.detail||"")+'</td></tr>').join("")+'</tbody></table>':'<div class="swa-empty">Run a search to see source successes, zero-result responses and failures.</div>');
+  }
+  function renderSettings(panel) {
+    const pref=data.preferences;
+    panel.innerHTML='<h3>Data portability</h3><p class="swa-muted">Library records, notes, review projects and search history remain on this device. Export a backup before clearing browser data.</p><div class="swa-actions"><button class="swa-btn primary" data-action="backup">Download JSON backup</button><button class="swa-btn" data-action="import">Restore / merge backup</button><button class="swa-btn" data-action="storage-info">Storage overview</button></div><h3 style="margin-top:20px">Automatic checks while STracker is open</h3><p class="swa-muted">One saved profile is checked at a time, only while this tab is visible. Checks cannot run after the browser closes.</p><div class="swa-field"><label>Checking interval</label><select class="swa-select" id="swaAuto"><option value="0">Off</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option><option value="240">Every 4 hours</option></select></div><button class="swa-btn" data-action="notifications">Enable browser notifications</button><p class="swa-muted">Browser throttling, network availability and source rate limits can delay checks. This is not background push notification delivery.</p>';
+    $("#swaAuto",panel).value=String(pref.autoCheckMinutes||0);
+  }
+  function details(p) {
+    if(!p)return;
+    const key=keyOf(p),e=libraryEntry(key),semantic="https://www.semanticscholar.org/search?q="+encodeURIComponent(doiOf(p)||p.title||"");
+    $("#swaModalContent").innerHTML='<h2>'+esc(p.title||"Untitled")+'</h2><p>'+esc(authorsOf(p)||"Unknown authors")+'</p><p><strong>'+esc(journalOf(p)||"Unknown journal")+'</strong> · '+esc(dateOf(p)||"Publication date unavailable")+'</p><p class="swa-muted">DOI: '+esc(doiOf(p)||"Not supplied")+' · PMID: '+esc(p.pmid||"Not supplied")+'</p>'+(p.relatedTitleGroup?'<span class="swa-pill">Possible related title/version</span>':'')+'<h3>Abstract</h3><div class="swa-abstract">'+esc(abstractOf(p)||"No abstract was supplied by the source.")+'</div><div class="swa-actions"><button class="swa-btn primary" data-action="save-detail">Save to library</button><button class="swa-btn" data-action="copy-cite">Copy citation</button>'+(urlOf(p)?'<a class="swa-btn" href="'+esc(urlOf(p))+'" target="_blank" rel="noopener noreferrer">Open publication</a>':'')+'<a class="swa-btn" href="'+esc(semantic)+'" target="_blank" rel="noopener noreferrer">Explore citations / related work</a></div><div class="swa-field"><label>Personal note</label><textarea id="swaNote" class="swa-textarea">'+esc(e&&e.notes||"")+'</textarea></div><div class="swa-field"><label>Tags (comma separated)</label><input id="swaTags" class="swa-input" value="'+esc(e&&(e.tags||[]).join(", ")||"")+'"></div><button class="swa-btn primary" data-action="save-note">Save note and tags</button>';
+    $("#swaModal").dataset.key=key; $("#swaModal").dataset.paper=JSON.stringify(p); $("#swaModal").hidden=false;
+  }
+  function findPaper(key) {
+    const live=(window.STrackerApp&&window.STrackerApp.getCurrentResults&&window.STrackerApp.getCurrentResults())||searchResults;
+    const p=live.find(x=>keyOf(x)===key);if(p)return p;
+    const e=libraryEntry(key);if(e)return e.paper;
+    for(const r of data.reviews){const x=r.papers.find(y=>y.key===key);if(x)return x.paper;}
+    return null;
+  }
+  function decorate() {
+    const list=$("#paperList");if(!list)return;
+    const papers=(window.STrackerApp&&window.STrackerApp.getCurrentResults&&window.STrackerApp.getCurrentResults())||searchResults;
+    $$(".paper",list).forEach((card,i)=>{
+      if(card.dataset.swaDone)return;
+      const index=Number(card.dataset.paperIndex),p=papers[Number.isInteger(index)&&papers[index]?index:i];if(!p)return;
+      card.dataset.swaDone="1";
+      const score=relevance(p);
+      const reason=document.createElement("div");reason.className="swa-match";
+      reason.textContent=score.total?"Query match "+score.score+"% · "+(score.why.slice(0,4).join(" · ")||"No selected term found in inspected fields."):"No field-level match score for this quick search.";
+      card.appendChild(reason);
+      const actions=document.createElement("div");actions.className="swa-result-actions";
+      actions.innerHTML='<button class="swa-btn" data-action="details" data-index="'+papers.indexOf(p)+'">Paper details</button><button class="swa-btn" data-action="save-paper" data-index="'+papers.indexOf(p)+'">Save to library</button><button class="swa-btn" data-action="review-paper" data-index="'+papers.indexOf(p)+'">Add to review</button>';
+      card.appendChild(actions);
+    });
+    const head=$("#results .card:first-child");
+    if(head&&!$("#swaSort")){const row=document.createElement("div");row.className="swa-line";row.style.marginTop="10px";row.innerHTML='<label class="swa-muted">Sort results</label><select id="swaSort" class="swa-select" style="max-width:180px"><option value="relevance">Relevance</option><option value="newest">Newest first</option><option value="citations">Citation count</option></select>';head.appendChild(row);}
+  }
+  function sortResults(mode) {
+    const list=$("#paperList");if(!list)return;
+    const papers=(window.STrackerApp&&window.STrackerApp.getCurrentResults&&window.STrackerApp.getCurrentResults())||searchResults;
+    const cards=$$(".paper",list).map((card,i)=>({card,p:papers[Number(card.dataset.paperIndex)]||papers[i]}));
+    cards.sort((a,b)=>mode==="newest"?new Date(dateOf(b.p)||0)-new Date(dateOf(a.p)||0):mode==="citations"?Number(b.p.cited_by_count||0)-Number(a.p.cited_by_count||0):relevance(b.p).score-relevance(a.p).score);
+    cards.forEach(x=>list.appendChild(x.card));
+  }
+  function onResults(ev) {
+    const d=ev.detail||{};searchResults=d.papers||[];searchMeta=d.searchMeta||window.STrackerCurrentSearch||null;
+    storeHistory(d);
+    setTimeout(()=>{decorate();if(activeTab==="analytics"||activeTab==="sources")render();},0);
+  }
+  function exportReview(r) {
+    if(!r)return;
+    const h=["Title","Authors","Year","DOI","Decision","Reason","Screening notes","Design","Population","Sample size","Intervention","Comparator","Outcomes","Findings","Limitations"];
+    const rows=r.papers.map(x=>{const e=x.extraction||{};return [x.paper.title,authorsOf(x.paper),String(dateOf(x.paper)).slice(0,4),doiOf(x.paper),x.decision,x.reason,x.notes,e.design,e.population,e.sampleSize,e.intervention,e.comparator,e.outcomes,e.findings,e.limitations];});
+    download("stracker-review.csv",csv([h].concat(rows)),"text/csv;charset=utf-8");
+  }
+  function backup() { download("stracker-backup-"+new Date().toISOString().slice(0,10)+".json",JSON.stringify({application:"STracker",formatVersion:VERSION,exportedAt:new Date().toISOString(),data},null,2),"application/json;charset=utf-8"); }
+  function importFile(file) {
+    const reader=new FileReader();reader.onload=()=>{
+      try {
+        const parsed=JSON.parse(reader.result),incoming=parsed.data||parsed;
+        if(!Array.isArray(incoming.library)||!Array.isArray(incoming.reviews))throw new Error("Not a valid STracker workspace backup.");
+        if(confirm("Press OK to merge the backup. Press Cancel to replace the current workspace.")){
+          const merge=(a,b,k)=>Array.from(new Map(a.map(x=>[x[k],x]).concat(b.filter(x=>x&&x[k]).map(x=>[x[k],x]))).values());
+          data.library=merge(data.library,incoming.library,"key");data.reviews=merge(data.reviews,incoming.reviews,"id");data.collections=merge(data.collections,incoming.collections||[],"id");data.history=(incoming.history||[]).concat(data.history).slice(0,35);
+        } else data=Object.assign(fresh(),incoming);
+        save();render();toast("Backup imported.");
+      }catch(e){toast(e.message||"Could not import backup.");}
+    };reader.readAsText(file);
+  }
+  async function copyText(t) {
+    try { if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(t);else{const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove();}toast("Citation copied.");}
+    catch(_){toast("Copy unavailable in this browser.");}
+  }
+  function monitor() {
+    const mins=Number(data.preferences.autoCheckMinutes||0);
+    if(!mins||document.visibilityState!=="visible"||Date.now()-Number(data.preferences.lastAutoCheck||0)<mins*60000)return;
+    const buttons=$$(".check-tracker-button");if(!buttons.length)return;
+    const n=Number(data.preferences.nextTracker||0)%buttons.length;
+    data.preferences.nextTracker=(n+1)%buttons.length;data.preferences.lastAutoCheck=Date.now();save();buttons[n].click();
+    if(data.preferences.notifications&&"Notification"in window&&Notification.permission==="granted")new Notification("STracker research check",{body:"A saved research profile is being checked."});
+  }
+  function bind() {
+    const root=$("#researchWorkbench");if(!root)return;
+    root.addEventListener("click",ev=>{
+      const tab=ev.target.closest("[data-tab]");if(tab){setTab(tab.dataset.tab);return;}
+      const b=ev.target.closest("[data-action]");if(!b)return;
+      const a=b.dataset.action,id=b.dataset.id,key=b.dataset.key,idx=Number(b.dataset.index);
+      const live=(window.STrackerApp&&window.STrackerApp.getCurrentResults&&window.STrackerApp.getCurrentResults())||searchResults;
+      const p=Number.isInteger(idx)?live[idx]:null;
+      if(a==="backup")backup();
+      else if(a==="import")$("#swaImport").click();
+      else if(a==="new-review")createReview();
+      else if(a==="open-review"){activeReview=id;render();}
+      else if(a==="review-back"){activeReview=null;render();}
+      else if(a==="add-current"){const r=data.reviews.find(x=>x.id===id);if(r){live.forEach(x=>addToReview(x,r.id));activeReview=r.id;render();}}
+      else if(a==="review-paper"&&p)addToReview(p);
+      else if(a==="review-export")exportReview(data.reviews.find(x=>x.id===id));
+      else if(a==="delete-review"&&confirm("Delete this review project?")){data.reviews=data.reviews.filter(x=>x.id!==id);activeReview=null;save();render();}
+      else if(a==="remove-review-paper"){const r=data.reviews.find(x=>x.id===id);if(r)r.papers=r.papers.filter(x=>x.key!==key);save();render();}
+      else if(a==="protocol"){const r=data.reviews.find(x=>x.id===id);if(r){["population","intervention","comparator","outcomes","inclusion","exclusion"].forEach(f=>{r.protocol[f]=prompt(f+":",r.protocol[f]||"")||r.protocol[f]||"";});save();toast("Review criteria saved.");}}
+      else if(a==="save-paper"&&p)savePaper(p);
+      else if(a==="details"&&p)details(p);
+      else if(a==="detail-key")details(findPaper(key));
+      else if(a==="remove-lib"){data.library=data.library.filter(x=>x.key!==key);save();render();}
+      else if(a==="collection"){const name=prompt("Collection name:");if(name&&name.trim()){data.collections.push({id:uid("collection"),name:name.trim()});save();toast("Collection created.");}}
+      else if(a==="lib-ris"||a==="lib-bib"||a==="lib-csv"){
+        if(!data.library.length)return toast("Your library is empty.");
+        if(a==="lib-ris")download("stracker-library.ris",data.library.map(x=>ris(x.paper)).join("\n"),"application/x-research-info-systems");
+        if(a==="lib-bib")download("stracker-library.bib",data.library.map(x=>bibtex(x.paper)).join("\n\n"),"application/x-bibtex");
+        if(a==="lib-csv")download("stracker-library.csv",csv([["Title","Authors","Year","Journal","DOI","URL","Status","Notes"]].concat(data.library.map(x=>[x.paper.title,authorsOf(x.paper),String(dateOf(x.paper)).slice(0,4),journalOf(x.paper),doiOf(x.paper),urlOf(x.paper),x.status,x.notes]))),"text/csv");
+      }
+      else if(a==="clear-history"&&confirm("Clear search history?")){data.history=[];save();render();}
+      else if(a==="rerun"){const h=data.history.find(x=>x.id===id);if(!h||!h.query)return toast("No reusable query was saved.");if(window.STrackerApp&&window.STrackerApp.quickSearch)window.STrackerApp.quickSearch(h.query);}
+      else if(a==="snapshot"){const h=data.history.find(x=>x.id===id);if(h){$("#swaModalContent").innerHTML="<h2>"+esc(h.title)+"</h2><p>"+esc(h.query)+" · "+h.resultCount+" results</p>"+(h.papers||[]).map(x=>'<article class="swa-item"><h3>'+esc(x.title)+'</h3><p>'+esc(x.authors)+' · '+esc(x.date||"Date unavailable")+'</p>'+(x.url?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">Open publication</a>':"")+"</article>").join("");$("#swaModal").hidden=false;}}
+      else if(a==="notifications"){
+        if(!("Notification"in window))return toast("Notifications not supported.");
+        Notification.requestPermission().then(x=>{data.preferences.notifications=x==="granted";save();toast(x==="granted"?"Notifications enabled.":"Permission not granted.");});
+      }
+      else if(a==="storage-info"){const kb=(new Blob([JSON.stringify(data)]).size/1024).toFixed(1);alert("Approximate workspace size: "+kb+" KB\nPapers: "+data.library.length+"\nReviews: "+data.reviews.length+"\nSearches: "+data.history.length);}
+      else if(a==="close")$("#swaModal").hidden=true;
+    });
+    root.addEventListener("input",ev=>{
+      if(ev.target.id==="swaLibSearch"){window.swaLibraryQuery=ev.target.value;const pos=ev.target.selectionStart;renderLibrary($("#swaPanel"));const f=$("#swaLibSearch");f.focus();f.setSelectionRange(pos,pos);}
+      if(ev.target.matches("[data-review],[data-extract]"))updateReview(ev.target);
+    });
+    root.addEventListener("change",ev=>{
+      const el=ev.target;
+      if(el.matches("[data-status]")){const e=libraryEntry(el.dataset.status);if(e){e.status=el.value;e.important=el.value==="important";save();}}
+      if(el.id==="swaAuto"){data.preferences.autoCheckMinutes=Number(el.value)||0;data.preferences.lastAutoCheck=Date.now();save();toast(el.value==="0"?"Automatic checking off.":"Checks enabled while page is visible.");}
+      if(el.id==="swaSort")sortResults(el.value);
+    });
+    $("#swaImport").addEventListener("change",ev=>{if(ev.target.files&&ev.target.files[0])importFile(ev.target.files[0]);ev.target.value="";});
+    $("#swaModal").addEventListener("click",ev=>{
+      if(ev.target.id==="swaModal"){$("#swaModal").hidden=true;return;}
+      const b=ev.target.closest("[data-action]");if(!b)return;
+      const a=b.dataset.action,key=$("#swaModal").dataset.key;let p=null;try{p=JSON.parse($("#swaModal").dataset.paper||"null");}catch(_){}
+      if(a==="save-detail"&&p)savePaper(p);
+      if(a==="copy-cite"&&p)copyText(citation(p));
+      if(a==="save-note"){
+        if(!libraryEntry(key)&&p)savePaper(p);
+        const e=libraryEntry(key);if(e){e.notes=$("#swaNote").value;e.tags=$("#swaTags").value.split(",").map(x=>x.trim()).filter(Boolean);save();toast("Notes and tags saved.");}
+      }
+      if(a==="close")$("#swaModal").hidden=true;
+    });
+  }
+  function updateReview(el) {
+    const r=data.reviews.find(x=>x.id===activeReview);const row=el.closest("[data-review-row]");if(!r||!row)return;
+    const x=r.papers.find(y=>y.key===row.dataset.reviewRow);if(!x)return;
+    if(el.dataset.review==="decision")x.decision=el.value;
+    if(el.dataset.review==="reason")x.reason=el.value;
+    if(el.dataset.review==="notes")x.notes=el.value;
+    if(el.dataset.extract)x.extraction[el.dataset.extract]=el.value;
+    if(el.dataset.review==="decision"){const pill=$(".swa-pill",row);if(pill)pill.textContent=el.value;}
+    save();
+  }
+  function boot() {
+    load();addStyles();mount();bind();
+    window.addEventListener("stracker:results",onResults);
+    window.addEventListener("stracker:sources",ev=>{diagnostics=ev.detail&&ev.detail.sources||[];if(activeTab==="sources")render();});
+    const observer=new MutationObserver(decorate);const results=$("#results");if(results)observer.observe(results,{childList:true,subtree:true});
+    setInterval(monitor,60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")monitor();});
+    render();decorate();
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
+})();
