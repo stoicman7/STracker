@@ -16,7 +16,7 @@
   const urlOf = p => p && (p.primary_location && p.primary_location.landing_page_url || p.url || (doiOf(p) ? "https://doi.org/" + doiOf(p) : "")) || "";
   const keyOf = p => doiOf(p) ? "doi:" + doiOf(p).toLowerCase() : p && p.pmid ? "pmid:" + p.pmid : p && p.id || "title:" + norm(p && p.title) + "|" + String(dateOf(p)).slice(0,4);
   const fresh = () => ({schemaVersion:VERSION,library:[],collections:[{id:"inbox",name:"Inbox"}],reviews:[],history:[],preferences:{autoCheckMinutes:0,lastAutoCheck:0,nextTracker:0,notifications:false}});
-  let data = fresh(), activeTab = null, activeReview = null, searchResults = [], diagnostics = [], searchMeta = null;
+  let data = fresh(), activeTab = null, activeReview = null, searchResults = [], diagnostics = [];
 
   function toast(msg) {
     let el = $("#swaToast");
@@ -133,53 +133,6 @@
     data.history.unshift({id:uid("search"),title:detail.title || "Search",query:meta.query || "",criteria:meta.criteria || null,mode:meta.type || "quick",runAt:new Date().toISOString(),resultCount:papers.length,papers:papers.slice(0,100).map(p=>({key:keyOf(p),title:p.title,authors:authorsOf(p),date:dateOf(p),doi:doiOf(p),url:urlOf(p)}))});
     data.history = data.history.slice(0,35); save();
   }
-  function relevance(p) {
-    const meta = searchMeta || window.STrackerCurrentSearch || {};
-    const criteria = meta.criteria || {};
-    const full = [p.title, abstractOf(p), authorsOf(p), journalOf(p),
-      (p.concepts || []).map(x => typeof x === "string" ? x : x && x.display_name || "").join(" ")
-    ].join(" ").toLowerCase();
-    const fieldMap = {
-      title: String(p.title || "").toLowerCase(),
-      abstract: String(abstractOf(p)).toLowerCase(),
-      authors: String(authorsOf(p)).toLowerCase(),
-      journal: String(journalOf(p)).toLowerCase(),
-      concepts: full
-    };
-    const inspect = (item) => {
-      const term = String(item.term || "").toLowerCase().trim();
-      if (!term) return null;
-      const fields = item.fields && item.fields.length ? item.fields : Object.keys(fieldMap);
-      const field = fields.find(name => fieldMap[name] && fieldMap[name].includes(term));
-      return field ? {term, field} : null;
-    };
-    const reasons = [];
-    let coverage = [];
-    const groups = Array.isArray(criteria.keywordGroups) ? criteria.keywordGroups : [];
-    if (groups.length) {
-      groups.forEach(group => {
-        const matches = (group.keywords || []).map(k => inspect({term:k.keyword,fields:k.fields || []})).filter(Boolean);
-        const total = (group.keywords || []).filter(k => String(k.keyword || "").trim()).length;
-        if (!total) return;
-        const mode = group.mode === "all" ? "all" : "any";
-        const part = mode === "all" ? matches.length / total : (matches.length ? 1 : 0);
-        coverage.push(part);
-        matches.forEach(m => reasons.push(m.term + " in " + m.field));
-      });
-    } else {
-      const terms = (criteria.keywords || []).map(term => ({term,fields:criteria.keywordFields || []}));
-      if (!terms.length && meta.query) {
-        String(meta.query).replace(/["()]/g," ").split(/\s+OR\s+|\s+/i).filter(t=>t.length>2).forEach(term=>terms.push({term,fields:[]}));
-      }
-      const matches = terms.map(inspect).filter(Boolean);
-      if (terms.length) {
-        coverage = [criteria.keywordMode === "any" ? (matches.length ? 1 : 0) : matches.length / terms.length];
-        matches.forEach(m => reasons.push(m.term + " in " + m.field));
-      }
-    }
-    const score = coverage.length ? Math.round(coverage.reduce((a,b)=>a+b,0) / coverage.length * 100) : 0;
-    return {score,why:reasons,total:coverage.length};
-  }
   function addStyles() {
     if ($("#swaStyles")) return;
     const s=document.createElement("style"); s.id="swaStyles";
@@ -192,7 +145,7 @@
       ".swa-item h3{font-size:14px;line-height:1.4;margin:4px 0}.swa-item p{font-size:12px;color:var(--ink-muted);line-height:1.5;margin:5px 0}.swa-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.swa-field{display:grid;gap:5px;margin:9px 0}.swa-field label{font-size:11px;color:var(--ink-muted)}.swa-input,.swa-select,.swa-textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line-strong);border-radius:6px;background:var(--paper-raised);color:var(--ink);font:inherit;font-size:13px}.swa-textarea{min-height:75px;resize:vertical}",
       ".swa-empty{border:1px dashed var(--line-strong);border-radius:8px;padding:20px;text-align:center;color:var(--ink-muted);font-size:12px}.swa-pill{font-size:10px;border:1px solid var(--line);border-radius:20px;padding:3px 7px;margin:2px;display:inline-block;color:var(--ink-muted)}.swa-table{width:100%;border-collapse:collapse;font-size:12px}.swa-table td,.swa-table th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}.swa-table th{color:var(--ink-muted)}",
       ".swa-analytics-source{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:2px 0 14px;color:var(--ink-muted);font-size:12px}.swa-analytics-source strong{color:var(--ink-soft);font-family:var(--font-mono);font-weight:500}.swa-analytics-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}.swa-analytics-stat{background:var(--paper-raised);border:1px solid var(--line);border-radius:8px;padding:13px 14px;min-width:0}.swa-analytics-stat strong{display:block;color:var(--ink);font-size:23px;font-weight:600;font-variant-numeric:tabular-nums}.swa-analytics-stat span{display:block;margin-top:3px;color:var(--ink-muted);font-size:11px;line-height:1.35}.swa-analytics-panel{min-width:0;background:var(--paper-raised);border:1px solid var(--line);border-radius:9px;padding:16px 18px;margin:0 0 14px}.swa-analytics-panel h3{font-size:16px;font-weight:600;margin:0 0 12px;color:var(--ink)}.swa-analytics-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:15px}.swa-analytics-panel-head h3{margin:0 0 3px}.swa-analytics-panel-head p{margin:0;color:var(--ink-muted);font-size:11px}.swa-analytics-panel-head>span{white-space:nowrap;color:var(--ink-muted);font:10px var(--font-mono);padding-top:4px}.swa-year-chart{display:grid;gap:11px}.swa-year-row{display:grid;grid-template-columns:48px minmax(0,1fr) 30px;align-items:center;gap:11px;min-height:14px}.swa-year-label,.swa-year-count{font:11px var(--font-mono);font-variant-numeric:tabular-nums;color:var(--ink-muted)}.swa-year-count{text-align:right;color:var(--ink-soft)}.swa-year-track{height:10px;background:var(--paper-sunken);border-radius:2px;overflow:hidden;width:100%}.swa-year-bar{display:block;height:100%;min-width:2px;background:var(--accent);border-radius:2px;transition:width .25s ease}.swa-analytics-breakdowns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.swa-analytics-breakdowns .swa-analytics-panel{margin:0}.swa-rank-table tr:last-child td{border-bottom:0}.swa-rank-table td{padding:8px 5px}.swa-rank{width:24px;color:var(--ink-faint);font:10px var(--font-mono)}.swa-rank-count{text-align:right!important;color:var(--ink-soft);font:11px var(--font-mono);font-variant-numeric:tabular-nums}.swa-analytics-note{margin:12px 2px;color:var(--ink-muted);font-size:11px;line-height:1.5}.swa-library-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}.swa-library-entry .swa-actions{align-items:center}.swa-library-entry .swa-status-select{max-width:128px}",
-      ".swa-modal{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.58);display:flex;align-items:center;justify-content:center;padding:12px}.swa-modal[hidden]{display:none}.swa-dialog{background:var(--paper-raised);color:var(--ink);border:1px solid var(--line-strong);border-radius:11px;padding:20px;max-width:740px;width:100%;max-height:90vh;overflow:auto}.swa-dialog h2{font-size:18px;line-height:1.4}.swa-abstract{white-space:pre-wrap;font-size:13px;line-height:1.65;max-height:300px;overflow:auto;color:var(--ink-soft)}.swa-toast{position:fixed;z-index:11000;bottom:18px;left:50%;transform:translate(-50%,12px);opacity:0;pointer-events:none;background:var(--ink);color:var(--paper);padding:10px 14px;border-radius:7px;font-size:12px;max-width:90vw;transition:.2s}.swa-toast.show{opacity:1;transform:translate(-50%,0)}.swa-result-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.swa-match{background:var(--paper-sunken);padding:7px 9px;border-radius:5px;margin-top:8px;font-size:11px;color:var(--ink-muted)}.swa-progress{height:7px;background:var(--paper-sunken);border-radius:9px;overflow:hidden}.swa-progress span{display:block;height:100%;background:var(--accent)}",
+      ".swa-modal{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.58);display:flex;align-items:center;justify-content:center;padding:12px}.swa-modal[hidden]{display:none}.swa-dialog{background:var(--paper-raised);color:var(--ink);border:1px solid var(--line-strong);border-radius:11px;padding:20px;max-width:740px;width:100%;max-height:90vh;overflow:auto}.swa-dialog h2{font-size:18px;line-height:1.4}.swa-abstract{white-space:pre-wrap;font-size:13px;line-height:1.65;max-height:300px;overflow:auto;color:var(--ink-soft)}.swa-toast{position:fixed;z-index:11000;bottom:18px;left:50%;transform:translate(-50%,12px);opacity:0;pointer-events:none;background:var(--ink);color:var(--paper);padding:10px 14px;border-radius:7px;font-size:12px;max-width:90vw;transition:.2s}.swa-toast.show{opacity:1;transform:translate(-50%,0)}.swa-result-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.swa-progress{height:7px;background:var(--paper-sunken);border-radius:9px;overflow:hidden}.swa-progress span{display:block;height:100%;background:var(--accent)}",
       "@media(max-width:850px){body.swa-app-shell{padding-left:0}#swaSidebar{transform:translateX(-105%);transition:transform .22s ease;box-shadow:12px 0 35px rgba(0,0,0,.2)}body.swa-sidebar-open #swaSidebar{transform:translateX(0)}.swa-sidebar-backdrop{position:fixed;z-index:1199;inset:0;background:rgba(20,14,11,.48)}body.swa-sidebar-open .swa-sidebar-backdrop{display:block}.swa-menu-toggle{display:inline-flex}header{padding-top:60px!important}main{padding:30px 14px 44px}.swa-result-actions .swa-btn{flex:1}.swa-analytics-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.swa-analytics-breakdowns{grid-template-columns:1fr}.swa-analytics-panel{padding:14px}}",
       "@media(min-width:851px){.swa-menu-toggle{display:none}}",
       "@media(max-width:650px){.swa-grid{grid-template-columns:1fr}.swa-dialog{padding:14px;max-height:94vh}.swa-result-actions .swa-btn{flex:1}.swa-workspace-head h2{font-size:20px}}"
@@ -395,6 +348,58 @@
     for(const r of data.reviews){const x=r.papers.find(y=>y.key===key);if(x)return x.paper;}
     return null;
   }
+  function citationCount(p) {
+    const value = p && p.cited_by_count;
+    return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+  }
+  function publicationTimestamp(p) {
+    const value = Date.parse(dateOf(p));
+    return Number.isFinite(value) ? value : null;
+  }
+  function sortResults(mode) {
+    const list=$("#paperList");if(!list)return;
+    const papers=(window.STrackerApp&&window.STrackerApp.getCurrentResults&&window.STrackerApp.getCurrentResults())||searchResults;
+    const cards=$$(".paper",list).map((card,i)=>{
+      const index=Number(card.dataset.paperIndex);
+      const sourceIndex=Number.isInteger(index)?index:i;
+      return {card,p:Number.isInteger(index)&&papers[index]?papers[index]:papers[i],sourceIndex};
+    });
+    cards.sort((a,b)=>{
+      if(mode==="newest"){
+        const aDate=publicationTimestamp(a.p),bDate=publicationTimestamp(b.p);
+        if(aDate===null&&bDate!==null)return 1;
+        if(bDate===null&&aDate!==null)return -1;
+        if(aDate!==null&&bDate!==null&&aDate!==bDate)return bDate-aDate;
+      } else if(mode==="citations"){
+        const aCount=citationCount(a.p),bCount=citationCount(b.p);
+        if(aCount===null&&bCount!==null)return 1;
+        if(bCount===null&&aCount!==null)return -1;
+        if(aCount!==null&&bCount!==null&&aCount!==bCount)return bCount-aCount;
+      }
+      return a.sourceIndex-b.sourceIndex;
+    });
+    cards.forEach(x=>list.appendChild(x.card));
+  }
+  function updateSortControl() {
+    const select=$("#swaSort"),list=$("#paperList");
+    if(!select||!list)return;
+    const papers=(window.STrackerApp&&window.STrackerApp.getCurrentResults&&window.STrackerApp.getCurrentResults())||searchResults;
+    const cards=$$(".paper",list);
+    const citationTotal=cards.reduce((total,card,i)=>{
+      const index=Number(card.dataset.paperIndex);
+      const p=Number.isInteger(index)&&papers[index]?papers[index]:papers[i];
+      return total+(citationCount(p)!==null?1:0);
+    },0);
+    const option=$('option[value="citations"]',select);
+    if(option){
+      option.textContent=citationTotal?"Most cited ("+citationTotal+" with data)":"Most cited (unavailable)";
+      option.disabled=citationTotal===0;
+    }
+    if(citationTotal===0&&select.value==="citations"){
+      select.value="search";
+      sortResults("search");
+    }
+  }
   function decorate() {
     const list=$("#paperList");if(!list)return;
     const papers=(window.STrackerApp&&window.STrackerApp.getCurrentResults&&window.STrackerApp.getCurrentResults())||searchResults;
@@ -402,30 +407,25 @@
       if(card.dataset.swaDone)return;
       const index=Number(card.dataset.paperIndex),p=papers[Number.isInteger(index)&&papers[index]?index:i];if(!p)return;
       card.dataset.swaDone="1";
-      const score=relevance(p);
-      const reason=document.createElement("div");reason.className="swa-match";
-      reason.textContent=score.total?"Keyword coverage "+score.score+"% · "+(score.why.slice(0,4).join(" · ")||"No selected term found in inspected fields."):"No field-level keyword coverage available for this quick search.";
-      card.appendChild(reason);
       const actions=document.createElement("div");actions.className="swa-result-actions";
       const entry=libraryEntry(keyOf(p)),isFavorite=Boolean(entry&&entry.favorite),paperIndex=papers.indexOf(p),paperKey=keyOf(p);
       actions.innerHTML='<button class="swa-btn swa-fav-btn'+(isFavorite?" is-favorite":"")+'" data-action="toggle-favorite" data-index="'+paperIndex+'" data-key="'+esc(paperKey)+'" aria-pressed="'+(isFavorite?"true":"false")+'">'+(isFavorite?"★ Favorited":"☆ Favorite")+'</button><button class="swa-btn" data-action="details" data-index="'+paperIndex+'">Paper details</button><button class="swa-btn" data-action="review-paper" data-index="'+paperIndex+'">Add to review</button>';
       card.appendChild(actions);
     });
     const head=$("#results .card:first-child");
-    if(head&&!$("#swaSort")){const row=document.createElement("div");row.className="swa-line";row.style.marginTop="10px";row.innerHTML='<label class="swa-muted">Sort results</label><select id="swaSort" class="swa-select" style="max-width:180px"><option value="relevance">Keyword coverage</option><option value="newest">Newest first</option><option value="citations">Citation count</option></select>';head.appendChild(row);}
-    if(head&&!head.dataset.swaSorted){head.dataset.swaSorted="1";sortResults("relevance");}
-  }
-  function sortResults(mode) {
-    const list=$("#paperList");if(!list)return;
-    const papers=(window.STrackerApp&&window.STrackerApp.getCurrentResults&&window.STrackerApp.getCurrentResults())||searchResults;
-    const cards=$$(".paper",list).map((card,i)=>({card,p:papers[Number(card.dataset.paperIndex)]||papers[i]}));
-    cards.sort((a,b)=>mode==="newest"?new Date(dateOf(b.p)||0)-new Date(dateOf(a.p)||0):mode==="citations"?Number(b.p.cited_by_count||0)-Number(a.p.cited_by_count||0):relevance(b.p).score-relevance(a.p).score);
-    cards.forEach(x=>list.appendChild(x.card));
+    if(head&&!$("#swaSort")){
+      const row=document.createElement("div");row.className="swa-line";row.style.marginTop="10px";
+      row.innerHTML='<label class="swa-muted" for="swaSort">Order</label><select id="swaSort" class="swa-select" style="max-width:200px" aria-label="Order search results"><option value="search">Search order</option><option value="newest">Newest first</option><option value="citations">Most cited</option></select>';
+      head.appendChild(row);
+      const select=$("#swaSort");
+      select.addEventListener("change",()=>sortResults(select.value));
+    }
+    updateSortControl();
   }
   function onResults(ev) {
-    const d=ev.detail||{};searchResults=d.papers||[];searchMeta=d.searchMeta||window.STrackerCurrentSearch||null;
+    const d=ev.detail||{};searchResults=d.papers||[];
     storeHistory(d); updateSidebarCounts();
-    setTimeout(()=>{decorate();if(activeTab==="analytics"||activeTab==="sources")render();},0);
+    setTimeout(()=>{decorate();const select=$("#swaSort");if(select){select.value="search";sortResults("search");}updateSortControl();if(activeTab==="analytics"||activeTab==="sources")render();},0);
   }
   function exportReview(r) {
     if(!r)return;
@@ -539,7 +539,6 @@
         updateReview(el);
         if(el.dataset.review==="decision"||el.dataset.review==="reason")render();
       }
-      if(el.id==="swaSort")sortResults(el.value);
     });
     $("#swaImport").addEventListener("change",ev=>{if(ev.target.files&&ev.target.files[0])importFile(ev.target.files[0]);ev.target.value="";});
     $("#swaModal").addEventListener("click",ev=>{
