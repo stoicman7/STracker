@@ -215,7 +215,7 @@
   function topTable(obj) { const rows=Object.entries(obj).sort((a,b)=>b[1]-a[1]).slice(0,8);return rows.length?'<table class="swa-table">'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+r[1]+'</td></tr>').join("")+'</table>':'<p class="swa-muted">No data available.</p>'; }
   function renderSources(panel) {
     const rows=diagnostics.length?diagnostics:window.STrackerDiagnostics||[];
-    panel.innerHTML='<div class="swa-line"><strong>Last search source report</strong><span class="swa-muted">Zero results ≠ source failure</span></div>'+(rows.length?'<table class="swa-table"><thead><tr><th>Source</th><th>Status</th><th>Records</th><th>Details</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.count==null?"—":x.count)+'</td><td>'+esc(x.detail||"")+'</td></tr>').join("")+'</tbody></table>':'<div class="swa-empty">Run a search to see source successes, zero-result responses and failures.</div>');
+    panel.innerHTML='<div class="swa-line"><strong>Last search source report</strong><span class="swa-muted">Zero results ≠ source failure</span></div>'+(rows.length?'<table class="swa-table"><thead><tr><th>Source</th><th>Status</th><th>Records</th><th>Details</th><th>Action</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.count==null?"—":x.count)+'</td><td>'+esc(x.detail||"")+'</td><td>'+(x.status==="Failed"?'<button class="swa-btn" data-action="retry-source" data-source="'+esc(x.name)+'">Retry</button>':'—')+'</td></tr>').join("")+'</tbody></table>':'<div class="swa-empty">Run a search to see source successes, zero-result responses and failures.</div>');
   }
   function renderSettings(panel) {
     const pref=data.preferences;
@@ -338,6 +338,18 @@
         else toast("No reusable query was saved.");
       }
       else if(a==="snapshot"){const h=data.history.find(x=>x.id===id);if(h){$("#swaModalContent").innerHTML="<h2>"+esc(h.title)+"</h2><p>"+esc(h.query)+" · "+h.resultCount+" results</p>"+(h.papers||[]).map(x=>'<article class="swa-item"><h3>'+esc(x.title)+'</h3><p>'+esc(x.authors)+' · '+esc(x.date||"Date unavailable")+'</p>'+(x.url?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">Open publication</a>':"")+"</article>").join("");$("#swaModal").hidden=false;}}
+      else if(a==="retry-source"){
+        const source=b.dataset.source;
+        if(!window.STrackerApp||!window.STrackerApp.retrySource)return toast("Source retry is unavailable.");
+        b.disabled=true;b.textContent="Retrying…";
+        window.STrackerApp.retrySource(source).then(n=>{
+          toast(source+": retry returned "+n+" records.");
+          if(activeTab==="sources")render();
+        }).catch(error=>{
+          toast(source+" retry failed: "+(error&&error.message||"Unknown error"));
+          if(activeTab==="sources")render();
+        });
+      }
       else if(a==="notifications"){
         if(!("Notification"in window))return toast("Notifications not supported.");
         Notification.requestPermission().then(x=>{data.preferences.notifications=x==="granted";save();toast(x==="granted"?"Notifications enabled.":"Permission not granted.");});
@@ -354,6 +366,10 @@
       if(el.matches("[data-status]")){const e=libraryEntry(el.dataset.status);if(e){e.status=el.value;e.important=el.value==="important";save();}}
       if(el.matches("[data-collection]")){const e=libraryEntry(el.dataset.collection);if(e&&el.value){e.collectionIds=[el.value];save();toast("Collection updated.");}}
       if(el.id==="swaAuto"){data.preferences.autoCheckMinutes=Number(el.value)||0;data.preferences.lastAutoCheck=Date.now();save();toast(el.value==="0"?"Automatic checking off.":"Checks enabled while page is visible.");}
+      if(el.matches("[data-review],[data-extract]")){
+        updateReview(el);
+        if(el.dataset.review==="decision"||el.dataset.review==="reason")render();
+      }
       if(el.id==="swaSort")sortResults(el.value);
     });
     $("#swaImport").addEventListener("change",ev=>{if(ev.target.files&&ev.target.files[0])importFile(ev.target.files[0]);ev.target.value="";});
