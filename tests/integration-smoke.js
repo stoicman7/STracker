@@ -39,5 +39,7 @@ for (const token of [
 }
 
 assert.ok(app.includes("relatedTitleGroup"));
+assert.ok(app.includes("record:${String(paper.id).toLowerCase()}"), "Source-native identifiers should be preferred over title-only collapse.");
+assert.ok(app.includes("related-title-"), "Near-title records should be annotated rather than destructively merged.");
 assert.ok(app.includes("return true;") && app.includes("publication date"));
 console.log("STracker integration smoke checks passed.");
