@@ -108,22 +108,51 @@
     data.history = data.history.slice(0,35); save();
   }
   function relevance(p) {
-    const meta = searchMeta || window.STrackerCurrentSearch || {}, criteria = meta.criteria || {};
-    const hay = [p.title,abstractOf(p),authorsOf(p),journalOf(p)].join(" ").toLowerCase();
-    let terms = [];
-    (criteria.keywordGroups || []).forEach(g => (g.keywords || []).forEach(k => terms.push({term:k.keyword,fields:k.fields || []})));
-    if (!terms.length) (criteria.keywords || []).forEach(k => terms.push({term:k,fields:[]}));
-    if (!terms.length && meta.query) String(meta.query).replace(/["()]/g," ").split(/\s+OR\s+|\s+/i).filter(t=>t.length>2).forEach(t=>terms.push({term:t,fields:[]}));
-    let matches = 0; const why = [];
-    terms.forEach(k => {
-      const t = String(k.term || "").toLowerCase().trim();
-      if (!t) return;
-      const fields = k.fields && k.fields.length ? k.fields : ["title","abstract","authors","journal"];
-      const map = {title:String(p.title||"").toLowerCase(),abstract:String(abstractOf(p)).toLowerCase(),authors:String(authorsOf(p)).toLowerCase(),journal:String(journalOf(p)).toLowerCase(),concepts:hay};
-      const found = fields.find(f=>map[f] && map[f].includes(t));
-      if (found) { matches++; why.push(t + " in " + found); }
-    });
-    return {score:terms.length ? Math.round(matches/terms.length*100) : 0,why:why,total:terms.length};
+    const meta = searchMeta || window.STrackerCurrentSearch || {};
+    const criteria = meta.criteria || {};
+    const full = [p.title, abstractOf(p), authorsOf(p), journalOf(p),
+      (p.concepts || []).map(x => typeof x === "string" ? x : x && x.display_name || "").join(" ")
+    ].join(" ").toLowerCase();
+    const fieldMap = {
+      title: String(p.title || "").toLowerCase(),
+      abstract: String(abstractOf(p)).toLowerCase(),
+      authors: String(authorsOf(p)).toLowerCase(),
+      journal: String(journalOf(p)).toLowerCase(),
+      concepts: full
+    };
+    const inspect = (item) => {
+      const term = String(item.term || "").toLowerCase().trim();
+      if (!term) return null;
+      const fields = item.fields && item.fields.length ? item.fields : Object.keys(fieldMap);
+      const field = fields.find(name => fieldMap[name] && fieldMap[name].includes(term));
+      return field ? {term, field} : null;
+    };
+    const reasons = [];
+    let coverage = [];
+    const groups = Array.isArray(criteria.keywordGroups) ? criteria.keywordGroups : [];
+    if (groups.length) {
+      groups.forEach(group => {
+        const matches = (group.keywords || []).map(k => inspect({term:k.keyword,fields:k.fields || []})).filter(Boolean);
+        const total = (group.keywords || []).filter(k => String(k.keyword || "").trim()).length;
+        if (!total) return;
+        const mode = group.mode === "all" ? "all" : "any";
+        const part = mode === "all" ? matches.length / total : (matches.length ? 1 : 0);
+        coverage.push(part);
+        matches.forEach(m => reasons.push(m.term + " in " + m.field));
+      });
+    } else {
+      const terms = (criteria.keywords || []).map(term => ({term,fields:criteria.keywordFields || []}));
+      if (!terms.length && meta.query) {
+        String(meta.query).replace(/["()]/g," ").split(/\s+OR\s+|\s+/i).filter(t=>t.length>2).forEach(term=>terms.push({term,fields:[]}));
+      }
+      const matches = terms.map(inspect).filter(Boolean);
+      if (terms.length) {
+        coverage = [criteria.keywordMode === "any" ? (matches.length ? 1 : 0) : matches.length / terms.length];
+        matches.forEach(m => reasons.push(m.term + " in " + m.field));
+      }
+    }
+    const score = coverage.length ? Math.round(coverage.reduce((a,b)=>a+b,0) / coverage.length * 100) : 0;
+    return {score,why:reasons,total:coverage.length};
   }
   function addStyles() {
     if ($("#swaStyles")) return;
@@ -151,6 +180,7 @@
   function setTab(t) { activeTab=t; activeReview=null; $$(".swa-tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===t)); render(); }
   function render() {
     const p=$("#swaPanel"); if(!p)return;
+    $$(".swa-tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===activeTab));
     ({library:renderLibrary,reviews:renderReviews,history:renderHistory,analytics:renderAnalytics,sources:renderSources,settings:renderSettings}[activeTab]||renderLibrary)(p);
   }
   function renderLibrary(panel) {
@@ -214,14 +244,15 @@
       card.dataset.swaDone="1";
       const score=relevance(p);
       const reason=document.createElement("div");reason.className="swa-match";
-      reason.textContent=score.total?"Query match "+score.score+"% · "+(score.why.slice(0,4).join(" · ")||"No selected term found in inspected fields."):"No field-level match score for this quick search.";
+      reason.textContent=score.total?"Keyword coverage "+score.score+"% · "+(score.why.slice(0,4).join(" · ")||"No selected term found in inspected fields."):"No field-level keyword coverage available for this quick search.";
       card.appendChild(reason);
       const actions=document.createElement("div");actions.className="swa-result-actions";
       actions.innerHTML='<button class="swa-btn" data-action="details" data-index="'+papers.indexOf(p)+'">Paper details</button><button class="swa-btn" data-action="save-paper" data-index="'+papers.indexOf(p)+'">Save to library</button><button class="swa-btn" data-action="review-paper" data-index="'+papers.indexOf(p)+'">Add to review</button>';
       card.appendChild(actions);
     });
     const head=$("#results .card:first-child");
-    if(head&&!$("#swaSort")){const row=document.createElement("div");row.className="swa-line";row.style.marginTop="10px";row.innerHTML='<label class="swa-muted">Sort results</label><select id="swaSort" class="swa-select" style="max-width:180px"><option value="relevance">Relevance</option><option value="newest">Newest first</option><option value="citations">Citation count</option></select>';head.appendChild(row);}
+    if(head&&!$("#swaSort")){const row=document.createElement("div");row.className="swa-line";row.style.marginTop="10px";row.innerHTML='<label class="swa-muted">Sort results</label><select id="swaSort" class="swa-select" style="max-width:180px"><option value="relevance">Keyword coverage</option><option value="newest">Newest first</option><option value="citations">Citation count</option></select>';head.appendChild(row);}
+    if(head&&!head.dataset.swaSorted){head.dataset.swaSorted="1";sortResults("relevance");}
   }
   function sortResults(mode) {
     const list=$("#paperList");if(!list)return;
@@ -265,7 +296,7 @@
     const buttons=$$(".check-tracker-button");if(!buttons.length)return;
     const n=Number(data.preferences.nextTracker||0)%buttons.length;
     data.preferences.nextTracker=(n+1)%buttons.length;data.preferences.lastAutoCheck=Date.now();save();buttons[n].click();
-    if(data.preferences.notifications&&"Notification"in window&&Notification.permission==="granted")new Notification("STracker research check",{body:"A saved research profile is being checked."});
+
   }
   function bind() {
     const root=$("#researchWorkbench");if(!root)return;
@@ -353,6 +384,17 @@
     load();addStyles();mount();bind();
     window.addEventListener("stracker:results",onResults);
     window.addEventListener("stracker:sources",ev=>{diagnostics=ev.detail&&ev.detail.sources||[];if(activeTab==="sources")render();});
+    window.addEventListener("stracker:tracker-check",ev=>{
+      const result=ev.detail||{};
+      const count=Number(result.newCount||0);
+      if(count>0){
+        const message=count+" new paper"+(count===1?"":"s")+" found for "+(result.trackerLabel||"a tracked topic")+".";
+        toast(message);
+        if(data.preferences.notifications&&"Notification"in window&&Notification.permission==="granted"){
+          new Notification("STracker found new research",{body:message});
+        }
+      }
+    });
     const observer=new MutationObserver(decorate);const results=$("#results");if(results)observer.observe(results,{childList:true,subtree:true});
     setInterval(monitor,60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")monitor();});
     render();decorate();
