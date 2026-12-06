@@ -15,6 +15,7 @@ for (const token of [
   "stracker:tracker-check",
   "runSavedCriteria",
   "fetchResponseWithTimeout",
+  "retrySource: async",
   "Pagination is not implemented"
 ]) {
   assert.ok(app.includes(token), "Missing app integration: " + token);
@@ -26,6 +27,8 @@ for (const token of [
   "Literature Reviews",
   "Search History",
   "Source Diagnostics",
+  "retry-source",
+  "data-review-extraction",
   "data-extract",
   "application/json",
   "stracker:tracker-check",
