@@ -392,8 +392,12 @@
     },0);
     const option=$('option[value="citations"]',select);
     if(option){
-      option.textContent=citationTotal?"Most cited ("+citationTotal+" with data)":"Most cited (unavailable)";
-      option.disabled=citationTotal===0;
+      const label=citationTotal?"Most cited ("+citationTotal+" with data)":"Most cited (unavailable)";
+      // This function runs inside a MutationObserver watching #results.
+      // Avoid rewriting the same text, or the observer will trigger itself forever.
+      if(option.textContent!==label)option.textContent=label;
+      const disabled=citationTotal===0;
+      if(option.disabled!==disabled)option.disabled=disabled;
     }
     if(citationTotal===0&&select.value==="citations"){
       select.value="search";
