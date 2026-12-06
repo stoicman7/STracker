@@ -93,6 +93,7 @@
       entry.updatedAt = new Date().toISOString();
     }
     save();
+    updateSidebarCounts();
     updateFavoriteButtons(key, Boolean(entry.favorite));
     toast(entry.favorite ? "Added to Favorites and saved to My Library." : "Removed from Favorites. The paper remains in My Library.");
     if (activeTab === "favorites" || activeTab === "library") render();
