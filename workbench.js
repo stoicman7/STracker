@@ -94,7 +94,7 @@
     const key = keyOf(p);
     if (project.papers.some(x => x.key === key)) { project.duplicatesSkipped = (project.duplicatesSkipped || 0) + 1; save(); toast("This record is already in the review."); return; }
     project.papers.push({key,paper:p,decision:"pending",reason:"",notes:"",extraction:{design:"",population:"",sampleSize:"",intervention:"",comparator:"",outcomes:"",findings:"",limitations:""},addedAt:new Date().toISOString()});
-    save(); toast("Added to literature review."); if (activeTab === "reviews") render();
+    save(); toast("Added to literature review.");
   }
   function counts(r) {
     const a = r.papers || [];
@@ -155,8 +155,12 @@
   }
   function renderLibrary(panel) {
     const q=window.swaLibraryQuery||"", items=data.library.filter(e=>!q||[e.paper.title,authorsOf(e.paper),e.notes,(e.tags||[]).join(" ")].join(" ").toLowerCase().includes(q.toLowerCase()));
-    panel.innerHTML='<div class="swa-line"><strong>'+data.library.length+' saved papers</strong><div class="swa-actions"><button class="swa-btn" data-action="collection">New collection</button><button class="swa-btn" data-action="lib-ris">RIS</button><button class="swa-btn" data-action="lib-bib">BibTeX</button><button class="swa-btn" data-action="lib-csv">CSV</button></div></div><div class="swa-field"><label>Search your library</label><input class="swa-input" id="swaLibSearch" placeholder="Title, author, tag or note" value="'+esc(q)+'"></div>'+(items.length?items.map(e=>'<article class="swa-item"><div class="swa-line"><span class="swa-pill">'+esc(e.status||"unread")+(e.important?" · important":"")+'</span><span class="swa-muted">'+esc(String(dateOf(e.paper)).slice(0,4)||"Date unavailable")+'</span></div><h3>'+esc(e.paper.title)+'</h3><p>'+esc(authorsOf(e.paper))+' · '+esc(journalOf(e.paper))+'</p><p>'+esc(e.notes||"No personal notes yet.")+'</p><div>'+(e.tags||[]).map(t=>'<span class="swa-pill">'+esc(t)+'</span>').join("")+'</div><div class="swa-actions"><button class="swa-btn" data-action="detail-key" data-key="'+esc(e.key)+'">Details & notes</button><select class="swa-select" style="max-width:130px" data-status="'+esc(e.key)+'"><option value="unread">Unread</option><option value="reading">Reading</option><option value="read">Read</option><option value="important">Important</option></select><button class="swa-btn" data-action="tag" data-key="'+esc(e.key)+'">Edit tags</button><button class="swa-btn" data-action="remove-lib" data-key="'+esc(e.key)+'">Remove</button></div></article>').join(""):'<div class="swa-empty">Your library is empty. Save papers directly from search results.</div>');
-    items.forEach(e=>{const s=$('[data-status="'+CSS.escape(e.key)+'"]',panel);if(s)s.value=e.status||"unread";});
+    const collectionOptions=data.collections.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join("");
+    panel.innerHTML='<div class="swa-line"><strong>'+data.library.length+' saved papers</strong><div class="swa-actions"><button class="swa-btn" data-action="collection">New collection</button><button class="swa-btn" data-action="lib-ris">RIS</button><button class="swa-btn" data-action="lib-bib">BibTeX</button><button class="swa-btn" data-action="lib-csv">CSV</button></div></div><div class="swa-field"><label>Search your library</label><input class="swa-input" id="swaLibSearch" placeholder="Title, author, tag or note" value="'+esc(q)+'"></div>'+(items.length?items.map(e=>'<article class="swa-item"><div class="swa-line"><span class="swa-pill">'+esc(e.status||"unread")+(e.important?" · important":"")+'</span><span class="swa-muted">'+esc(String(dateOf(e.paper)).slice(0,4)||"Date unavailable")+'</span></div><h3>'+esc(e.paper.title)+'</h3><p>'+esc(authorsOf(e.paper))+' · '+esc(journalOf(e.paper))+'</p><p>'+esc(e.notes||"No personal notes yet.")+'</p><div>'+(e.tags||[]).map(t=>'<span class="swa-pill">'+esc(t)+'</span>').join("")+'</div><div class="swa-actions"><button class="swa-btn" data-action="detail-key" data-key="'+esc(e.key)+'">Details & notes</button><select class="swa-select" style="max-width:130px" data-status="'+esc(e.key)+'"><option value="unread">Unread</option><option value="reading">Reading</option><option value="read">Read</option><option value="important">Important</option></select><select class="swa-select" style="max-width:160px" data-collection="'+esc(e.key)+'"><option value="">Move to collection</option>'+collectionOptions+'</select><button class="swa-btn" data-action="tag" data-key="'+esc(e.key)+'">Edit tags</button><button class="swa-btn" data-action="remove-lib" data-key="'+esc(e.key)+'">Remove</button></div></article>').join(""):'<div class="swa-empty">Your library is empty. Save papers directly from search results.</div>');
+    items.forEach(e=>{
+      const s=$('[data-status="'+CSS.escape(e.key)+'"]',panel);if(s)s.value=e.status||"unread";
+      const c=$('[data-collection="'+CSS.escape(e.key)+'"]',panel);if(c)c.value=(e.collectionIds||[])[0]||"";
+    });
   }
   function renderReviews(panel) {
     if(activeReview) { const r=data.reviews.find(x=>x.id===activeReview); if(r)return renderReview(panel,r); activeReview=null; }
@@ -277,7 +281,7 @@
       else if(a==="open-review"){activeReview=id;render();}
       else if(a==="review-back"){activeReview=null;render();}
       else if(a==="add-current"){const r=data.reviews.find(x=>x.id===id);if(r){live.forEach(x=>addToReview(x,r.id));activeReview=r.id;render();}}
-      else if(a==="review-paper"&&p)addToReview(p);
+      else if(a==="review-paper"&&p){addToReview(p);if(activeTab==="reviews")render();}
       else if(a==="review-export")exportReview(data.reviews.find(x=>x.id===id));
       else if(a==="delete-review"&&confirm("Delete this review project?")){data.reviews=data.reviews.filter(x=>x.id!==id);activeReview=null;save();render();}
       else if(a==="remove-review-paper"){const r=data.reviews.find(x=>x.id===id);if(r)r.papers=r.papers.filter(x=>x.key!==key);save();render();}
@@ -285,6 +289,7 @@
       else if(a==="save-paper"&&p)savePaper(p);
       else if(a==="details"&&p)details(p);
       else if(a==="detail-key")details(findPaper(key));
+      else if(a==="tag"){const e=libraryEntry(key);if(e){const value=prompt("Tags separated by commas:",(e.tags||[]).join(", "));if(value!==null){e.tags=value.split(",").map(x=>x.trim()).filter(Boolean);save();render();}}}
       else if(a==="remove-lib"){data.library=data.library.filter(x=>x.key!==key);save();render();}
       else if(a==="collection"){const name=prompt("Collection name:");if(name&&name.trim()){data.collections.push({id:uid("collection"),name:name.trim()});save();toast("Collection created.");}}
       else if(a==="lib-ris"||a==="lib-bib"||a==="lib-csv"){
@@ -294,7 +299,13 @@
         if(a==="lib-csv")download("stracker-library.csv",csv([["Title","Authors","Year","Journal","DOI","URL","Status","Notes"]].concat(data.library.map(x=>[x.paper.title,authorsOf(x.paper),String(dateOf(x.paper)).slice(0,4),journalOf(x.paper),doiOf(x.paper),urlOf(x.paper),x.status,x.notes]))),"text/csv");
       }
       else if(a==="clear-history"&&confirm("Clear search history?")){data.history=[];save();render();}
-      else if(a==="rerun"){const h=data.history.find(x=>x.id===id);if(!h||!h.query)return toast("No reusable query was saved.");if(window.STrackerApp&&window.STrackerApp.quickSearch)window.STrackerApp.quickSearch(h.query);}
+      else if(a==="rerun"){
+        const h=data.history.find(x=>x.id===id);
+        if(!h)return toast("Search history entry not found.");
+        if(h.mode==="advanced"&&h.criteria&&window.STrackerApp&&window.STrackerApp.runSavedCriteria)window.STrackerApp.runSavedCriteria(h.criteria);
+        else if(h.query&&window.STrackerApp&&window.STrackerApp.quickSearch)window.STrackerApp.quickSearch(h.query);
+        else toast("No reusable query was saved.");
+      }
       else if(a==="snapshot"){const h=data.history.find(x=>x.id===id);if(h){$("#swaModalContent").innerHTML="<h2>"+esc(h.title)+"</h2><p>"+esc(h.query)+" · "+h.resultCount+" results</p>"+(h.papers||[]).map(x=>'<article class="swa-item"><h3>'+esc(x.title)+'</h3><p>'+esc(x.authors)+' · '+esc(x.date||"Date unavailable")+'</p>'+(x.url?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">Open publication</a>':"")+"</article>").join("");$("#swaModal").hidden=false;}}
       else if(a==="notifications"){
         if(!("Notification"in window))return toast("Notifications not supported.");
@@ -310,6 +321,7 @@
     root.addEventListener("change",ev=>{
       const el=ev.target;
       if(el.matches("[data-status]")){const e=libraryEntry(el.dataset.status);if(e){e.status=el.value;e.important=el.value==="important";save();}}
+      if(el.matches("[data-collection]")){const e=libraryEntry(el.dataset.collection);if(e&&el.value){e.collectionIds=[el.value];save();toast("Collection updated.");}}
       if(el.id==="swaAuto"){data.preferences.autoCheckMinutes=Number(el.value)||0;data.preferences.lastAutoCheck=Date.now();save();toast(el.value==="0"?"Automatic checking off.":"Checks enabled while page is visible.");}
       if(el.id==="swaSort")sortResults(el.value);
     });
