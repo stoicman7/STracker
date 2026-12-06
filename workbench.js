@@ -186,13 +186,14 @@
     s.textContent=[
       ".swa-section{margin:24px 0}.swa-head,.swa-line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.swa-head p,.swa-muted{font-size:12px;color:var(--ink-muted)}",
       ".swa-tabs{display:flex;gap:7px;overflow-x:auto;border-bottom:1px solid var(--line);padding:10px 0 13px;margin:8px 0 16px}.swa-tab,.swa-btn{border:1px solid var(--line-strong)!important;background:var(--paper-raised)!important;color:var(--ink-soft)!important;border-radius:6px!important;padding:8px 11px!important;font-size:12px!important;white-space:nowrap;cursor:pointer}.swa-tab.active,.swa-btn.primary{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important}",
+      ".swa-menu-toggle{display:none;position:absolute;z-index:1202;top:12px;left:18px;align-items:center;gap:8px;min-height:34px;padding:7px 11px!important;background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.22)!important;border-radius:6px!important;color:#f3ece6!important;font-size:12px!important;font-weight:500!important;letter-spacing:.01em}.swa-menu-toggle svg{display:block;width:16px;height:16px;flex:0 0 16px}.swa-menu-toggle:hover{background:rgba(255,255,255,.12)!important;border-color:rgba(255,255,255,.36)!important}",
       "body.swa-app-shell{padding-left:238px}#swaSidebar{position:fixed;z-index:1200;inset:0 auto 0 0;width:238px;height:100vh;overflow-y:auto;background:var(--band-ink);color:#eee5dd;padding:22px 14px;box-sizing:border-box;border-right:1px solid rgba(255,255,255,.08);font-family:var(--font-body)}.swa-side-brand{display:flex;align-items:center;gap:11px;padding:6px 8px 23px;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:18px}.swa-brand-mark{width:34px;height:34px;display:grid;place-items:center;border-radius:8px;background:var(--accent);color:#fff;font-family:var(--font-display);font-size:21px;font-weight:700}.swa-side-brand strong{display:block;color:#fff;font-family:var(--font-display);font-size:19px}.swa-side-brand small{display:block;margin-top:2px;color:#b9a99e;font:10px var(--font-mono);letter-spacing:.12em}.swa-side-label{margin:19px 9px 7px;color:#a9978c;font:10px var(--font-mono);letter-spacing:.13em;text-transform:uppercase}.swa-side-link{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:10px 11px!important;margin:2px 0;border:1px solid transparent!important;border-radius:7px!important;background:transparent!important;color:#d8ccc3!important;font-size:13px!important;font-weight:500!important;white-space:normal}.swa-side-link:hover{background:rgba(255,255,255,.07)!important;color:#fff!important}.swa-side-link.active{background:rgba(149,6,6,.28)!important;border-color:rgba(224,104,90,.22)!important;color:#fff!important}.swa-side-count{min-width:21px;padding:2px 6px;border-radius:12px;background:rgba(255,255,255,.1);color:#d9c9bf;text-align:center;font:10px var(--font-mono)}.swa-side-link.active .swa-side-count{background:var(--accent);color:#fff}.swa-side-divider{height:1px;background:rgba(255,255,255,.12);margin:14px 7px}.swa-menu-toggle{display:none;position:fixed;z-index:1202;top:12px;left:12px;padding:9px 12px!important;background:var(--band-ink)!important;border:1px solid rgba(255,255,255,.2)!important;color:#fff!important;border-radius:7px!important;font-size:12px!important}.swa-sidebar-backdrop{display:none}.swa-workspace-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--line)}.swa-workspace-head h2{margin:0;font-size:23px}.swa-close-workspace{padding:6px 10px!important;background:transparent!important;color:var(--ink-muted)!important;border:1px solid var(--line-strong)!important}.swa-fav-btn.is-favorite{background:var(--accent-tint)!important;border-color:var(--accent-tint-strong)!important;color:var(--accent-dark)!important;font-weight:700!important}.swa-result-actions .swa-btn{min-height:34px}#researchWorkbench[hidden]{display:none!important}",
       ".swa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.swa-stat,.swa-item{background:var(--paper-raised);border:1px solid var(--line);border-radius:8px;padding:12px;margin:9px 0}.swa-stat{background:var(--paper-sunken)}.swa-stat strong{font-size:22px;display:block}.swa-stat span,.swa-label{font-size:11px;color:var(--ink-muted)}",
       ".swa-item h3{font-size:14px;line-height:1.4;margin:4px 0}.swa-item p{font-size:12px;color:var(--ink-muted);line-height:1.5;margin:5px 0}.swa-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.swa-field{display:grid;gap:5px;margin:9px 0}.swa-field label{font-size:11px;color:var(--ink-muted)}.swa-input,.swa-select,.swa-textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line-strong);border-radius:6px;background:var(--paper-raised);color:var(--ink);font:inherit;font-size:13px}.swa-textarea{min-height:75px;resize:vertical}",
       ".swa-empty{border:1px dashed var(--line-strong);border-radius:8px;padding:20px;text-align:center;color:var(--ink-muted);font-size:12px}.swa-pill{font-size:10px;border:1px solid var(--line);border-radius:20px;padding:3px 7px;margin:2px;display:inline-block;color:var(--ink-muted)}.swa-table{width:100%;border-collapse:collapse;font-size:12px}.swa-table td,.swa-table th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}.swa-table th{color:var(--ink-muted)}",
-      ".swa-chart{height:150px;display:flex;align-items:flex-end;gap:6px;border-bottom:1px solid var(--line);padding:8px 0}.swa-bar{flex:1;min-width:18px;text-align:center;font-size:10px;color:var(--ink-muted)}.swa-bar i{display:block;max-width:34px;margin:0 auto 5px;background:var(--accent);border-radius:4px 4px 0 0;min-height:2px}",
+      ".swa-analytics-source{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:2px 0 14px;color:var(--ink-muted);font-size:12px}.swa-analytics-source strong{color:var(--ink-soft);font-family:var(--font-mono);font-weight:500}.swa-analytics-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}.swa-analytics-stat{background:var(--paper-raised);border:1px solid var(--line);border-radius:8px;padding:13px 14px;min-width:0}.swa-analytics-stat strong{display:block;color:var(--ink);font-size:23px;font-weight:600;font-variant-numeric:tabular-nums}.swa-analytics-stat span{display:block;margin-top:3px;color:var(--ink-muted);font-size:11px;line-height:1.35}.swa-analytics-panel{min-width:0;background:var(--paper-raised);border:1px solid var(--line);border-radius:9px;padding:16px 18px;margin:0 0 14px}.swa-analytics-panel h3{font-size:16px;font-weight:600;margin:0 0 12px;color:var(--ink)}.swa-analytics-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:15px}.swa-analytics-panel-head h3{margin:0 0 3px}.swa-analytics-panel-head p{margin:0;color:var(--ink-muted);font-size:11px}.swa-analytics-panel-head>span{white-space:nowrap;color:var(--ink-muted);font:10px var(--font-mono);padding-top:4px}.swa-year-chart{display:grid;gap:11px}.swa-year-row{display:grid;grid-template-columns:48px minmax(0,1fr) 30px;align-items:center;gap:11px;min-height:14px}.swa-year-label,.swa-year-count{font:11px var(--font-mono);font-variant-numeric:tabular-nums;color:var(--ink-muted)}.swa-year-count{text-align:right;color:var(--ink-soft)}.swa-year-track{height:10px;background:var(--paper-sunken);border-radius:2px;overflow:hidden;width:100%}.swa-year-bar{display:block;height:100%;min-width:2px;background:var(--accent);border-radius:2px;transition:width .25s ease}.swa-analytics-breakdowns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.swa-analytics-breakdowns .swa-analytics-panel{margin:0}.swa-rank-table tr:last-child td{border-bottom:0}.swa-rank-table td{padding:8px 5px}.swa-rank{width:24px;color:var(--ink-faint);font:10px var(--font-mono)}.swa-rank-count{text-align:right!important;color:var(--ink-soft);font:11px var(--font-mono);font-variant-numeric:tabular-nums}.swa-analytics-note{margin:12px 2px;color:var(--ink-muted);font-size:11px;line-height:1.5}.swa-library-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}.swa-library-entry .swa-actions{align-items:center}.swa-library-entry .swa-status-select{max-width:128px}",
       ".swa-modal{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.58);display:flex;align-items:center;justify-content:center;padding:12px}.swa-modal[hidden]{display:none}.swa-dialog{background:var(--paper-raised);color:var(--ink);border:1px solid var(--line-strong);border-radius:11px;padding:20px;max-width:740px;width:100%;max-height:90vh;overflow:auto}.swa-dialog h2{font-size:18px;line-height:1.4}.swa-abstract{white-space:pre-wrap;font-size:13px;line-height:1.65;max-height:300px;overflow:auto;color:var(--ink-soft)}.swa-toast{position:fixed;z-index:11000;bottom:18px;left:50%;transform:translate(-50%,12px);opacity:0;pointer-events:none;background:var(--ink);color:var(--paper);padding:10px 14px;border-radius:7px;font-size:12px;max-width:90vw;transition:.2s}.swa-toast.show{opacity:1;transform:translate(-50%,0)}.swa-result-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.swa-match{background:var(--paper-sunken);padding:7px 9px;border-radius:5px;margin-top:8px;font-size:11px;color:var(--ink-muted)}.swa-progress{height:7px;background:var(--paper-sunken);border-radius:9px;overflow:hidden}.swa-progress span{display:block;height:100%;background:var(--accent)}",
-      "@media(max-width:850px){body.swa-app-shell{padding-left:0}#swaSidebar{transform:translateX(-105%);transition:transform .22s ease;box-shadow:12px 0 35px rgba(0,0,0,.2)}body.swa-sidebar-open #swaSidebar{transform:translateX(0)}.swa-sidebar-backdrop{position:fixed;z-index:1199;inset:0;background:rgba(20,14,11,.48)}body.swa-sidebar-open .swa-sidebar-backdrop{display:block}.swa-menu-toggle{display:inline-flex}main{padding:30px 14px 44px}.swa-result-actions .swa-btn{flex:1}}",
+      "@media(max-width:850px){body.swa-app-shell{padding-left:0}#swaSidebar{transform:translateX(-105%);transition:transform .22s ease;box-shadow:12px 0 35px rgba(0,0,0,.2)}body.swa-sidebar-open #swaSidebar{transform:translateX(0)}.swa-sidebar-backdrop{position:fixed;z-index:1199;inset:0;background:rgba(20,14,11,.48)}body.swa-sidebar-open .swa-sidebar-backdrop{display:block}.swa-menu-toggle{display:inline-flex}header{padding-top:60px!important}main{padding:30px 14px 44px}.swa-result-actions .swa-btn{flex:1}.swa-analytics-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.swa-analytics-breakdowns{grid-template-columns:1fr}.swa-analytics-panel{padding:14px}}",
       "@media(min-width:851px){.swa-menu-toggle{display:none}}",
       "@media(max-width:650px){.swa-grid{grid-template-columns:1fr}.swa-dialog{padding:14px;max-height:94vh}.swa-result-actions .swa-btn{flex:1}.swa-workspace-head h2{font-size:20px}}"
     ].join(""); document.head.appendChild(s);
@@ -207,7 +208,7 @@
     sidebar.innerHTML='<div class="swa-side-brand"><span class="swa-brand-mark">S</span><div><strong>STracker</strong><small>RESEARCH DESK</small></div></div><div class="swa-side-label">Discovery</div><button class="swa-side-link" type="button" data-scroll="#searchInput">Search papers</button><button class="swa-side-link" type="button" data-scroll="#advancedTrackButton">Track a topic</button><button class="swa-side-link" type="button" data-scroll="#results">Search results</button><div class="swa-side-divider"></div><div class="swa-side-label">Your workspace</div><button class="swa-side-link" type="button" data-tab="favorites">Favorites <span class="swa-side-count" data-count="favorites">0</span></button><button class="swa-side-link" type="button" data-tab="library">My Library <span class="swa-side-count" data-count="library">0</span></button><button class="swa-side-link" type="button" data-tab="reviews">Literature Reviews <span class="swa-side-count" data-count="reviews">0</span></button><button class="swa-side-link" type="button" data-tab="history">Search History <span class="swa-side-count" data-count="history">0</span></button><div class="swa-side-divider"></div><div class="swa-side-label">Analysis & settings</div><button class="swa-side-link" type="button" data-tab="analytics">Analytics</button><button class="swa-side-link" type="button" data-tab="sources">Source Diagnostics</button><button class="swa-side-link" type="button" data-tab="settings">Settings & Backup</button>';
     document.body.appendChild(sidebar);
     const backdrop=document.createElement("div"); backdrop.id="swaSidebarBackdrop"; backdrop.className="swa-sidebar-backdrop"; document.body.appendChild(backdrop);
-    const menu=document.createElement("button"); menu.type="button"; menu.className="swa-menu-toggle"; menu.textContent="Menu"; menu.setAttribute("aria-label","Open navigation"); menu.setAttribute("aria-expanded","false"); document.body.appendChild(menu);
+    const menu=document.createElement("button"); menu.type="button"; menu.className="swa-menu-toggle"; menu.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Menu</span>'; menu.setAttribute("aria-label","Open navigation"); menu.setAttribute("aria-expanded","false"); const header=$("header"); if(header)header.insertAdjacentElement("afterbegin",menu); else document.body.appendChild(menu);
     menu.addEventListener("click",()=>{const open=document.body.classList.toggle("swa-sidebar-open");menu.setAttribute("aria-expanded",open?"true":"false");});
     backdrop.addEventListener("click",closeMobileSidebar);
     sidebar.addEventListener("click",ev=>{
@@ -253,14 +254,38 @@
     (views[activeTab]||views.favorites)(p);
   }
   function renderLibrary(panel, favoritesOnly) {
-    const q=window.swaLibraryQuery||"", base=favoritesOnly?data.library.filter(e=>e.favorite):data.library;
-    const items=base.filter(e=>!q||[e.paper.title,authorsOf(e.paper),e.notes,(e.tags||[]).join(" ")].join(" ").toLowerCase().includes(q.toLowerCase()));
-    const collectionOptions=data.collections.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join("");
-    const empty=favoritesOnly?'No favorites yet. Use the ☆ Favorite button on any search result. Favoriting also saves the paper to My Library.':'Your library is empty. Save a paper from its details panel or add it to Favorites.';
-    panel.innerHTML='<div class="swa-line"><strong>'+items.length+' '+(favoritesOnly?"favorite papers":"saved papers")+'</strong><div class="swa-actions"><button class="swa-btn" data-action="collection">New collection</button><button class="swa-btn" data-action="lib-ris">RIS</button><button class="swa-btn" data-action="lib-bib">BibTeX</button><button class="swa-btn" data-action="lib-csv">CSV</button></div></div><div class="swa-field"><label>Search '+(favoritesOnly?"favorites":"your library")+'</label><input class="swa-input" id="swaLibSearch" placeholder="Title, author, tag or note" value="'+esc(q)+'"></div>'+(items.length?items.map(e=>'<article class="swa-item"><div class="swa-line"><span class="swa-pill">'+esc(e.status||"unread")+(e.important?" · important":"")+'</span><span class="swa-muted">'+esc(String(dateOf(e.paper)).slice(0,4)||"Date unavailable")+'</span></div><h3>'+esc(e.paper.title)+'</h3><p>'+esc(authorsOf(e.paper))+' · '+esc(journalOf(e.paper))+'</p><p>'+esc(e.notes||"No personal notes yet.")+'</p><div>'+(e.tags||[]).map(t=>'<span class="swa-pill">'+esc(t)+'</span>').join("")+'</div><div class="swa-actions"><button class="swa-btn" data-action="detail-key" data-key="'+esc(e.key)+'">Details & notes</button><button class="swa-btn swa-fav-btn'+(e.favorite?' is-favorite':'')+'" data-action="toggle-favorite" data-key="'+esc(e.key)+'" aria-pressed="'+(e.favorite?'true':'false')+'">'+(e.favorite?'★ Favorited':'☆ Favorite')+'</button><select class="swa-select" style="max-width:130px" data-status="'+esc(e.key)+'"><option value="unread">Unread</option><option value="reading">Reading</option><option value="read">Read</option><option value="important">Important</option></select><select class="swa-select" style="max-width:160px" data-collection="'+esc(e.key)+'"><option value="">Move to collection</option>'+collectionOptions+'</select><button class="swa-btn" data-action="tag" data-key="'+esc(e.key)+'">Edit tags</button><button class="swa-btn" data-action="remove-lib" data-key="'+esc(e.key)+'">Remove</button></div></article>').join(""):'<div class="swa-empty">'+empty+'</div>');
-    items.forEach(e=>{
-      const st=$('[data-status="'+CSS.escape(e.key)+'"]',panel);if(st)st.value=e.status||"unread";
-      const c=$('[data-collection="'+CSS.escape(e.key)+'"]',panel);if(c)c.value=(e.collectionIds||[])[0]||"";
+    const q = window.swaLibraryQuery || "";
+    const base = favoritesOnly ? data.library.filter(e => e.favorite) : data.library;
+    const items = base.filter(e =>
+      !q || [e.paper.title, authorsOf(e.paper), e.notes, (e.tags || []).join(" ")]
+        .join(" ").toLowerCase().includes(q.toLowerCase())
+    );
+    panel.innerHTML =
+      '<div class="swa-library-toolbar"><strong>' + items.length + (favoritesOnly ? " favorite papers" : " saved papers") + '</strong>' +
+      (favoritesOnly ? '' : '<button class="swa-btn" data-action="lib-csv">Export CSV</button>') +
+      '</div>' +
+      '<div class="swa-field"><label>Search ' + (favoritesOnly ? "favorites" : "your library") + '</label>' +
+      '<input class="swa-input" id="swaLibSearch" placeholder="Title or author" value="' + esc(q) + '"></div>' +
+      (items.length ? items.map(e =>
+        '<article class="swa-item swa-library-entry">' +
+          '<div class="swa-line"><span class="swa-pill">' + esc(e.status || "unread") + '</span>' +
+          '<span class="swa-muted">' + esc(String(dateOf(e.paper)).slice(0,4) || "Date unavailable") + '</span></div>' +
+          '<h3>' + esc(e.paper.title) + '</h3>' +
+          '<p>' + esc(authorsOf(e.paper)) + (journalOf(e.paper) ? ' · ' + esc(journalOf(e.paper)) : '') + '</p>' +
+          '<div class="swa-actions">' +
+            '<button class="swa-btn" data-action="detail-key" data-key="' + esc(e.key) + '">Details & notes</button>' +
+            '<button class="swa-btn swa-fav-btn' + (e.favorite ? ' is-favorite' : '') + '" data-action="toggle-favorite" data-key="' + esc(e.key) + '" aria-pressed="' + (e.favorite ? 'true' : 'false') + '">' + (e.favorite ? '★ Favorited' : '☆ Favorite') + '</button>' +
+            '<select class="swa-select swa-status-select" data-status="' + esc(e.key) + '">' +
+              '<option value="unread">Unread</option><option value="reading">Reading</option><option value="read">Read</option><option value="important">Important</option>' +
+            '</select>' +
+          '</div>' +
+        '</article>'
+      ).join("") : '<div class="swa-empty">' + (favoritesOnly
+        ? 'No favorites yet. Select ☆ Favorite on a search result to save it here.'
+        : 'Your library is empty. Save a paper from its details or add it to Favorites.') + '</div>');
+    items.forEach(e => {
+      const status = $('[data-status="' + CSS.escape(e.key) + '"]', panel);
+      if (status) status.value = e.status || "unread";
     });
   }
   function renderReviews(panel) {
@@ -277,13 +302,77 @@
     panel.innerHTML='<div class="swa-line"><strong>'+data.history.length+' recent searches</strong><button class="swa-btn" data-action="clear-history">Clear history</button></div>'+(data.history.length?data.history.map(h=>'<article class="swa-item"><div class="swa-line"><h3>'+esc(h.title)+'</h3><span class="swa-muted">'+esc(new Date(h.runAt).toLocaleString())+'</span></div><p>Query: '+esc(h.query||"Advanced criteria")+' · '+h.resultCount+' records</p><div class="swa-actions"><button class="swa-btn" data-action="rerun" data-id="'+h.id+'">Run query again</button><button class="swa-btn" data-action="snapshot" data-id="'+h.id+'">View saved snapshot</button></div></article>').join(""):'<div class="swa-empty">Completed searches will appear here with a compact result snapshot.</div>');
   }
   function renderAnalytics(panel) {
-    const live=window.STrackerApp&&window.STrackerApp.getCurrentResults?window.STrackerApp.getCurrentResults():searchResults;
-    const list=live.length?live:data.library.map(e=>e.paper), years={},auth={},journals={};
-    list.forEach(p=>{const y=String(dateOf(p)).slice(0,4);if(/^\d{4}$/.test(y))years[y]=(years[y]||0)+1;authorsOf(p).split(/,\s*/).filter(Boolean).slice(0,5).forEach(a=>auth[a]=(auth[a]||0)+1);if(journalOf(p))journals[journalOf(p)]=(journals[journalOf(p)]||0)+1;});
-    const ys=Object.keys(years).sort().slice(-12), max=Math.max(1,...ys.map(y=>years[y]));
-    panel.innerHTML='<div class="swa-line"><strong>Dataset analytics</strong><span class="swa-pill">'+list.length+' records analyzed</span></div><div class="swa-grid"><div class="swa-stat"><strong>'+list.length+'</strong><span>Records</span></div><div class="swa-stat"><strong>'+ys.length+'</strong><span>Publication years</span></div><div class="swa-stat"><strong>'+Object.keys(auth).length+'</strong><span>Author names</span></div><div class="swa-stat"><strong>'+Object.keys(journals).length+'</strong><span>Journals</span></div></div><h3>Publication year distribution</h3>'+(ys.length?'<div class="swa-chart">'+ys.map(y=>'<div class="swa-bar"><i style="height:'+Math.max(3,years[y]/max*100)+'%"></i>'+y+'<br>'+years[y]+'</div>').join("")+'</div>':'<div class="swa-empty">No publication dates available.</div>')+'<div class="swa-grid"><div><h3>Frequent authors</h3>'+topTable(auth)+'</div><div><h3>Frequent journals</h3>'+topTable(journals)+'</div></div><p class="swa-muted">Statistics describe only the currently retrieved results or saved library, not the entire global literature.</p>';
+    const live = window.STrackerApp && window.STrackerApp.getCurrentResults
+      ? window.STrackerApp.getCurrentResults()
+      : searchResults;
+    const usingSearchResults = live && live.length > 0;
+    const list = usingSearchResults ? live : data.library.map(e => e.paper);
+    const years = {}, authors = {}, journals = {};
+    let datedRecords = 0;
+
+    list.forEach(p => {
+      const rawDate = String(dateOf(p) || "");
+      const yearMatch = rawDate.match(/^(\d{4})/);
+      if (yearMatch) {
+        const year = yearMatch[1];
+        years[year] = (years[year] || 0) + 1;
+        datedRecords += 1;
+      }
+      authorsOf(p).split(/,\s*/).filter(Boolean).slice(0, 5).forEach(author => {
+        authors[author] = (authors[author] || 0) + 1;
+      });
+      const journal = journalOf(p);
+      if (journal) journals[journal] = (journals[journal] || 0) + 1;
+    });
+
+    const yearKeys = Object.keys(years).sort();
+    const visibleYears = yearKeys.slice(-12);
+    const maxYearCount = Math.max(1, ...visibleYears.map(y => years[y]));
+    const visibleYearRecords = visibleYears.reduce((sum, y) => sum + years[y], 0);
+    const yearRows = visibleYears.map(year => {
+      const count = years[year];
+      const width = Math.max(1.5, count / maxYearCount * 100);
+      return '<div class="swa-year-row">' +
+        '<span class="swa-year-label">' + esc(year) + '</span>' +
+        '<div class="swa-year-track" role="img" aria-label="' + esc(year + ": " + count + " papers") + '">' +
+          '<span class="swa-year-bar" style="width:' + width.toFixed(1) + '%"></span>' +
+        '</div>' +
+        '<strong class="swa-year-count">' + count + '</strong>' +
+      '</div>';
+    }).join("");
+
+    panel.innerHTML =
+      '<div class="swa-analytics-source">' +
+        '<span>' + (usingSearchResults ? "Current search results" : "Your saved library") + '</span>' +
+        '<strong>' + list.length + ' records</strong>' +
+      '</div>' +
+      '<div class="swa-analytics-stats">' +
+        '<div class="swa-analytics-stat"><strong>' + list.length + '</strong><span>Records analyzed</span></div>' +
+        '<div class="swa-analytics-stat"><strong>' + datedRecords + '</strong><span>With publication year</span></div>' +
+        '<div class="swa-analytics-stat"><strong>' + Object.keys(authors).length + '</strong><span>Author names</span></div>' +
+        '<div class="swa-analytics-stat"><strong>' + Object.keys(journals).length + '</strong><span>Journals</span></div>' +
+      '</div>' +
+      '<section class="swa-analytics-panel">' +
+        '<div class="swa-analytics-panel-head"><div><h3>Publication year distribution</h3><p>Number of papers by publication year</p></div>' +
+        '<span>' + visibleYearRecords + ' dated records shown</span></div>' +
+        (yearRows
+          ? '<div class="swa-year-chart">' + yearRows + '</div>'
+          : '<div class="swa-empty">No publication years are available in this dataset.</div>') +
+      '</section>' +
+      '<div class="swa-analytics-breakdowns">' +
+        '<section class="swa-analytics-panel"><h3>Most frequent authors</h3>' + topTable(authors) + '</section>' +
+        '<section class="swa-analytics-panel"><h3>Journals represented</h3>' + topTable(journals) + '</section>' +
+      '</div>' +
+      '<p class="swa-analytics-note">These figures describe the records currently retrieved or saved in this browser, not the entire published literature.</p>';
   }
-  function topTable(obj) { const rows=Object.entries(obj).sort((a,b)=>b[1]-a[1]).slice(0,8);return rows.length?'<table class="swa-table">'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+r[1]+'</td></tr>').join("")+'</table>':'<p class="swa-muted">No data available.</p>'; }
+  function topTable(obj) {
+    const rows = Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    return rows.length
+      ? '<table class="swa-table swa-rank-table"><tbody>' + rows.map((row, index) =>
+          '<tr><td class="swa-rank">' + (index + 1) + '</td><td>' + esc(row[0]) + '</td><td class="swa-rank-count">' + row[1] + '</td></tr>'
+        ).join("") + '</tbody></table>'
+      : '<p class="swa-muted">No data available.</p>';
+  }
   function renderSources(panel) {
     const rows=diagnostics.length?diagnostics:window.STrackerDiagnostics||[];
     panel.innerHTML='<div class="swa-line"><strong>Last search source report</strong><span class="swa-muted">Zero results ≠ source failure</span></div>'+(rows.length?'<table class="swa-table"><thead><tr><th>Source</th><th>Status</th><th>Records</th><th>Details</th><th>Action</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.count==null?"—":x.count)+'</td><td>'+esc(x.detail||"")+'</td><td>'+(x.status==="Failed"?'<button class="swa-btn" data-action="retry-source" data-source="'+esc(x.name)+'">Retry</button>':'—')+'</td></tr>').join("")+'</tbody></table>':'<div class="swa-empty">Run a search to see source successes, zero-result responses and failures.</div>');
