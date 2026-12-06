@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/research-workbench
+      - feature/sidebar-favorites
   pull_request:
   workflow_dispatch:
 
