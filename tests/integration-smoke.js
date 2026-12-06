@@ -1,0 +1,43 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+
+const app = fs.readFileSync("app.js", "utf8");
+const workbench = fs.readFileSync("workbench.js", "utf8");
+const html = fs.readFileSync("index.html", "utf8");
+
+assert.ok(html.includes('<script src="app.js"></script>'));
+assert.ok(html.includes('<script src="workbench.js"></script>'));
+assert.ok(html.indexOf('<script src="app.js"></script>') < html.indexOf('<script src="workbench.js"></script>'));
+
+for (const token of [
+  "stracker:results",
+  "stracker:sources",
+  "stracker:tracker-check",
+  "runSavedCriteria",
+  "fetchResponseWithTimeout",
+  "Pagination is not implemented"
+]) {
+  assert.ok(app.includes(token), "Missing app integration: " + token);
+}
+
+for (const token of [
+  "stracker_workbench",
+  "My Library",
+  "Literature Reviews",
+  "Search History",
+  "Source Diagnostics",
+  "data-extract",
+  "application/json",
+  "stracker:tracker-check",
+  "Keyword coverage",
+  "backup",
+  "lib-bib",
+  "lib-ris",
+  "lib-csv"
+]) {
+  assert.ok(workbench.includes(token), "Missing workbench feature: " + token);
+}
+
+assert.ok(app.includes("relatedTitleGroup"));
+assert.ok(app.includes("return true;") && app.includes("publication date"));
+console.log("STracker integration smoke checks passed.");
