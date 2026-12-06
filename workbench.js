@@ -281,7 +281,13 @@
         if(confirm("Press OK to merge the backup. Press Cancel to replace the current workspace.")){
           const merge=(a,b,k)=>Array.from(new Map(a.map(x=>[x[k],x]).concat(b.filter(x=>x&&x[k]).map(x=>[x[k],x]))).values());
           data.library=merge(data.library,incoming.library,"key");data.reviews=merge(data.reviews,incoming.reviews,"id");data.collections=merge(data.collections,incoming.collections||[],"id");data.history=(incoming.history||[]).concat(data.history).slice(0,35);
-        } else data=Object.assign(fresh(),incoming);
+        } else {
+          data=Object.assign(fresh(),incoming);
+          ["library","collections","reviews","history"].forEach(k=>{if(!Array.isArray(data[k]))data[k]=[];});
+          data.preferences=Object.assign(fresh().preferences,data.preferences||{});
+          if(!data.collections.length)data.collections.push({id:"inbox",name:"Inbox"});
+          data.schemaVersion=VERSION;
+        }
         save();render();toast("Backup imported.");
       }catch(e){toast(e.message||"Could not import backup.");}
     };reader.readAsText(file);
