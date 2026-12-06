@@ -8454,6 +8454,47 @@ function matchesAdvancedCriteria(
           "</p>");
       }
     },
+    retrySource: async (sourceName) => {
+      const source = SOURCE_FETCHERS.find(item => item.name === sourceName);
+      if (!source) throw new Error("Unknown research source.");
+      const meta = window.STrackerCurrentSearch || {};
+      const criteria = meta.criteria || {};
+      const query = meta.query ||
+        criteria.author ||
+        criteria.journal ||
+        criteria.field ||
+        "";
+      if (!query) throw new Error("This search has no reusable source query.");
+
+      const records = await source.fn(query);
+      const merged = new Map();
+
+      (Array.isArray(currentResults) ? currentResults : []).forEach(paper => {
+        mergeIntoResultsMap(merged, paper);
+      });
+      (Array.isArray(records) ? records : []).forEach(paper => {
+        mergeIntoResultsMap(merged, paper);
+      });
+
+      const combined = mergeSimilarTitles(
+        Array.from(merged.values()).filter(isValidDate)
+      );
+      sortPapersNewestFirst(combined);
+
+      const diagnostics = window.STrackerDiagnostics || [];
+      const row = diagnostics.find(item => item.name === sourceName);
+      if (row) {
+        row.count = Array.isArray(records) ? records.length : 0;
+        row.status = row.count ? "Success" : "No results";
+        row.detail = "Retried individually for the current query.";
+      }
+      window.STrackerDiagnostics = diagnostics;
+      window.dispatchEvent(new CustomEvent("stracker:sources", {
+        detail: { sources: diagnostics, query: query }
+      }));
+      displayResults(combined, "Search results after retrying " + sourceName);
+      return Array.isArray(records) ? records.length : 0;
+    },
     getDiagnostics: () => window.STrackerDiagnostics || []
   };
 
