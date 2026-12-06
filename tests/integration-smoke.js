@@ -35,7 +35,14 @@ for (const token of [
   "backup",
   "lib-bib",
   "lib-ris",
-  "lib-csv"
+  "lib-csv",
+  "data-tab=\"favorites\"",
+  "toggle-favorite",
+  "updateFavoriteButtons",
+  "swaSidebar",
+  "swa-menu-toggle",
+  "data-scroll",
+  "document.addEventListener(\"click\""
 ]) {
   assert.ok(workbench.includes(token), "Missing workbench feature: " + token);
 }
