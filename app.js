@@ -3080,7 +3080,7 @@ function getCriteria() {
   }
 
   // ==========================================
-  // MAP PUBMED RECORD
+  // PARSE PUBMED ABSTRACTS
   // ==========================================
 
   function parsePubMedAbstracts(xmlText) {
@@ -3161,6 +3161,10 @@ function getCriteria() {
 
   }
 
+
+  // ==========================================
+  // MAP PUBMED RECORD
+  // ==========================================
 
   function mapPubMedRecord(
     record,
@@ -4650,6 +4654,9 @@ function getCriteria() {
 
       merged.abstract_text =
         second.abstract_text;
+
+      merged.abstract_status =
+        second.abstract_status || "retrieved";
 
     }
 
