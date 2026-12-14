@@ -8,7 +8,19 @@
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const uid = p => p + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,7);
   const norm = v => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-  const dateOf = p => p && (p.publication_date || p.published || p.publicationDate || p.date) || "";
+  const dateOf = p => p && (p.published_online_date || p.publication_date || p.published || p.publicationDate || p.date) || "";
+  const formatPublicationDate = value => window.STrackerApp && window.STrackerApp.formatPublicationDate
+    ? window.STrackerApp.formatPublicationDate(value)
+    : String(value || "");
+  const publicationDatesOf = p => {
+    const online = p && p.published_online_date || "";
+    const print = p && p.published_print_date || "";
+    if (!online && !print) return esc(formatPublicationDate(dateOf(p)) || "Publication date unavailable");
+    return [
+      online ? "Published online: " + esc(formatPublicationDate(online)) : "",
+      print ? "Print issue: " + esc(formatPublicationDate(print)) : ""
+    ].filter(Boolean).join(" · ");
+  };
   const authorsOf = p => p && (p.authorship || p.authors || (p.authorships || []).map(a => a.author && a.author.display_name || "").filter(Boolean).join(", ")) || "";
   const journalOf = p => p && (p.journal_name || p.journal || p.primary_location && p.primary_location.source && p.primary_location.source.display_name) || "";
   const abstractOf = p => p && (p.abstract_text || p.abstract) || "";
@@ -338,7 +350,7 @@
   function details(p) {
     if(!p)return;
     const key=keyOf(p),e=libraryEntry(key),semantic="https://www.semanticscholar.org/search?q="+encodeURIComponent(doiOf(p)||p.title||"");
-    $("#swaModalContent").innerHTML='<h2>'+esc(p.title||"Untitled")+'</h2><p>'+esc(authorsOf(p)||"Unknown authors")+'</p><p><strong>'+esc(journalOf(p)||"Unknown journal")+'</strong> · '+esc(dateOf(p)||"Publication date unavailable")+'</p><p class="swa-muted">DOI: '+esc(doiOf(p)||"Not supplied")+' · PMID: '+esc(p.pmid||"Not supplied")+'</p>'+(p.relatedTitleGroup?'<span class="swa-pill">Possible related title/version</span>':'')+'<h3>Abstract</h3><div class="swa-abstract">'+esc(abstractOf(p)||(p.abstract_status==="retrieval-failed"?"PubMed could not retrieve the abstract for this search. Try the search again or open the publication.":"No abstract was supplied by the source."))+'</div><div class="swa-actions"><button class="swa-btn primary" data-action="save-detail">Save to library</button><button class="swa-btn" data-action="copy-cite">Copy citation</button>'+(urlOf(p)?'<a class="swa-btn" href="'+esc(urlOf(p))+'" target="_blank" rel="noopener noreferrer">Open publication</a>':'')+'<a class="swa-btn" href="'+esc(semantic)+'" target="_blank" rel="noopener noreferrer">Search citation and related-work records</a></div><div class="swa-field"><label>Personal note</label><textarea id="swaNote" class="swa-textarea">'+esc(e&&e.notes||"")+'</textarea></div><div class="swa-field"><label>Tags (comma separated)</label><input id="swaTags" class="swa-input" value="'+esc(e&&(e.tags||[]).join(", ")||"")+'"></div><button class="swa-btn primary" data-action="save-note">Save note and tags</button>';
+    $("#swaModalContent").innerHTML='<h2>'+esc(p.title||"Untitled")+'</h2><p>'+esc(authorsOf(p)||"Unknown authors")+'</p><p><strong>'+esc(journalOf(p)||"Unknown journal")+'</strong> · '+publicationDatesOf(p)+'</p><p class="swa-muted">DOI: '+esc(doiOf(p)||"Not supplied")+' · PMID: '+esc(p.pmid||"Not supplied")+'</p>'+(p.relatedTitleGroup?'<span class="swa-pill">Possible related title/version</span>':'')+'<h3>Abstract</h3><div class="swa-abstract">'+esc(abstractOf(p)||(p.abstract_status==="retrieval-failed"?"PubMed could not retrieve the abstract for this search. Try the search again or open the publication.":"No abstract was supplied by the source."))+'</div><div class="swa-actions"><button class="swa-btn primary" data-action="save-detail">Save to library</button><button class="swa-btn" data-action="copy-cite">Copy citation</button>'+(urlOf(p)?'<a class="swa-btn" href="'+esc(urlOf(p))+'" target="_blank" rel="noopener noreferrer">Open publication</a>':'')+'<a class="swa-btn" href="'+esc(semantic)+'" target="_blank" rel="noopener noreferrer">Search citation and related-work records</a></div><div class="swa-field"><label>Personal note</label><textarea id="swaNote" class="swa-textarea">'+esc(e&&e.notes||"")+'</textarea></div><div class="swa-field"><label>Tags (comma separated)</label><input id="swaTags" class="swa-input" value="'+esc(e&&(e.tags||[]).join(", ")||"")+'"></div><button class="swa-btn primary" data-action="save-note">Save note and tags</button>';
     $("#swaModal").dataset.key=key; $("#swaModal").dataset.paper=JSON.stringify(p); $("#swaModal").hidden=false;
   }
   function findPaper(key) {

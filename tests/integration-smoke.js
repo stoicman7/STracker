@@ -6,15 +6,86 @@ const app = fs.readFileSync("app.js", "utf8");
 const workbench = fs.readFileSync("workbench.js", "utf8");
 const html = fs.readFileSync("index.html", "utf8");
 
-assert.ok(html.includes('<script src="app.js?v=search-cleanup-20261214"></script>'));
-assert.ok(html.includes('<script src="workbench.js?v=search-cleanup-20261214"></script>'));
-assert.ok(html.indexOf('<script src="app.js?v=search-cleanup-20261214"></script>') < html.indexOf('<script src="workbench.js?v=search-cleanup-20261214"></script>'));
+assert.ok(html.includes('<script src="app.js?v=publication-dates-20261214"></script>'));
+assert.ok(html.includes('<script src="workbench.js?v=publication-dates-20261214"></script>'));
+assert.ok(html.indexOf('<script src="app.js?v=publication-dates-20261214"></script>') < html.indexOf('<script src="workbench.js?v=publication-dates-20261214"></script>'));
 
 assert.ok(app.includes("efetch.fcgi?"), "PubMed must retrieve full article XML through EFetch.");
 assert.ok(app.includes("await fetchText(abstractUrl)"), "PubMed EFetch must use the timeout-protected text fetcher.");
 assert.ok(app.includes("abstract_text:\n        abstractText || \"\""), "PubMed records must retain the retrieved abstract.");
 assert.ok(app.includes('getElementsByTagName("AbstractText")'), "PubMed abstract parsing must read AbstractText sections.");
 assert.ok(app.includes('getAttribute("Label")') && app.includes('getAttribute("NlmCategory")'), "Structured abstract section labels must be preserved.");
+
+const normalizePubMedDateStart = app.indexOf("  function normalizePubMedDate(value) {");
+const normalizePubMedDateEnd = app.indexOf("\\n\\n  // ==========================================", normalizePubMedDateStart);
+assert.ok(normalizePubMedDateStart !== -1 && normalizePubMedDateEnd > normalizePubMedDateStart);
+const normalizePubMedDate = vm.runInNewContext("(" + app.slice(normalizePubMedDateStart, normalizePubMedDateEnd).trim() + ")", {});
+assert.equal(normalizePubMedDate("2026 Feb 12"), "2026-02-12");
+assert.equal(normalizePubMedDate("2026 Feb"), "2026-02");
+assert.equal(normalizePubMedDate("2028"), "2028", "A year-only print date must remain a year.");
+
+const pubmedMapperStart = app.indexOf("  function mapPubMedRecord(");
+const pubmedMapperEnd = app.indexOf("\\n\\n  // ==========================================", pubmedMapperStart);
+assert.ok(pubmedMapperStart !== -1 && pubmedMapperEnd > pubmedMapperStart);
+const mapPubMedRecord = vm.runInNewContext("(" + app.slice(pubmedMapperStart, pubmedMapperEnd).trim() + ")", {normalizePubMedDate});
+const pubmedDateRecord = mapPubMedRecord({title:"Example article",epubdate:"2026 Feb 12",pubdate:"2028",authors:[],articleids:[]}, "123456");
+assert.equal(pubmedDateRecord.published_online_date, "2026-02-12");
+assert.equal(pubmedDateRecord.published_print_date, "2028");
+assert.equal(pubmedDateRecord.publication_date, "2026-02-12");
+
+const crossrefDateStart = app.indexOf("  function crossrefDateToIso(datePart) {");
+const crossrefDateEnd = app.indexOf("\\n\\n  function mapCrossrefRecord", crossrefDateStart);
+assert.ok(crossrefDateStart !== -1 && crossrefDateEnd > crossrefDateStart);
+const crossrefDateToIso = vm.runInNewContext("(" + app.slice(crossrefDateStart, crossrefDateEnd).trim() + ")", {});
+assert.equal(crossrefDateToIso({"date-parts":[[2028]]}), "2028");
+assert.equal(crossrefDateToIso({"date-parts":[[2026,2]]}), "2026-02");
+assert.equal(crossrefDateToIso({"date-parts":[[2026,2,12]]}), "2026-02-12");
+
+const crossrefMapperStart = app.indexOf("  function mapCrossrefRecord(record) {");
+const crossrefMapperEnd = app.indexOf("\\n\\n  // ==========================================", crossrefMapperStart);
+assert.ok(crossrefMapperStart !== -1 && crossrefMapperEnd > crossrefMapperStart);
+const mapCrossrefRecord = vm.runInNewContext("(" + app.slice(crossrefMapperStart, crossrefMapperEnd).trim() + ")", {crossrefDateToIso,normalizeDocumentType:()=>"article"});
+const crossrefDateRecord = mapCrossrefRecord({
+  DOI:"10.1000/example",title:["Example article"],author:[],"container-title":["Example Journal"],
+  published:{"date-parts":[[2027]]},"published-online":{"date-parts":[[2026,2,12]]},"published-print":{"date-parts":[[2028]]}
+});
+assert.equal(crossrefDateRecord.published_online_date, "2026-02-12");
+assert.equal(crossrefDateRecord.published_print_date, "2028");
+assert.equal(crossrefDateRecord.publication_date, "2026-02-12");
+
+const mergeStart = app.indexOf("  function mergePaperRecords(");
+const mergeEnd = app.indexOf("\\n\\n  // ==========================================", mergeStart);
+assert.ok(mergeStart !== -1 && mergeEnd > mergeStart);
+const mergePaperRecords = vm.runInNewContext("(" + app.slice(mergeStart, mergeEnd).trim() + ")", {getPaperSourceNames:p=>p&&p.source_name?[p.source_name]:[]});
+const mergedDateRecord = mergePaperRecords(
+  {publication_date:"2028",published_print_date:"2028",source_name:"PubMed"},
+  {publication_date:"2026-02-12",published_online_date:"2026-02-12",source_name:"Crossref"}
+);
+assert.equal(mergedDateRecord.published_online_date, "2026-02-12");
+assert.equal(mergedDateRecord.published_print_date, "2028");
+assert.equal(mergedDateRecord.publication_date, "2026-02-12");
+
+const formatDateStart = app.indexOf("  function formatPublicationDate(value) {");
+const formatDateEnd = app.indexOf("\\n\\n  function getPublicationDateMarkup", formatDateStart);
+assert.ok(formatDateStart !== -1 && formatDateEnd > formatDateStart);
+const formatPublicationDate = vm.runInNewContext("(" + app.slice(formatDateStart, formatDateEnd).trim() + ")", {});
+assert.equal(formatPublicationDate("2026-02-12"), "12 February 2026");
+assert.equal(formatPublicationDate("2028"), "2028");
+assert.equal(formatPublicationDate("2026-02"), "February 2026");
+
+const dateMarkupStart = app.indexOf("  function getPublicationDateMarkup(paper) {");
+const dateMarkupEnd = app.indexOf("\\n\\n  // ==========================================", dateMarkupStart);
+assert.ok(dateMarkupStart !== -1 && dateMarkupEnd > dateMarkupStart);
+const getPublicationDateMarkup = vm.runInNewContext("(" + app.slice(dateMarkupStart, dateMarkupEnd).trim() + ")", {
+  formatPublicationDate,
+  escapeHtml:value=>String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+});
+const dateMarkup = getPublicationDateMarkup({published_online_date:"2026-02-12",published_print_date:"2028",publication_date:"2026-02-12"});
+assert.ok(dateMarkup.includes("Published online:</strong> 12 February 2026"));
+assert.ok(dateMarkup.includes("Print issue:</strong> 2028"));
+assert.ok(workbench.includes("publicationDatesOf(p)"), "Paper Details must show the online and print dates separately.");
+assert.ok(app.includes("record.electronicPublicationDate") && app.includes("record.journalInfo?.printPublicationDate"), "Europe PMC electronic and print dates must both be retained.");
+
 
 const parserStart = app.indexOf("  function parsePubMedAbstracts(xmlText) {");
 const parserEnd = app.indexOf("\n\n  // ==========================================", parserStart);

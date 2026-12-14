@@ -2778,13 +2778,17 @@ function getCriteria() {
       "";
 
 
+    const publishedOnlineDate =
+      record.electronicPublicationDate || "";
+
+    const publishedPrintDate =
+      record.journalInfo?.printPublicationDate || "";
+
     const publicationDate =
+      publishedOnlineDate ||
       record.firstPublicationDate ||
-      (
-        record.pubYear
-          ? `${record.pubYear}-01-01`
-          : ""
-      );
+      publishedPrintDate ||
+      (record.pubYear ? String(record.pubYear) : "");
 
 
     const landingPage =
@@ -2808,6 +2812,12 @@ function getCriteria() {
 
       publication_date:
         publicationDate,
+
+      published_online_date:
+        publishedOnlineDate,
+
+      published_print_date:
+        publishedPrintDate,
 
       authorship:
         authors,
@@ -3214,9 +3224,15 @@ function getCriteria() {
       "";
 
 
+    const publishedOnlineDate =
+      normalizePubMedDate(record.epubdate || "");
+
+    const publishedPrintDate =
+      normalizePubMedDate(record.pubdate || "");
+
     const publicationDate =
-      record.pubdate ||
-      record.epubdate ||
+      publishedOnlineDate ||
+      publishedPrintDate ||
       "";
 
 
@@ -3230,9 +3246,13 @@ function getCriteria() {
         "Untitled",
 
       publication_date:
-        normalizePubMedDate(
-          publicationDate
-        ),
+        publicationDate,
+
+      published_online_date:
+        publishedOnlineDate,
+
+      published_print_date:
+        publishedPrintDate,
 
       authorship:
         authors,
@@ -3307,64 +3327,31 @@ function getCriteria() {
   // ==========================================
 
   function normalizePubMedDate(value) {
+    if (!value) return "";
 
-    if (!value) {
-
-      return "";
-
+    const raw = String(value).trim();
+    const isoMatch = raw.match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/);
+    if (isoMatch) {
+      if (isoMatch[3]) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+      if (isoMatch[2]) return `${isoMatch[1]}-${isoMatch[2]}`;
+      return isoMatch[1];
     }
 
+    const match = raw.match(/(\d{4})(?:\s+([A-Za-z]{3}))?(?:\s+(\d{1,2}))?/);
+    if (!match) return "";
 
-    const match =
-      String(value).match(
-        /(\d{4})(?:\s+([A-Za-z]{3}))?(?:\s+(\d{1,2}))?/
-      );
-
-
-    if (!match) {
-
-      return "";
-
-    }
-
-
-    const year =
-      match[1];
-
-
+    const year = match[1];
     const monthNames = {
-
-      Jan: "01",
-      Feb: "02",
-      Mar: "03",
-      Apr: "04",
-      May: "05",
-      Jun: "06",
-      Jul: "07",
-      Aug: "08",
-      Sep: "09",
-      Oct: "10",
-      Nov: "11",
-      Dec: "12"
-
+      jan: "01", feb: "02", mar: "03", apr: "04",
+      may: "05", jun: "06", jul: "07", aug: "08",
+      sep: "09", oct: "10", nov: "11", dec: "12"
     };
+    const month = match[2] ? monthNames[match[2].toLowerCase()] : "";
+    if (!month) return year;
+    if (!match[3]) return `${year}-${month}`;
 
-
-    const month =
-      monthNames[match[2]] ||
-      "01";
-
-
-    const day =
-      match[3]
-        ? String(
-            Number(match[3])
-          ).padStart(2, "0")
-        : "01";
-
-
+    const day = String(Number(match[3])).padStart(2, "0");
     return `${year}-${month}-${day}`;
-
   }
 
 
@@ -3478,11 +3465,7 @@ function getCriteria() {
 
     const publicationDate =
       record.publicationDate ||
-      (
-        record.year
-          ? `${record.year}-01-01`
-          : ""
-      );
+      (record.year ? String(record.year) : "");
 
 
     const journal =
@@ -3604,38 +3587,15 @@ function getCriteria() {
 
 
   function crossrefDateToIso(datePart) {
+    const parts = datePart?.["date-parts"]?.[0];
+    if (!Array.isArray(parts) || !parts.length || !parts[0]) return "";
 
-    const parts =
-      datePart?.["date-parts"]?.[0];
-
-
-    if (!Array.isArray(parts) || !parts.length) {
-
-      return "";
-
-    }
-
-
-    const [year, month, day] =
-      parts;
-
-
-    if (!year) {
-
-      return "";
-
-    }
-
-
-    const mm =
-      String(month || 1).padStart(2, "0");
-
-    const dd =
-      String(day || 1).padStart(2, "0");
-
-
+    const [year, month, day] = parts;
+    if (!month) return String(year);
+    const mm = String(month).padStart(2, "0");
+    if (!day) return `${year}-${mm}`;
+    const dd = String(day).padStart(2, "0");
     return `${year}-${mm}-${dd}`;
-
   }
 
 
@@ -3665,10 +3625,19 @@ function getCriteria() {
         : "";
 
 
+    const publishedOnlineDate =
+      crossrefDateToIso(record["published-online"]);
+
+    const publishedPrintDate =
+      crossrefDateToIso(record["published-print"]);
+
+    const genericPublicationDate =
+      crossrefDateToIso(record.published);
+
     const publicationDate =
-      crossrefDateToIso(record.published) ||
-      crossrefDateToIso(record["published-print"]) ||
-      crossrefDateToIso(record["published-online"]) ||
+      publishedOnlineDate ||
+      publishedPrintDate ||
+      genericPublicationDate ||
       "";
 
 
@@ -3701,6 +3670,12 @@ function getCriteria() {
 
       publication_date:
         publicationDate,
+
+      published_online_date:
+        publishedOnlineDate,
+
+      published_print_date:
+        publishedPrintDate,
 
       authorship:
         authors,
@@ -4310,11 +4285,7 @@ function getCriteria() {
 
     const publicationDate =
       record.publishedDate ||
-      (
-        record.yearPublished
-          ? `${record.yearPublished}-01-01`
-          : ""
-      );
+      (record.yearPublished ? String(record.yearPublished) : "");
 
 
     return {
@@ -4454,7 +4425,9 @@ function getCriteria() {
         : "01";
 
     const publicationDate =
-      year ? `${year}-${month}-01` : "";
+      year
+        ? (bibjson.month ? `${year}-${month}` : String(year))
+        : "";
 
 
     const links =
@@ -4682,15 +4655,22 @@ function getCriteria() {
     }
 
 
-    if (
-      !first.publication_date &&
-      second.publication_date
-    ) {
+    merged.published_online_date =
+      first.published_online_date ||
+      second.published_online_date ||
+      "";
 
-      merged.publication_date =
-        second.publication_date;
+    merged.published_print_date =
+      first.published_print_date ||
+      second.published_print_date ||
+      "";
 
-    }
+    merged.publication_date =
+      merged.published_online_date ||
+      first.publication_date ||
+      second.publication_date ||
+      merged.published_print_date ||
+      "";
 
 
     if (
@@ -5898,6 +5878,69 @@ function matchesAdvancedCriteria(
   }
 
 
+  function formatPublicationDate(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+
+    const match = raw.match(/^(\d{4})(?:-?(\d{2})(?:-?(\d{2}))?)?/);
+    if (!match) return raw;
+
+    const year = match[1];
+    const month = match[2] ? Number(match[2]) : 0;
+    const day = match[3] ? Number(match[3]) : 0;
+    const monthNames = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ];
+
+    if (!month) return year;
+    if (month < 1 || month > 12) return raw;
+    if (!day) return monthNames[month - 1] + " " + year;
+    if (day < 1 || day > 31) return raw;
+    return day + " " + monthNames[month - 1] + " " + year;
+  }
+
+
+  function getPublicationDateMarkup(paper) {
+    const onlineDate = paper?.published_online_date || "";
+    const printDate = paper?.published_print_date || "";
+    const rows = [];
+
+    if (onlineDate) {
+      rows.push(
+        '<span><strong>Published online:</strong> ' +
+        escapeHtml(formatPublicationDate(onlineDate)) +
+        '</span>'
+      );
+    }
+
+    if (printDate) {
+      rows.push(
+        '<span><strong>Print issue:</strong> ' +
+        escapeHtml(formatPublicationDate(printDate)) +
+        '</span>'
+      );
+    }
+
+    if (!rows.length) {
+      const fallbackDate = String(
+        paper?.publication_date ||
+        paper?.published ||
+        paper?.publicationDate ||
+        paper?.date ||
+        ""
+      ).trim();
+      rows.push(
+        '<span><strong>Publication date:</strong> ' +
+        escapeHtml(formatPublicationDate(fallbackDate) || "Date unavailable") +
+        '</span>'
+      );
+    }
+
+    return '<div class="paper-publication-dates">' + rows.join("") + '</div>';
+  }
+
+
   // ==========================================
   // PAPER CARD
   // ==========================================
@@ -5910,13 +5953,7 @@ function matchesAdvancedCriteria(
     const title = paper.title || "Untitled record";
     const authors = getAuthors(paper);
     const journal = getJournal(paper);
-    const publicationDate = String(
-      paper.publication_date ||
-      paper.published ||
-      paper.publicationDate ||
-      paper.date ||
-      ""
-    ).trim();
+
     const directPublicationUrl = [
       paper.primary_location?.landing_page_url,
       paper.url
@@ -5929,9 +5966,7 @@ function matchesAdvancedCriteria(
         : "");
 
     card.innerHTML = `
-      <div class="paper-badges">
-        <span class="badge">${escapeHtml(publicationDate || "Date unavailable")}</span>
-      </div>
+      ${getPublicationDateMarkup(paper)}
       <h2>${escapeHtml(title)}</h2>
       <div class="paper-record-meta">
         <p><strong>Authors</strong><span>${escapeHtml(authors || "Author information not supplied by the source.")}</span></p>
@@ -8492,7 +8527,8 @@ function matchesAdvancedCriteria(
       displayResults(combined, "Search results after retrying " + sourceName);
       return Array.isArray(records) ? records.length : 0;
     },
-    getDiagnostics: () => window.STrackerDiagnostics || []
+    getDiagnostics: () => window.STrackerDiagnostics || [],
+    formatPublicationDate
   };
 
 });
