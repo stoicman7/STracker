@@ -340,7 +340,7 @@ for (const token of [
   "<strong>Authors</strong>",
   "<strong>Journal / venue</strong>",
   "View publication",
-  "getPublicationDateMarkup(paper)"
+  "getPaperToplineMarkup(paper)"
 ]) {
   assert.ok(resultCard.includes(token), "Search-result cards must show " + token + ".");
 }
