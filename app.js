@@ -2053,6 +2053,7 @@ function getCriteria() {
             trackingResult.previouslySeenPapers,
             trackingResult.beforeTrackingPapers,
             trackingResult.undatedPapers,
+            trackingResult.imprecisePapers,
             trackingResult.baselinePapers,
             trackingResult.futurePapers
           );
@@ -2360,17 +2361,29 @@ function getCriteria() {
       return null;
     }
 
+    const endMonth = month || 12;
+    const endDay = day !== null
+      ? day
+      : month !== null
+        ? new Date(Date.UTC(year, month, 0)).getUTCDate()
+        : 31;
+
     const startDate =
       String(year).padStart(4, "0") + "-" +
       String(checkMonth).padStart(2, "0") + "-" +
       String(checkDay).padStart(2, "0");
+    const endDate =
+      String(year).padStart(4, "0") + "-" +
+      String(endMonth).padStart(2, "0") + "-" +
+      String(endDay).padStart(2, "0");
 
     return {
       year,
       month,
       day,
       precision: day !== null ? "day" : month !== null ? "month" : "year",
-      startDate
+      startDate,
+      endDate
     };
   }
 
@@ -2384,7 +2397,9 @@ function getCriteria() {
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(checkpoint)) return "before";
     if (info.startDate > currentDate) return "future";
-    return info.startDate > checkpoint ? "new" : "before";
+    if (info.endDate <= checkpoint) return "before";
+    if (info.startDate > checkpoint && info.endDate <= currentDate) return "new";
+    return "imprecise";
   }
 
   function getPaperDate(paper) {
@@ -6192,6 +6207,10 @@ function matchesAdvancedCriteria(
       return '<span class="badge badge-tracker-neutral paper-tracker-status">Date unknown</span>';
     }
 
+    if (paper?.isTrackerDateImprecise === true) {
+      return '<span class="badge badge-tracker-neutral paper-tracker-status">Date imprecise</span>';
+    }
+
     if (paper?.isTrackerFutureDate === true) {
       return '<span class="badge badge-tracker-neutral paper-tracker-status">Future date</span>';
     }
@@ -6328,6 +6347,7 @@ function matchesAdvancedCriteria(
         previouslySeenPapers: [],
         beforeTrackingPapers: [],
         undatedPapers: [],
+        imprecisePapers: [],
         futurePapers: [],
         baselinePapers,
         isNewTracker: true,
@@ -6618,6 +6638,7 @@ function matchesAdvancedCriteria(
         previouslySeenPapers: [],
         beforeTrackingPapers: [],
         undatedPapers: [],
+        imprecisePapers: [],
         futurePapers: [],
         allPapers: [],
         checkpointDate: ""
@@ -6641,6 +6662,7 @@ function matchesAdvancedCriteria(
     const previouslySeenPapers = [];
     const beforeTrackingPapers = [];
     const undatedPapers = [];
+    const imprecisePapers = [];
     const futurePapers = [];
     const allPapers = Array.isArray(papers) ? papers : [];
     const currentIds = [];
@@ -6672,6 +6694,8 @@ function matchesAdvancedCriteria(
         futurePapers.push(paper);
       } else if (publicationStatus === "undated") {
         undatedPapers.push(paper);
+      } else if (publicationStatus === "imprecise") {
+        imprecisePapers.push(paper);
       } else {
         beforeTrackingPapers.push(paper);
       }
@@ -6710,6 +6734,7 @@ function matchesAdvancedCriteria(
       previouslySeenPapers,
       beforeTrackingPapers,
       undatedPapers,
+      imprecisePapers,
       futurePapers,
       allPapers,
       checkpointDate
@@ -6739,6 +6764,7 @@ function matchesAdvancedCriteria(
     previouslySeenPapers,
     beforeTrackingPapers,
     undatedPapers,
+    imprecisePapers,
     baselinePapers,
     futurePapers
   ) {
@@ -6754,6 +6780,7 @@ function matchesAdvancedCriteria(
     const seenAliases = collectAliases(previouslySeenPapers);
     const beforeAliases = collectAliases(beforeTrackingPapers);
     const undatedAliases = collectAliases(undatedPapers);
+    const impreciseAliases = collectAliases(imprecisePapers);
     const baselineAliases = collectAliases(baselinePapers);
     const futureAliases = collectAliases(futurePapers);
 
@@ -6766,6 +6793,7 @@ function matchesAdvancedCriteria(
       const isBaseline = matches(baselineAliases);
       const isBeforeTracking = matches(beforeAliases);
       const isUndated = matches(undatedAliases);
+      const isImprecise = matches(impreciseAliases);
       const isFuture = matches(futureAliases);
 
       return {
@@ -6775,7 +6803,8 @@ function matchesAdvancedCriteria(
         isTrackerBaseline: !isNew && isBaseline,
         isBeforeTracking: !isNew && !wasSeen && !isBaseline && isBeforeTracking,
         isTrackerDateUnknown: !isNew && !wasSeen && !isBaseline && !isBeforeTracking && isUndated,
-        isTrackerFutureDate: !isNew && !wasSeen && !isBaseline && !isBeforeTracking && !isUndated && isFuture
+        isTrackerDateImprecise: !isNew && !wasSeen && !isBaseline && !isBeforeTracking && !isUndated && isImprecise,
+        isTrackerFutureDate: !isNew && !wasSeen && !isBaseline && !isBeforeTracking && !isUndated && !isImprecise && isFuture
       };
     });
   }
@@ -8481,6 +8510,7 @@ function matchesAdvancedCriteria(
           check.previouslySeenPapers,
           check.beforeTrackingPapers,
           check.undatedPapers,
+          check.imprecisePapers,
           [],
           check.futurePapers
         );

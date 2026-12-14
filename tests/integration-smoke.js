@@ -255,8 +255,9 @@ assert.equal(persistedTracker.totalNewPapers,3);
 assert.equal(getTrackerPublicationStatus({publication_date:"2026-12-15"},"2026-12-14","2026-12-20"),"new");
 assert.equal(getTrackerPublicationStatus({publication_date:"2026-12-14"},"2026-12-14","2026-12-20"),"before","Same-day dates are not assumed to have appeared after the check.");
 assert.equal(getTrackerPublicationStatus({publication_date:"2020-05-04"},"2026-12-14","2026-12-20"),"before");
-assert.equal(getTrackerPublicationStatus({publication_date:"2026"},"2026-12-14","2026-12-20"),"before","Year-only records are not treated as recent when their date cannot be placed after the checkpoint.");
-assert.equal(getTrackerPublicationStatus({publication_date:"2026-12"},"2026-12-14","2026-12-20"),"before","Month-only records are treated conservatively within the checkpoint month.");
+assert.equal(getTrackerPublicationStatus({publication_date:"2026"},"2026-12-14","2026-12-20"),"imprecise","Year-only records must not be assigned a fabricated publication day.");
+assert.equal(getTrackerPublicationStatus({publication_date:"2026-12"},"2026-12-14","2026-12-20"),"imprecise","Month-only records within the checkpoint month must remain uncertain.");
+assert.equal(getTrackerPublicationStatus({publication_date:"2026-11"},"2026-12-14","2026-12-20"),"before","A fully elapsed month is older than the checkpoint.");
 assert.equal(getTrackerPublicationStatus({publication_date:"2027-01-01"},"2026-12-14","2026-12-20"),"future");
 assert.equal(getTrackerPublicationStatus({},"2026-12-14","2026-12-20"),"undated");
 
@@ -280,6 +281,7 @@ assert.equal(legacyCheck.newPapers.length,1);
 assert.equal(legacyCheck.newPapers[0].title,"Actually recent record");
 assert.equal(legacyCheck.beforeTrackingPapers.length,1);
 assert.equal(legacyCheck.undatedPapers.length,1);
+assert.equal(legacyCheck.imprecisePapers.length,0);
 assert.equal(legacyCheck.futurePapers.length,1);
 assert.equal(legacyEmptyTracker.lastCheckNewPapers,1);
 assert.ok(legacyEmptyTracker.seenPaperAliases.length >= 4,"All returned identities must be stored so old records cannot recur as new.");
@@ -297,6 +299,7 @@ assert.ok(getTrackerSeenMarkup({isPreviouslySeenByTracker:true}).includes("Seen 
 assert.ok(getTrackerSeenMarkup({isTrackerBaseline:true}).includes("Baseline"));
 assert.ok(getTrackerSeenMarkup({isBeforeTracking:true}).includes("Before tracking"));
 assert.ok(getTrackerSeenMarkup({isTrackerDateUnknown:true}).includes("Date unknown"));
+assert.ok(getTrackerSeenMarkup({isTrackerDateImprecise:true}).includes("Date imprecise"));
 assert.equal(getTrackerSeenMarkup({}), "");
 
 // A new tracker profile must not mark setup results as already seen.
@@ -343,12 +346,14 @@ const markedSeenPaper = {id:"crossref:old-id",doi:"10.1000/seen",title:"Previous
 const markedWithoutIdentity = {};
 const markedBaselinePaper = {id:"pubmed:9004",pmid:"9004",title:"Baseline result"};
 const markedBeforeTrackerPaper = {id:"old-index:9005",title:"Older than tracking start"};
+const markedImprecisePaper = {id:"partial-date:9006",title:"Only publication year is known"};
 const markedTrackerResults = markTrackerPapers(
-  [markedNewPaper,markedSeenPaper,markedWithoutIdentity,markedBaselinePaper,markedBeforeTrackerPaper],
+  [markedNewPaper,markedSeenPaper,markedWithoutIdentity,markedBaselinePaper,markedBeforeTrackerPaper,markedImprecisePaper],
   [markedNewPaper],
   [markedSeenPaper],
   [markedBeforeTrackerPaper],
   [],
+  [markedImprecisePaper],
   [markedBaselinePaper],
   []
 );
@@ -360,6 +365,7 @@ assert.equal(markedTrackerResults[2].isNewToTracker,false);
 assert.equal(markedTrackerResults[2].isPreviouslySeenByTracker,false,"A paper without a usable identity must not be labelled as previously seen.");
 assert.equal(markedTrackerResults[3].isTrackerBaseline,true,"Initial search results must be labeled as the captured baseline.");
 assert.equal(markedTrackerResults[4].isBeforeTracking,true,"An old paper found after tracking starts must not be marked New.");
+assert.equal(markedTrackerResults[5].isTrackerDateImprecise,true,"An incomplete date must be neutral rather than falsely classified as old or new.");
 
 // Preview results must discard any stale tracker-only flags.
 const clearStatusStart = app.indexOf("  function clearTrackerPaperStatus(");
