@@ -228,7 +228,6 @@ document.addEventListener("DOMContentLoaded", () => {
             Try a broader search term.
           </p>
 
-          ${buildResultsCoverageMarkup([])}
         `);
 
         return;
@@ -5688,49 +5687,6 @@ function matchesAdvancedCriteria(
   }
 
 
-  function buildResultsCoverageMarkup(papers) {
-    const diagnostics = Array.isArray(window.STrackerDiagnostics)
-      ? window.STrackerDiagnostics
-      : [];
-    const returnedSources = diagnostics.filter(source => Number(source.count) > 0);
-    const rawRecordCount = diagnostics.reduce(
-      (total, source) => total + (Number.isFinite(Number(source.count)) ? Number(source.count) : 0),
-      0
-    );
-    const issues = diagnostics.filter(source =>
-      ["Limit reached", "Failed", "Not configured", "Not implemented"].includes(source.status)
-    );
-
-    const summary = diagnostics.length
-      ? rawRecordCount + " source records received from " + returnedSources.length + " source" + (returnedSources.length === 1 ? "" : "s") + "; " + papers.length + " unique results retained."
-      : papers.length + " unique results retained from the available research sources.";
-
-    const notices = issues.map(source => {
-      if (source.status === "Limit reached") {
-        return source.name + " reached its per-request limit (" + source.count + "); additional matches may exist.";
-      }
-      if (source.status === "Failed") {
-        return source.name + " could not be searched; its records are unavailable in this search.";
-      }
-      if (source.status === "Not configured") {
-        return source.name + " was not searched because it is not configured.";
-      }
-      return source.name + " is not connected yet.";
-    });
-
-    return '<div class="results-overview"><strong>' + escapeHtml(summary) + '</strong>' +
-      '<p>All records returned by the connected sources are retained below. Matching records are consolidated, while similar titles and publication versions remain separate.</p>' +
-      (notices.length
-        ? '<p class="results-coverage-warning"><strong>Coverage notes:</strong> ' + escapeHtml(notices.join(" ")) + ' The search may therefore not include every record held by those providers.</p>'
-        : '<p class="results-coverage-ok">No source limits or connection failures were reported for this search.</p>') +
-      '</div>';
-  }
-
-
-  // ==========================================
-  // DISPLAY RESULTS
-  // ==========================================
-
   function displayResults(
     papers,
     title
@@ -5764,7 +5720,6 @@ function matchesAdvancedCriteria(
         </h2>
 
         <p id="resultCounter" aria-live="polite"></p>
-        ${buildResultsCoverageMarkup(currentResults)}
 
       </div>
 
