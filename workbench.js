@@ -1010,8 +1010,8 @@
       if(option.disabled!==disabled)option.disabled=disabled;
     }
     if(citationTotal===0&&select.value==="citations"){
-      select.value="search";
-      sortResults("search");
+      select.value="relevance";
+      sortResults("relevance");
     }
   }
   function decorate() {
