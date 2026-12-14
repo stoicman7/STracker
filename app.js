@@ -3483,6 +3483,9 @@ function getCriteria() {
             ? `doi:${doi}`
             : `semanticscholar:${record.paperId || Date.now()}`,
 
+      semantic_scholar_id:
+        record.paperId || "",
+
       title:
         record.title ||
         "Untitled",
@@ -4653,6 +4656,11 @@ function getCriteria() {
         second.doi;
 
     }
+
+    merged.semantic_scholar_id =
+      first.semantic_scholar_id ||
+      second.semantic_scholar_id ||
+      "";
 
 
     merged.published_online_date =

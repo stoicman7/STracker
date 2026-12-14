@@ -342,11 +342,179 @@
     panel.innerHTML='<h3>Data portability</h3><p class="swa-muted">Library records, notes, review projects and search history remain on this device. Export a backup before clearing browser data.</p><div class="swa-actions"><button class="swa-btn primary" data-action="backup">Download JSON backup</button><button class="swa-btn" data-action="import">Restore / merge backup</button><button class="swa-btn" data-action="storage-info">Storage overview</button></div><h3 style="margin-top:20px">Automatic checks while STracker is open</h3><p class="swa-muted">One saved profile is checked at a time, only while this tab is visible. Checks cannot run after the browser closes.</p><div class="swa-field"><label>Checking interval</label><select class="swa-select" id="swaAuto"><option value="0">Off</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option><option value="240">Every 4 hours</option></select></div><button class="swa-btn" data-action="notifications">Enable browser notifications</button><p class="swa-muted">Browser throttling, network availability and source rate limits can delay checks. This is not background push notification delivery.</p>';
     $("#swaAuto",panel).value=String(pref.autoCheckMinutes||0);
   }
+  function semanticScholarPaperId(p) {
+    if (!p) return "";
+    const semanticId = String(p.semantic_scholar_id || "").trim();
+    if (semanticId) return semanticId;
+
+    const recordId = String(p.id || "").trim();
+    const semanticMatch = recordId.match(/^semanticscholar:(.+)$/i);
+    if (semanticMatch) return semanticMatch[1];
+
+    const doi = doiOf(p);
+    if (doi) return "DOI:" + doi;
+
+    const pmid = String(p.pmid || p.externalIds?.PubMed || "").trim();
+    if (pmid) return "PMID:" + pmid;
+
+    const arxivMatch = recordId.match(/^arxiv:(.+)$/i);
+    if (arxivMatch) return "ARXIV:" + arxivMatch[1];
+
+    return "";
+  }
+
+
+  function semanticScholarGraphUrl(p, relation, offset = 0) {
+    if (!["citations", "references"].includes(relation)) return "";
+    const paperId = semanticScholarPaperId(p);
+    if (!paperId) return "";
+
+    const nestedField = relation === "citations" ? "citingPaper" : "citedPaper";
+    const fields = [
+      "contexts",
+      "intents",
+      "isInfluential",
+      nestedField + ".title",
+      nestedField + ".year",
+      nestedField + ".authors",
+      nestedField + ".url",
+      nestedField + ".venue"
+    ].join(",");
+    const params = new URLSearchParams({
+      fields,
+      limit: "20",
+      offset: String(Math.max(0, Number(offset) || 0))
+    });
+
+    return "https://api.semanticscholar.org/graph/v1/paper/" +
+      encodeURIComponent(paperId) + "/" + relation + "?" + params.toString();
+  }
+
+
+  function semanticScholarGraphMarkup(records, relation, nextOffset) {
+    const nestedField = relation === "citations" ? "citingPaper" : "citedPaper";
+    const heading = relation === "citations"
+      ? "Papers that cite this paper"
+      : "References cited by this paper";
+
+    const rows = (Array.isArray(records) ? records : []).map(record => {
+      const paper = record && record[nestedField] || {};
+      const title = paper.title || "Untitled paper";
+      const authors = Array.isArray(paper.authors)
+        ? paper.authors.map(author => author && author.name || "").filter(Boolean).join(", ")
+        : "";
+      const year = paper.year ? String(paper.year) : "";
+      const url = typeof paper.url === "string" && /^https?:\/\//i.test(paper.url)
+        ? paper.url
+        : "";
+      const titleMarkup = url
+        ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(title) + '</a>'
+        : esc(title);
+      const contexts = Array.isArray(record.contexts)
+        ? record.contexts.filter(Boolean).slice(0, 2)
+        : [];
+      const intents = Array.isArray(record.intents)
+        ? record.intents.filter(Boolean).join(", ")
+        : "";
+
+      return '<article class="swa-item">' +
+        '<div class="swa-line"><strong>' + titleMarkup + '</strong><span class="swa-muted">' + esc(year) + '</span></div>' +
+        (authors ? '<p>' + esc(authors) + '</p>' : '') +
+        (intents ? '<p class="swa-muted">Citation intent: ' + esc(intents) + '</p>' : '') +
+        contexts.map(context => '<p class="swa-muted">Citation context: ' + esc(context) + '</p>').join("") +
+        (record.isInfluential ? '<span class="swa-pill">Influential citation</span>' : '') +
+        '</article>';
+    }).join("");
+
+    const more = Number.isInteger(nextOffset) && nextOffset >= 0
+      ? '<div class="swa-actions"><button class="swa-btn" data-action="load-more-citation-graph" data-relation="' + esc(relation) + '" data-offset="' + nextOffset + '">Load more</button></div>'
+      : "";
+
+    return '<section class="swa-citation-graph">' +
+      '<h3>' + heading + '</h3>' +
+      '<p class="swa-muted">Direct records in Semantic Scholar’s citation graph.</p>' +
+      (rows || '<p class="swa-muted">No matching records were found in Semantic Scholar’s index. This does not prove that no papers cite or are cited by this work.</p>') +
+      more +
+      '</section>';
+  }
+
+
+  async function loadSemanticScholarGraph(p, relation, offset = 0) {
+    const container = $("#swaCitationGraph");
+    if (!container) return;
+
+    const endpoint = semanticScholarGraphUrl(p, relation, offset);
+    if (!endpoint) {
+      container.innerHTML = '<p class="swa-muted">No supported paper identifier is available for exact citation lookup.</p>';
+      return;
+    }
+
+    const requestKey = relation + ":" + offset;
+    container.dataset.request = requestKey;
+    const button = $('[data-action="show-citation-graph"][data-relation="' + relation + '"]', $("#swaModalContent"));
+    if (button) button.disabled = true;
+    if (offset === 0) {
+      container._records = [];
+      container.innerHTML = '<p class="swa-muted">Loading direct citation records…</p>';
+    } else {
+      const moreButton = $('[data-action="load-more-citation-graph"]', container);
+      if (moreButton) moreButton.disabled = true;
+    }
+
+    try {
+      const response = await fetch(endpoint, {headers:{Accept:"application/json"}});
+      if (response.status === 429) {
+        throw new Error("Semantic Scholar rate limit reached. Please try again later.");
+      }
+      if (!response.ok) {
+        throw new Error("Semantic Scholar could not retrieve this paper’s citation graph (HTTP " + response.status + ").");
+      }
+
+      const payload = await response.json();
+      if (container.dataset.request !== requestKey) return;
+      const page = Array.isArray(payload.data) ? payload.data : [];
+      const previous = offset > 0 && Array.isArray(container._records) ? container._records : [];
+      const combined = previous.concat(page);
+      container._records = combined;
+      const nextOffset = Number.isInteger(payload.next) && payload.next > offset
+        ? payload.next
+        : null;
+      container.innerHTML = semanticScholarGraphMarkup(combined, relation, nextOffset);
+    } catch (error) {
+      if (container.dataset.request !== requestKey) return;
+      container.innerHTML = '<p class="swa-muted">' + esc(error && error.message || "Citation lookup failed.") + '</p>';
+    } finally {
+      if (container.dataset.request === requestKey && button) button.disabled = false;
+    }
+  }
+
+
   function details(p) {
     if(!p)return;
-    const key=keyOf(p),e=libraryEntry(key),semantic="https://www.semanticscholar.org/search?q="+encodeURIComponent(doiOf(p)||p.title||"");
-    $("#swaModalContent").innerHTML='<h2>'+esc(p.title||"Untitled")+'</h2><p>'+esc(authorsOf(p)||"Unknown authors")+'</p><p><strong>'+esc(journalOf(p)||"Unknown journal")+'</strong> · '+publicationDatesOf(p)+'</p><p class="swa-muted">DOI: '+esc(doiOf(p)||"Not supplied")+' · PMID: '+esc(p.pmid||"Not supplied")+'</p>'+(p.relatedTitleGroup?'<span class="swa-pill">Possible related title/version</span>':'')+'<h3>Abstract</h3><div class="swa-abstract">'+esc(abstractOf(p)||(p.abstract_status==="retrieval-failed"?"PubMed could not retrieve the abstract for this search. Try the search again or open the publication.":"No abstract was supplied by the source."))+'</div><div class="swa-actions"><button class="swa-btn primary" data-action="save-detail">Save to library</button><button class="swa-btn" data-action="copy-cite">Copy citation</button>'+(urlOf(p)?'<a class="swa-btn" href="'+esc(urlOf(p))+'" target="_blank" rel="noopener noreferrer">Open publication</a>':'')+'<a class="swa-btn" href="'+esc(semantic)+'" target="_blank" rel="noopener noreferrer">Search citation and related-work records</a></div><div class="swa-field"><label>Personal note</label><textarea id="swaNote" class="swa-textarea">'+esc(e&&e.notes||"")+'</textarea></div><div class="swa-field"><label>Tags (comma separated)</label><input id="swaTags" class="swa-input" value="'+esc(e&&(e.tags||[]).join(", ")||"")+'"></div><button class="swa-btn primary" data-action="save-note">Save note and tags</button>';
-    $("#swaModal").dataset.key=key; $("#swaModal").dataset.paper=JSON.stringify(p); $("#swaModal").hidden=false;
+    const key=keyOf(p),e=libraryEntry(key);
+    const semanticId=semanticScholarPaperId(p);
+    const graphActions=semanticId
+      ? '<div class="swa-actions"><button class="swa-btn" data-action="show-citation-graph" data-relation="citations">Show papers that cite this paper</button><button class="swa-btn" data-action="show-citation-graph" data-relation="references">Show references cited by this paper</button></div><div id="swaCitationGraph" aria-live="polite"></div>'
+      : '<p class="swa-muted">Exact citation lookup is unavailable because this record has no DOI, PMID, arXiv ID or Semantic Scholar paper ID. STracker will not run a broad title search.</p>';
+    $("#swaModalContent").innerHTML =
+      '<h2>'+esc(p.title||"Untitled")+'</h2>'+
+      '<p>'+esc(authorsOf(p)||"Unknown authors")+'</p>'+
+      '<p><strong>'+esc(journalOf(p)||"Unknown journal")+'</strong> · '+publicationDatesOf(p)+'</p>'+
+      '<p class="swa-muted">DOI: '+esc(doiOf(p)||"Not supplied")+' · PMID: '+esc(p.pmid||"Not supplied")+'</p>'+
+      (p.relatedTitleGroup?'<span class="swa-pill">Possible related title/version</span>':'')+
+      '<h3>Abstract</h3><div class="swa-abstract">'+esc(abstractOf(p)||(p.abstract_status==="retrieval-failed"?"PubMed could not retrieve the abstract for this search. Try the search again or open the publication.":"No abstract was supplied by the source."))+'</div>'+
+      '<h3>Direct citation relationships</h3>'+
+      '<p class="swa-muted">These lists come from Semantic Scholar’s citation graph for this exact paper—not a general topic search. Coverage depends on the records indexed by Semantic Scholar.</p>'+
+      graphActions+
+      '<div class="swa-actions"><button class="swa-btn primary" data-action="save-detail">Save to library</button><button class="swa-btn" data-action="copy-cite">Copy citation</button>'+
+      (urlOf(p)?'<a class="swa-btn" href="'+esc(urlOf(p))+'" target="_blank" rel="noopener noreferrer">Open publication</a>':'')+
+      '</div>'+
+      '<div class="swa-field"><label>Personal note</label><textarea id="swaNote" class="swa-textarea">'+esc(e&&e.notes||"")+'</textarea></div>'+
+      '<div class="swa-field"><label>Tags (comma separated)</label><input id="swaTags" class="swa-input" value="'+esc(e&&(e.tags||[]).join(", ")||"")+'"></div>'+
+      '<button class="swa-btn primary" data-action="save-note">Save note and tags</button>';
+    $("#swaModal").dataset.key=key;
+    $("#swaModal").dataset.paper=JSON.stringify(p);
+    $("#swaModal").hidden=false;
   }
   function findPaper(key) {
     const live=(window.STrackerApp&&window.STrackerApp.getCurrentResults&&window.STrackerApp.getCurrentResults())||searchResults;
@@ -552,6 +720,8 @@
       const a=b.dataset.action,key=$("#swaModal").dataset.key;let p=null;try{p=JSON.parse($("#swaModal").dataset.paper||"null");}catch(_){}
       if(a==="save-detail"&&p)savePaper(p);
       if(a==="copy-cite"&&p)copyText(citation(p));
+      if(a==="show-citation-graph"&&p)loadSemanticScholarGraph(p,b.dataset.relation,0);
+      if(a==="load-more-citation-graph"&&p)loadSemanticScholarGraph(p,b.dataset.relation,Number(b.dataset.offset)||0);
       if(a==="save-note"){
         if(!libraryEntry(key)&&p)savePaper(p);
         const e=libraryEntry(key);if(e){e.notes=$("#swaNote").value;e.tags=$("#swaTags").value.split(",").map(x=>x.trim()).filter(Boolean);save();toast("Notes and tags saved.");}

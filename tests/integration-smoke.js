@@ -7,8 +7,8 @@ const workbench = fs.readFileSync("workbench.js", "utf8");
 const html = fs.readFileSync("index.html", "utf8");
 
 assert.ok(html.includes('<script src="app.js?v=future-issue-dates-20261214"></script>'));
-assert.ok(html.includes('<script src="workbench.js?v=future-issue-dates-20261214"></script>'));
-assert.ok(html.indexOf('<script src="app.js?v=future-issue-dates-20261214"></script>') < html.indexOf('<script src="workbench.js?v=future-issue-dates-20261214"></script>'));
+assert.ok(html.includes('<script src="workbench.js?v=paper-citation-graph-20261214"></script>'));
+assert.ok(html.indexOf('<script src="app.js?v=future-issue-dates-20261214"></script>') < html.indexOf('<script src="workbench.js?v=paper-citation-graph-20261214"></script>'));
 
 assert.ok(app.includes("efetch.fcgi?"), "PubMed must retrieve full article XML through EFetch.");
 assert.ok(app.includes("await fetchText(abstractUrl)"), "PubMed EFetch must use the timeout-protected text fetcher.");
@@ -149,6 +149,64 @@ assert.equal(
   "Published online: 12 February 2026"
 );
 assert.ok(workbench.includes("getPublicationDatesText"), "Paper Details must use the same future-only print issue rule.");
+
+const graphIdStart = workbench.indexOf("  function semanticScholarPaperId(p) {");
+const graphUrlStart = workbench.indexOf("  function semanticScholarGraphUrl(p, relation, offset = 0) {", graphIdStart);
+assert.ok(graphIdStart !== -1 && graphUrlStart > graphIdStart);
+const semanticScholarPaperId = vm.runInNewContext(
+  "(" + workbench.slice(graphIdStart, graphUrlStart).trim() + ")",
+  {doiOf:p=>String(p&&p.doi||"").replace(/^https?:\\/\\/(dx\\.)?doi\\.org\\//i,"")}
+);
+assert.equal(semanticScholarPaperId({doi:"https://doi.org/10.1000/example"}), "DOI:10.1000/example");
+assert.equal(semanticScholarPaperId({pmid:"12345"}), "PMID:12345");
+assert.equal(semanticScholarPaperId({id:"arxiv:2401.12345"}), "ARXIV:2401.12345");
+assert.equal(semanticScholarPaperId({id:"semanticscholar:abc123"}), "abc123");
+assert.equal(semanticScholarPaperId({title:"No stable identifier"}), "");
+
+const graphMarkupStart = workbench.indexOf("  function semanticScholarGraphMarkup(records, relation, nextOffset) {");
+const graphLoaderStart = workbench.indexOf("  async function loadSemanticScholarGraph", graphMarkupStart);
+assert.ok(graphMarkupStart !== -1 && graphLoaderStart > graphMarkupStart);
+const semanticScholarGraphUrl = vm.runInNewContext(
+  "(" + workbench.slice(graphUrlStart, graphMarkupStart).trim() + ")",
+  {semanticScholarPaperId, URLSearchParams}
+);
+const citationUrl = semanticScholarGraphUrl({doi:"10.1000/example"},"citations",0);
+const referenceUrl = semanticScholarGraphUrl({pmid:"12345"},"references",20);
+assert.ok(citationUrl.includes("/paper/DOI%3A10.1000%2Fexample/citations?"));
+assert.ok(citationUrl.includes("citingPaper.title"));
+assert.ok(referenceUrl.includes("/paper/PMID%3A12345/references?"));
+assert.ok(referenceUrl.includes("citedPaper.title"));
+assert.ok(referenceUrl.includes("offset=20"));
+assert.equal(semanticScholarGraphUrl({title:"Unidentified"},"citations",0),"");
+assert.equal(semanticScholarGraphUrl({doi:"10.1000/example"},"search",0),"");
+
+const graphMarkupEnd = workbench.indexOf("  async function loadSemanticScholarGraph", graphMarkupStart);
+const semanticScholarGraphMarkup = vm.runInNewContext(
+  "(" + workbench.slice(graphMarkupStart, graphMarkupEnd).trim() + ")",
+  {esc:value=>String(value==null?"":value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+);
+const citingMarkup = semanticScholarGraphMarkup([{
+  citingPaper:{title:"Paper that cites this work",year:2025,authors:[{name:"A. Author"}],url:"https://example.org/citing"},
+  contexts:["This study follows the approach described in the target paper."],
+  intents:["method"],
+  isInfluential:true
+}],"citations",20);
+assert.ok(citingMarkup.includes("Papers that cite this paper"));
+assert.ok(citingMarkup.includes("Paper that cites this work"));
+assert.ok(citingMarkup.includes("Citation context: This study follows"));
+assert.ok(citingMarkup.includes("Influential citation"));
+assert.ok(citingMarkup.includes("Load more"));
+const referencedMarkup = semanticScholarGraphMarkup([{
+  citedPaper:{title:"A reference used by this paper",year:2019}
+}],"references",null);
+assert.ok(referencedMarkup.includes("References cited by this paper"));
+assert.ok(referencedMarkup.includes("A reference used by this paper"));
+assert.ok(referencedMarkup.includes("No matching records"));
+assert.ok(workbench.includes('data-action="show-citation-graph"'));
+assert.ok(workbench.includes('data-action="load-more-citation-graph"'));
+assert.ok(!workbench.includes("Search citation and related-work records"));
+assert.ok(!workbench.includes("semanticscholar.org/search?q="), "Paper Details must not launch a broad Semantic Scholar keyword search.");
+
 assert.ok(app.includes("getPublicationDateMarkup(paper)"), "Search result cards must render the publication date labels.");
 
 
