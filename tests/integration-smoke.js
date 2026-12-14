@@ -671,25 +671,28 @@ assert.ok(!app.includes('params.set("rows", "1000")'), "Crossref must not exceed
 assert.ok(!app.includes('params.set("max_results", "2000")'), "arXiv must not exceed 100 records.");
 
 
-// Progressive search must emit first-page records before all providers finish.
-for (const [name, expected] of [
-  ["searchEuropePMC", 'onPage("Europe PMC"'],
-  ["searchPubMed", 'onPage("PubMed"'],
-  ["searchSemanticScholar", 'onPage("Semantic Scholar"'],
-  ["searchCrossref", 'onPage("Crossref"'],
-  ["searchArxiv", 'onPage("arXiv"'],
-  ["searchBiorxivFamily", "onPage(server === \"medrxiv\" ? \"medRxiv\" : \"bioRxiv\""],
-  ["searchCORE", 'onPage("CORE"'],
-  ["searchDOAJ", 'onPage("DOAJ"']
-]) {
-  const functionStart = app.indexOf("async function " + name);
-  assert.ok(functionStart >= 0, "Missing search source " + name);
-  const nextFunction = app.indexOf("\n  async function ", functionStart + 10);
-  const sourceChunk = app.slice(functionStart, nextFunction > functionStart ? nextFunction : functionStart + 5000);
-  assert.ok(sourceChunk.includes(expected), name + " must emit each page as soon as it is retrieved.");
-}
-assert.ok(app.includes("stracker:results-stream"), "Quick Search must update the visible results as more provider pages arrive.");
-assert.ok(workbench.includes('addEventListener("stracker:results-stream",onResultsStream)'), "Workbench must preserve sort mode while streamed pages arrive.");
+// Quick Search waits for all source promises before one final render.
+const coordinatorStart = app.indexOf("async function searchFreeSources(query, plan)");
+const coordinatorEnd = app.indexOf("// MERGE ONE PAPER INTO THE RESULTS MAP", coordinatorStart);
+assert.ok(coordinatorStart >= 0 && coordinatorEnd > coordinatorStart);
+const coordinatorSource = app.slice(coordinatorStart, coordinatorEnd);
+assert.ok(coordinatorSource.includes("Promise.allSettled"));
+assert.ok(coordinatorSource.includes("source.fn(query, searchPlan)"));
+assert.ok(!coordinatorSource.includes("onPage"));
+const quickStart = app.indexOf("async function quickSearch()");
+const quickEnd = app.indexOf("// KEYWORD FIELD OPTIONS", quickStart);
+const quickSource = app.slice(quickStart, quickEnd);
+assert.ok(quickSource.includes("await searchFreeSources(query, plan)"));
+assert.ok(quickSource.includes("displayResults(papers"));
+assert.ok(!quickSource.includes("results-stream"));
+assert.ok(!app.includes('new CustomEvent("stracker:results-stream"'));
+assert.ok(!workbench.includes("stracker:results-stream"));
+
+// Public provider CORS fixes: Semantic Scholar and arXiv use GET-only relay helpers.
+assert.ok(app.includes('const PUBLIC_CORS_PROXY = "https://proxy.cors.dev/"'));
+assert.ok(app.includes("fetchPublicJsonViaCorsProxy(url)"));
+assert.ok(app.includes("fetchPublicTextViaCorsProxy(url)"));
+
 
 
 

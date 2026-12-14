@@ -1042,21 +1042,6 @@
     storeHistory(d); updateSidebarCounts();
     setTimeout(()=>{decorate();const select=$("#swaSort");if(select){select.value="relevance";sortResults("relevance");}updateSortControl();if(activeTab==="analytics"||activeTab==="sources")render();},0);
   }
-  function onResultsStream(ev) {
-    const detail = ev.detail || {};
-    const papers = Array.isArray(detail.papers) ? detail.papers : [];
-    if (!papers.length) return;
-
-    searchResults = papers.slice();
-    searchOrder = papers.slice();
-
-    const select = $("#swaSort");
-    const mode = select && select.value ? select.value : "relevance";
-    sortResults(mode);
-    updateSortControl();
-
-    if (activeTab === "analytics" || activeTab === "sources") render();
-  }
   function exportReview(r) {
     if(!r)return;
     const h=["Title","Authors","Year","DOI","Decision","Reason","Screening notes","Design","Population","Sample size","Intervention","Comparator","Outcomes","Findings","Limitations"];
@@ -1203,7 +1188,6 @@
   function boot() {
     load();addStyles();mount();bind();
     window.addEventListener("stracker:results",onResults);
-    window.addEventListener("stracker:results-stream",onResultsStream);
     window.addEventListener("stracker:sources",ev=>{diagnostics=ev.detail&&ev.detail.sources||[];if(activeTab==="sources")render();});
     window.addEventListener("stracker:tracker-check",ev=>{
       const result=ev.detail||{};

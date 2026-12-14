@@ -359,10 +359,6 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     const plan = createQuickSearchPlan(query, searchOptions);
     const runId = ++quickSearchRunId;
-    const streamedResults = new Map();
-    let hasRenderedResults = false;
-    let receivedRecords = 0;
-    const resultTitle = `Search results for "${query}"`;
 
     window.STrackerCurrentSearch = {
       query,
@@ -385,88 +381,33 @@ document.addEventListener("DOMContentLoaded", () => {
 
     showSearchingMessage(
       "Searching…",
-      `Searching free research sources in <strong>${fieldLabel}${phraseLabel}</strong> for <strong>${escapeHtml(query)}</strong><p class="hint">Results will appear as soon as a source returns its first page.</p>`
+      `Searching free research sources in <strong>${fieldLabel}${phraseLabel}</strong> for <strong>${escapeHtml(query)}</strong>`
     );
 
-    const updateStreamedResults = () => {
-      if (runId !== quickSearchRunId) return;
-      let papers = mergeSimilarTitles(Array.from(streamedResults.values()));
-      papers = papers.filter(paper => quickSearchMatches(paper, plan));
-      papers.forEach(paper => {
-        paper.relevance_score = quickSearchRelevanceScore(paper, plan);
-      });
-      papers.sort((a, b) => (b.relevance_score || 0) - (a.relevance_score || 0));
-
-      if (!papers.length) {
-        if (!hasRenderedResults) {
-          showSearchingMessage(
-            "Searching…",
-            `Received ${receivedRecords.toLocaleString()} records so far from research sources. Checking the selected title/abstract scope for matches…`
-          );
-        }
-        return;
-      }
-
-      if (!hasRenderedResults) {
-        displayResults(papers, resultTitle);
-        hasRenderedResults = true;
-      } else {
-        window.dispatchEvent(new CustomEvent("stracker:results-stream", {
-          detail: { papers, query, sourceCount: streamedResults.size }
-        }));
-      }
-    };
-
-    const receiveBatch = (sourceName, records) => {
-      if (runId !== quickSearchRunId || !Array.isArray(records)) return;
-      receivedRecords += records.length;
-      records.forEach(paper => mergeIntoResultsMap(streamedResults, paper));
-      updateStreamedResults();
-    };
-
     try {
-      const papers = await searchFreeSources(query, plan, receiveBatch);
+      // searchFreeSources waits for every provider (fulfilled or failed).
+      // Only after all sources finish do we publish a single result set.
+      const papers = await searchFreeSources(query, plan);
       if (runId !== quickSearchRunId) return;
 
       if (!papers.length) {
-        if (!hasRenderedResults) {
-          showMessage(`
-            <h2>No papers found</h2>
-            <p>No papers were found for <strong>${escapeHtml(query)}</strong> in the selected field.</p>
-            <p>Try searching both title and abstract, or use a broader phrase.</p>
-          `);
-        }
+        showMessage(`
+          <h2>No papers found</h2>
+          <p>No papers were found for <strong>${escapeHtml(query)}</strong> in the selected field.</p>
+          <p>Try searching both title and abstract, or use a broader phrase.</p>
+        `);
         return;
       }
 
-      papers.forEach(paper => {
-        paper.relevance_score = quickSearchRelevanceScore(paper, plan);
-      });
-      papers.sort((a, b) => (b.relevance_score || 0) - (a.relevance_score || 0));
-
-      if (!hasRenderedResults) {
-        displayResults(papers, resultTitle);
-        hasRenderedResults = true;
-      } else {
-        window.dispatchEvent(new CustomEvent("stracker:results-stream", {
-          detail: { papers, query, completed: true }
-        }));
-      }
+      displayResults(papers, `Search results for "${query}"`);
     } catch (error) {
       if (runId !== quickSearchRunId) return;
       console.error("Free research search error:", error);
-
-      if (hasRenderedResults) {
-        window.dispatchEvent(new CustomEvent("stracker:search-stream-error", {
-          detail: { message: error?.message || "Some research sources could not finish loading." }
-        }));
-      } else {
-        showMessage(`
-          <h2>Search failed</h2>
-          <p>${escapeHtml(error?.message || "Could not search the free research sources.")}</p>
-          <p>Please check your connection and try again.</p>
-        `);
-      }
+      showMessage(`
+        <h2>Search failed</h2>
+        <p>${escapeHtml(error?.message || "Could not search the free research sources.")}</p>
+        <p>Please check your connection and try again.</p>
+      `);
     }
   }
 
@@ -2418,18 +2359,10 @@ function getCriteria() {
   ];
 
 
-  async function searchFreeSources(query, plan, onPage) {
+  async function searchFreeSources(query, plan) {
     const searchPlan = plan || createQuickSearchPlan(query);
     const settled = await Promise.allSettled(
-      SOURCE_FETCHERS.map(source => source.fn(
-        query,
-        searchPlan,
-        (sourceName, records) => {
-          if (typeof onPage === "function" && Array.isArray(records) && records.length) {
-            onPage(sourceName, records);
-          }
-        }
-      ))
+      SOURCE_FETCHERS.map(source => source.fn(query, searchPlan))
     );
 
     const sourceDiagnostics = settled.map((outcome, index) => {
@@ -2741,6 +2674,50 @@ function getCriteria() {
 
     }
 
+  }
+
+
+  // Public metadata APIs without reliable browser CORS support are
+  // read through cors.dev. These are unauthenticated GET requests only;
+  // never send user credentials or private data through this relay.
+  const PUBLIC_CORS_PROXY = "https://proxy.cors.dev/";
+
+
+  async function fetchPublicJsonViaCorsProxy(url) {
+    const proxyUrl = PUBLIC_CORS_PROXY + url;
+    const response = await fetchResponseWithTimeout(
+      proxyUrl,
+      { credentials: "omit" },
+      30000
+    );
+
+    if (!response.ok) {
+      const proxyCode = response.headers?.get("X-Cors-Error") || "";
+      throw new Error(
+        "CORS relay request failed (" + (proxyCode || response.status) + ")."
+      );
+    }
+
+    return response.json();
+  }
+
+
+  async function fetchPublicTextViaCorsProxy(url) {
+    const proxyUrl = PUBLIC_CORS_PROXY + url;
+    const response = await fetchResponseWithTimeout(
+      proxyUrl,
+      { credentials: "omit" },
+      30000
+    );
+
+    if (!response.ok) {
+      const proxyCode = response.headers?.get("X-Cors-Error") || "";
+      throw new Error(
+        "CORS relay request failed (" + (proxyCode || response.status) + ")."
+      );
+    }
+
+    return response.text();
   }
 
 
@@ -3473,7 +3450,7 @@ function getCriteria() {
     );
 
     const url = "https://api.semanticscholar.org/graph/v1/paper/search?" + params.toString();
-    const data = await fetchJson(url);
+    const data = await fetchPublicJsonViaCorsProxy(url);
     const items = Array.isArray(data?.data) ? data.data : [];
     const records = items.map(mapSemanticScholarRecord);
 
@@ -3809,7 +3786,7 @@ function getCriteria() {
     params.set("sortBy", "relevance");
 
     const url = "https://export.arxiv.org/api/query?" + params.toString();
-    const xmlText = await fetchText(url);
+    const xmlText = await fetchPublicTextViaCorsProxy(url);
     const doc = new DOMParser().parseFromString(xmlText, "text/xml");
     const entries = Array.from(doc.getElementsByTagName("entry"));
     const records = entries.map(mapArxivEntry).filter(Boolean);
