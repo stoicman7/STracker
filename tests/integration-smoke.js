@@ -12,7 +12,7 @@ assert.ok(html.indexOf('<script src="app.js"></script>') < html.indexOf('<script
 
 assert.ok(app.includes("efetch.fcgi?"), "PubMed must retrieve full article XML through EFetch.");
 assert.ok(app.includes("await fetchText(abstractUrl)"), "PubMed EFetch must use the timeout-protected text fetcher.");
-assert.ok(app.includes("abstract_text:\\n        abstractText || \"\""), "PubMed records must retain the retrieved abstract.");
+assert.ok(app.includes("abstract_text:\n        abstractText || \"\""), "PubMed records must retain the retrieved abstract.");
 assert.ok(app.includes('getElementsByTagName("AbstractText")'), "PubMed abstract parsing must read AbstractText sections.");
 assert.ok(app.includes('getAttribute("Label")') && app.includes('getAttribute("NlmCategory")'), "Structured abstract section labels must be preserved.");
 
