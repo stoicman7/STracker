@@ -592,7 +592,7 @@ const quickHelperSource = app.slice(quickHelpersStart, quickHelpersEnd);
 const quickHelpers = vm.runInNewContext(
   "(function() { " + quickHelperSource + "; return {" +
   "createQuickSearchPlan, quickSearchMatches, quickSearchRelevanceScore," +
-  "buildPubMedSearchQuery, buildEuropePmcSearchQuery" +
+  "buildPubMedSearchQuery, buildEuropePmcSearchQuery, buildHalSearchQuery" +
   "}; })()",
   {}
 );
@@ -662,6 +662,10 @@ assert.ok(quickHelpers.buildPubMedSearchQuery(bothPlan).includes("[tiab]"));
 assert.ok(quickHelpers.buildEuropePmcSearchQuery(titlePlan).includes("TITLE:"));
 assert.ok(quickHelpers.buildEuropePmcSearchQuery(abstractPlan).includes("ABSTRACT:"));
 assert.ok(quickHelpers.buildEuropePmcSearchQuery(bothPlan).includes("TITLE_ABS:"));
+assert.ok(quickHelpers.buildHalSearchQuery(titlePlan).includes("title_t:"));
+assert.ok(!quickHelpers.buildHalSearchQuery(titlePlan).includes("abstract_t:"));
+assert.ok(quickHelpers.buildHalSearchQuery(abstractPlan).includes("abstract_t:"));
+assert.ok(quickHelpers.buildHalSearchQuery(bothPlan).includes("title_t:") && quickHelpers.buildHalSearchQuery(bothPlan).includes("abstract_t:"));
 assert.ok(app.includes('"2013-01-01"'), "Preprint search should retain the archive start date.");
 assert.ok(app.includes("maximumScanned = 300"), "bioRxiv and medRxiv must stop after 300 records scanned.");
 assert.ok(!app.includes("collectPubMedSearchIds"), "PubMed must use the configured 500-record cap.");
@@ -670,6 +674,22 @@ assert.ok(!app.includes("nextCursorMark"), "Europe PMC must not page beyond its 
 assert.ok(!app.includes('params.set("rows", "1000")'), "Crossref must not exceed 100 records.");
 assert.ok(!app.includes('params.set("max_results", "2000")'), "arXiv must not exceed 100 records.");
 
+
+
+// HAL and OpenAIRE replace the unavailable AGRIS/CORE integrations.
+const registryStart = app.indexOf("const SOURCE_FETCHERS = [");
+const registryEnd = app.indexOf("];", registryStart);
+const registry = app.slice(registryStart, registryEnd);
+assert.ok(registry.includes('{ name: "OpenAIRE", fn: searchOpenAIRE }'));
+assert.ok(registry.includes('{ name: "HAL", fn: searchHAL }'));
+assert.ok(!registry.includes("CORE") && !registry.includes("AGRIS"));
+assert.ok(app.includes('params.set("page_size", "100")'), "OpenAIRE must cap each search at 100.");
+assert.ok(app.includes('params.set("rows", "100")'), "HAL must cap each search at 100.");
+assert.ok(app.includes("https://api.openaire.eu/graph/v4/research-products?"));
+assert.ok(app.includes("https://api.hal.science/search/?"));
+assert.ok(app.includes('source_name: "OpenAIRE"'));
+assert.ok(app.includes('source_name: "HAL"'));
+assert.ok(!app.includes("CORE_API_KEY") && !app.includes("searchCORE") && !app.includes("searchAGRIS"));
 
 // Quick Search waits for all source promises before one final render.
 const coordinatorStart = app.indexOf("async function searchFreeSources(query, plan)");
@@ -688,10 +708,14 @@ assert.ok(!quickSource.includes("results-stream"));
 assert.ok(!app.includes('new CustomEvent("stracker:results-stream"'));
 assert.ok(!workbench.includes("stracker:results-stream"));
 
-// Public provider CORS fixes: Semantic Scholar and arXiv use GET-only relay helpers.
+// Public provider CORS handling: direct requests first, free relay as fallback.
 assert.ok(app.includes('const PUBLIC_CORS_PROXY = "https://proxy.cors.dev/"'));
 assert.ok(app.includes("fetchPublicJsonViaCorsProxy(url)"));
 assert.ok(app.includes("fetchPublicTextViaCorsProxy(url)"));
+assert.ok(app.includes("async function fetchSemanticScholarJson(url)"));
+assert.ok(app.includes("await fetchJson(url, { credentials: \"omit\" }, 7000)"));
+assert.ok(app.includes("free CORS fallback failed"));
+assert.ok(app.includes("async function fetchPublicJsonWithCorsFallback(url, timeoutMs = 15000)"));
 
 
 

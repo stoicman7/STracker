@@ -324,6 +324,29 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
 
+  function escapeHalQueryTerm(value) {
+    return String(value || "").replace(/([+\-!(){}\[\]^"~*?:\\/])/g, "\\$1");
+  }
+
+
+  function buildHalSearchQuery(plan) {
+    const fields = plan.field === "title" ? ["title_t"] :
+      plan.field === "abstract" ? ["abstract_t"] :
+        ["title_t", "abstract_t"];
+
+    const groups = (plan.groups || []).map(group => {
+      const clauses = [
+        ...(group.phrases || []).map(phrase => '"' + escapeHalQueryTerm(phrase) + '"'),
+        ...(group.terms || []).map(term => escapeHalQueryTerm(term))
+      ].filter(Boolean);
+      if (!clauses.length) return "";
+      return "(" + fields.map(field => field + ":(" + clauses.join(" AND ") + ")").join(" OR ") + ")";
+    }).filter(Boolean);
+
+    return groups.join(" OR ") || escapeHalQueryTerm(plan.originalQuery);
+  }
+
+
   function buildPubMedSearchQuery(plan) {
     const tag = plan.field === "title" ? "ti" :
       plan.field === "abstract" ? "ab" : "tiab";
@@ -2352,9 +2375,9 @@ function getCriteria() {
     { name: "arXiv", fn: searchArxiv },
     { name: "bioRxiv", fn: searchBioRxiv },
     { name: "medRxiv", fn: searchMedRxiv },
-    { name: "CORE", fn: searchCORE },
+    { name: "OpenAIRE", fn: searchOpenAIRE },
     { name: "DOAJ", fn: searchDOAJ },
-    { name: "AGRIS", fn: searchAGRIS }
+    { name: "HAL", fn: searchHAL }
 
   ];
 
@@ -2388,7 +2411,9 @@ function getCriteria() {
         "arXiv": 100,
         "bioRxiv": 300,
         "medRxiv": 300,
-        "DOAJ": 100
+        "DOAJ": 100,
+        "OpenAIRE": 100,
+        "HAL": 100
       };
       const maxRecords = sourceLimits[name] || null;
 
@@ -2400,15 +2425,6 @@ function getCriteria() {
           ((name === "bioRxiv" || name === "medRxiv") ? " records scanned." : " records.") +
           " Additional matches may exist.";
       }
-      if (name === "CORE" && !CORE_API_KEY) {
-        status = "Not configured";
-        detail = "Requires a free CORE API key.";
-      }
-      if (name === "AGRIS") {
-        status = "Not implemented";
-        detail = "AGRIS does not currently expose a public JSON/CORS search API for this browser-based app.";
-      }
-
       return { name, status, count, maxRecords: maxRecords, detail };
     });
 
@@ -2683,22 +2699,70 @@ function getCriteria() {
   const PUBLIC_CORS_PROXY = "https://proxy.cors.dev/";
 
 
-  async function fetchPublicJsonViaCorsProxy(url) {
+  async function fetchPublicJsonViaCorsProxy(url, timeoutMs = 30000) {
     const proxyUrl = PUBLIC_CORS_PROXY + url;
     const response = await fetchResponseWithTimeout(
       proxyUrl,
       { credentials: "omit" },
-      30000
+      timeoutMs
     );
 
     if (!response.ok) {
       const proxyCode = response.headers?.get("X-Cors-Error") || "";
+      const proxySource = response.headers?.get("X-Cors-Source") || "relay";
       throw new Error(
-        "CORS relay request failed (" + (proxyCode || response.status) + ")."
+        proxySource + " returned HTTP " + response.status +
+        (proxyCode ? " (" + proxyCode + ")" : "") + "."
       );
     }
 
     return response.json();
+  }
+
+
+  async function fetchPublicJsonWithCorsFallback(url, timeoutMs = 15000) {
+    try {
+      return await fetchJson(url, { credentials: "omit" }, Math.min(timeoutMs, 8000));
+    } catch (directError) {
+      try {
+        return await fetchPublicJsonViaCorsProxy(url, timeoutMs);
+      } catch (relayError) {
+        throw new Error(
+          "Direct API request failed (" + (directError?.message || directError) +
+          "); free CORS fallback failed (" + (relayError?.message || relayError) + ")."
+        );
+      }
+    }
+  }
+
+
+  async function fetchSemanticScholarJson(url) {
+    let directError;
+    try {
+      return await fetchJson(url, { credentials: "omit" }, 7000);
+    } catch (error) {
+      directError = error;
+    }
+
+    let relayError;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await fetchPublicJsonViaCorsProxy(url, 12000);
+      } catch (error) {
+        relayError = error;
+        const message = String(error?.message || error);
+        if (attempt === 0 && /429|502|503|504|upstream_unreachable/i.test(message)) {
+          await new Promise(resolve => setTimeout(resolve, 800));
+          continue;
+        }
+        break;
+      }
+    }
+
+    throw new Error(
+      "Direct API request failed (" + (directError?.message || directError) +
+      "); free CORS fallback failed (" + (relayError?.message || relayError) + ")."
+    );
   }
 
 
@@ -3450,7 +3514,7 @@ function getCriteria() {
     );
 
     const url = "https://api.semanticscholar.org/graph/v1/paper/search?" + params.toString();
-    const data = await fetchPublicJsonViaCorsProxy(url);
+    const data = await fetchSemanticScholarJson(url);
     const items = Array.isArray(data?.data) ? data.data : [];
     const records = items.map(mapSemanticScholarRecord);
 
@@ -4118,155 +4182,81 @@ function getCriteria() {
 
 
   // ==========================================
-  // CORE
+  // OPENAIRE GRAPH
   // ------------------------------------------
-  // CORE's v3 API requires a free API key (register at
-  // https://core.ac.uk/services/api). Paste it below to
-  // activate this source — until then it is treated as
-  // "not configured" and simply contributes no results,
-  // the same graceful way any other unavailable source
-  // is handled.
+  // Public Graph API v4: no API key required.
+  // Only publication records are requested, capped at 100.
   // ==========================================
 
-  const CORE_API_KEY = "";
-
-
-  async function searchCORE(query, plan, onPage) {
-    if (!CORE_API_KEY) return [];
-
+  async function searchOpenAIRE(query, plan) {
     const searchPlan = plan || createQuickSearchPlan(query);
-    const allItems = [];
-    const pageSize = 100;
-    let offset = 0;
+    const params = new URLSearchParams();
+    params.set("search", searchPlan.originalQuery);
+    params.set("filter", "type:publication");
+    params.set("page", "1");
+    params.set("page_size", "100");
+    params.set(
+      "select",
+      "id,type,mainTitle,publicationDate,authors.fullName,descriptions,pids,publisher,container.name,subjects"
+    );
 
-    while (true) {
-      const params = new URLSearchParams();
-      params.set("q", searchPlan.originalQuery);
-      params.set("limit", String(pageSize));
-      params.set("offset", String(offset));
+    const url = "https://api.openaire.eu/graph/v4/research-products?" + params.toString();
+    const data = await fetchPublicJsonWithCorsFallback(url, 12000);
+    const items = Array.isArray(data?.results) ? data.results : [];
+    const records = items.map(mapOpenAIRERecord);
+    const total = Number(data?.header?.numFound);
 
-      const url = "https://api.core.ac.uk/v3/search/works?" + params.toString();
-      const data = await fetchJson(url, {
-        headers: { Authorization: `Bearer ${CORE_API_KEY}` }
-      });
-      const page = Array.isArray(data?.results) ? data.results : [];
-      if (!page.length) break;
-
-      allItems.push(...page);
-      if (typeof onPage === "function") {
-        onPage("CORE", page.map(mapCoreRecord));
-      }
-      offset += page.length;
-
-      const total = Number(data?.totalHits || data?.total);
-      if (Number.isFinite(total) && total > 0 && offset >= total) break;
-      if (page.length < pageSize) break;
+    if (records.length >= 100 || (Number.isFinite(total) && total > records.length)) {
+      records.sourceDetail = {
+        status: "Limit reached",
+        message: "OpenAIRE returned up to 100 records for this search. Additional matching records may exist."
+      };
     }
 
-    return allItems.map(mapCoreRecord);
+    return records;
   }
 
 
-
-
-  function mapCoreRecord(record) {
-
-    const doi =
-      record.doi || "";
-
-
-    const authors =
-      Array.isArray(record.authors)
-        ? record.authors
-            .map(author => author.name || "")
-            .filter(Boolean)
-            .join(", ")
-        : "";
-
-
-    const journal =
-      record.publisher ||
-      record.journals?.[0]?.title ||
-      "";
-
-
-    const publicationDate =
-      record.publishedDate ||
-      (record.yearPublished ? String(record.yearPublished) : "");
-
+  function mapOpenAIRERecord(record) {
+    const pids = Array.isArray(record.pids) ? record.pids : [];
+    const doiEntry = pids.find(item => String(item?.scheme || "").toLowerCase() === "doi");
+    const pmidEntry = pids.find(item => ["pmid", "pubmed"].includes(String(item?.scheme || "").toLowerCase()));
+    const doi = String(doiEntry?.value || "").replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").trim();
+    const pmid = String(pmidEntry?.value || "").trim();
+    const authors = Array.isArray(record.authors)
+      ? record.authors.map(author => author?.fullName || "").filter(Boolean).join(", ")
+      : "";
+    const abstract = Array.isArray(record.descriptions)
+      ? record.descriptions.find(value => typeof value === "string" && value.trim()) || ""
+      : "";
+    const journal = record.container?.name || record.publisher || "";
+    const title = record.mainTitle || "Untitled";
+    const landingPage = doi
+      ? "https://doi.org/" + doi
+      : record.id
+        ? "https://explore.openaire.eu/search/publication?pid=" + encodeURIComponent(record.id)
+        : "#";
 
     return {
-
-      id:
-        doi
-          ? `doi:${doi}`
-          : `core:${record.id || Date.now()}`,
-
-      title:
-        record.title || "Untitled",
-
-      publication_date:
-        publicationDate,
-
-      authorship:
-        authors,
-
-      authorships:
-        authors
-          ? authors
-              .split(", ")
-              .map(
-                name => ({
-                  author: { display_name: name.trim() }
-                })
-              )
-          : [],
-
-      journal_name:
-        journal,
-
-      abstract_text:
-        record.abstract || "",
-
-      source_name:
-        "CORE",
-
+      id: pmid ? "pubmed:" + pmid : doi ? "doi:" + doi : "openaire:" + (record.id || Date.now()),
+      title,
+      publication_date: record.publicationDate || "",
+      authorship: authors,
+      authorships: authors
+        ? authors.split(", ").map(name => ({ author: { display_name: name.trim() } }))
+        : [],
+      journal_name: journal,
+      abstract_text: abstract,
+      source_name: "OpenAIRE",
       primary_location: {
-
-        landing_page_url:
-          record.downloadUrl ||
-          (doi ? `https://doi.org/${doi}` : "") ||
-          record.sourceFulltextUrls?.[0] ||
-          "#",
-
-        source: {
-          display_name: journal
-        }
-
+        landing_page_url: landingPage,
+        source: { display_name: journal }
       },
-
-      concepts: [],
-
-      type:
-        normalizeDocumentType([record.documentType]),
-
-      doi:
-        doi ? `https://doi.org/${doi}` : "",
-
-      pmid: "",
-
-      cited_by_count:
-        Number.isFinite(Number(record.citationCount)) && record.citationCount !== null && record.citationCount !== ""
-          ? Number(record.citationCount)
-          : undefined,
-
-      citation_count_source:
-        record.citationCount !== null && record.citationCount !== undefined && record.citationCount !== ""
-          ? "CORE"
-          : ""
-
+      concepts: Array.isArray(record.subjects) ? record.subjects : [],
+      type: "article",
+      doi: doi ? "https://doi.org/" + doi : "",
+      pmid
     };
-
   }
 
 
@@ -4421,24 +4411,85 @@ function getCriteria() {
 
 
   // ==========================================
-  // AGRIS (FAO)
+  // HAL OPEN SCIENCE ARCHIVE
   // ------------------------------------------
-  // AGRIS does not currently expose a public JSON/CORS
-  // search API — only an HTML results page, and
-  // agris.fao.org's robots.txt disallows automated
-  // access to it. AGRIS is fully wired into the
-  // multi-source architecture (orchestration, dedup,
-  // normalized shape, UI source label) so it will start
-  // contributing results automatically the moment FAO
-  // publishes a proper API; until then it deliberately
-  // contributes no results rather than scraping a page
-  // the site has asked automated tools not to access.
+  // Public Solr-style search API. Uses title/abstract scope
+  // from the Quick Search field selector and returns up to 100.
   // ==========================================
 
-  async function searchAGRIS(query) {
+  async function searchHAL(query, plan) {
+    const searchPlan = plan || createQuickSearchPlan(query);
+    const params = new URLSearchParams();
+    params.set("q", buildHalSearchQuery(searchPlan));
+    params.set("wt", "json");
+    params.set("rows", "100");
+    params.set("start", "0");
+    params.set(
+      "fl",
+      "docid,halId_s,label_s,title_s,abstract_s,authFullName_s,doiId_s,pubmedId_s,ePublicationDate_s,producedDate_s,publicationDate_s,journalTitle_s,docType_s,uri_s"
+    );
 
-    return [];
+    const url = "https://api.hal.science/search/?" + params.toString();
+    const data = await fetchPublicJsonWithCorsFallback(url, 12000);
+    const response = data?.response || {};
+    const items = Array.isArray(response.docs) ? response.docs : [];
+    const records = items.map(mapHALRecord);
+    const total = Number(response.numFound);
 
+    if (records.length >= 100 || (Number.isFinite(total) && total > records.length)) {
+      records.sourceDetail = {
+        status: "Limit reached",
+        message: "HAL returned up to 100 records for this search. Additional matching records may exist."
+      };
+    }
+
+    return records;
+  }
+
+
+  function halFieldText(value) {
+    if (Array.isArray(value)) return value.map(item => String(item || "").trim()).filter(Boolean).join(", ");
+    return value === null || value === undefined ? "" : String(value).trim();
+  }
+
+
+  function mapHALRecord(record) {
+    const doi = halFieldText(record.doiId_s).replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").trim();
+    const pmid = halFieldText(record.pubmedId_s);
+    const halId = halFieldText(record.halId_s);
+    const docId = halFieldText(record.docid);
+    const authors = halFieldText(record.authFullName_s);
+    const title = halFieldText(record.title_s) || halFieldText(record.label_s) || "Untitled";
+    const journal = halFieldText(record.journalTitle_s);
+    const abstract = halFieldText(record.abstract_s);
+    const publicationDate = halFieldText(record.ePublicationDate_s) ||
+      halFieldText(record.producedDate_s) ||
+      halFieldText(record.publicationDate_s);
+    const uri = halFieldText(record.uri_s);
+    const landingPage = uri || (halId
+      ? "https://hal.science/" + encodeURIComponent(halId)
+      : "https://hal.science/search/index/?q=" + encodeURIComponent(title));
+
+    return {
+      id: pmid ? "pubmed:" + pmid : doi ? "doi:" + doi : "hal:" + (halId || docId || Date.now()),
+      title,
+      publication_date: publicationDate,
+      authorship: authors,
+      authorships: authors
+        ? authors.split(", ").map(name => ({ author: { display_name: name.trim() } }))
+        : [],
+      journal_name: journal,
+      abstract_text: abstract,
+      source_name: "HAL",
+      primary_location: {
+        landing_page_url: landingPage,
+        source: { display_name: journal }
+      },
+      concepts: [],
+      type: normalizeDocumentType([halFieldText(record.docType_s)]),
+      doi: doi ? "https://doi.org/" + doi : "",
+      pmid
+    };
   }
 
 
