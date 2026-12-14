@@ -203,11 +203,12 @@ assert.ok(workbench.includes("fetchOpenAlexGraph"));
 assert.ok(workbench.includes("fetchEuropePmcGraph"));
 assert.ok(workbench.includes("api.openalex.org/works"));
 assert.ok(workbench.includes("Please try again."));
+const openAlexHelperStart = workbench.indexOf("  function openAlexWorkLookupUrl(p) {", graphUrlStart);
 const graphMarkupStart = workbench.indexOf("  function semanticScholarGraphMarkup(records, relation, nextOffset) {");
 const graphLoaderStart = workbench.indexOf("  async function loadSemanticScholarGraph", graphMarkupStart);
-assert.ok(graphMarkupStart !== -1 && graphLoaderStart > graphMarkupStart);
+assert.ok(openAlexHelperStart > graphUrlStart && graphMarkupStart > openAlexHelperStart && graphLoaderStart > graphMarkupStart);
 const semanticScholarGraphUrl = vm.runInNewContext(
-  "(" + workbench.slice(graphUrlStart, graphMarkupStart).trim() + ")",
+  "(" + workbench.slice(graphUrlStart, openAlexHelperStart).trim() + ")",
   {semanticScholarPaperId, URLSearchParams}
 );
 const citationUrl = semanticScholarGraphUrl({doi:"10.1000/example"},"citations",0);
