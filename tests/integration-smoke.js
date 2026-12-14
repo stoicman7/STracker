@@ -105,7 +105,7 @@ const futuristicEntries = getPublicationDateEntries({
 }, referenceToday);
 assert.deepEqual(
   Array.from(futuristicEntries, entry => [entry.label, entry.date]),
-  [["Published online","2026-02-12"],["Print issue","2028"]],
+  [["Online","2026-02-12"],["Print issue","2028"]],
   "Future print issues must be displayed alongside the online publication date."
 );
 const nonFutureEntries = getPublicationDateEntries({
@@ -115,14 +115,18 @@ const nonFutureEntries = getPublicationDateEntries({
 }, referenceToday);
 assert.deepEqual(
   Array.from(nonFutureEntries, entry => entry.label),
-  ["Published online"],
+  [""],
   "Past and current print issues must be hidden."
 );
 const noExplicitOnlineEntries = getPublicationDateEntries({
   publication_date:"2028",
   published_print_date:"2028"
 }, referenceToday);
-assert.equal(noExplicitOnlineEntries[0].date, "", "A future print date must not be presented as an online date when the online date is unavailable.");
+assert.deepEqual(
+  Array.from(noExplicitOnlineEntries, entry => [entry.label, entry.date]),
+  [["Print issue","2028"]],
+  "A future print date must not be presented as an online date when the online date is unavailable."
+);
 
 const datesTextStart = app.indexOf("  function getPublicationDatesText(paper) {");
 const datesTextEnd = app.indexOf("  function getPublicationDateMarkup", datesTextStart);
@@ -138,7 +142,7 @@ const textContext = {
 };
 assert.equal(
   getPublicationDatesText(textContext),
-  "Published online: 12 February 2026 · Print issue: 2028"
+  "Online: 12 February 2026 · Print issue: 2028"
 );
 assert.equal(
   getPublicationDatesText({
@@ -146,9 +150,98 @@ assert.equal(
     published_print_date:"2026-06-30",
     publication_date:"2026-02-12"
   }),
-  "Published online: 12 February 2026"
+  "12 February 2026"
 );
 assert.ok(workbench.includes("getPublicationDatesText"), "Paper Details must use the same future-only print issue rule.");
+assert.ok(!app.includes("Published online:"), "Single-date paper cards must not display a redundant Published online label.");
+
+
+// Tracker identity must survive alternate source identifiers and refreshes.
+const stableIdStart = app.indexOf("  function normalizeTrackerDoi(value) {");
+const stableIdEnd = app.indexOf("  // TRACKER PROFILE IDENTITY", stableIdStart);
+assert.ok(stableIdStart !== -1 && stableIdEnd > stableIdStart);
+const stableIdHelpers = vm.runInNewContext(
+  "(function() { " + app.slice(stableIdStart, stableIdEnd) +
+  "; return {getStablePaperId, getStablePaperIdAliases}; })()",
+  {}
+);
+const aliasesA = stableIdHelpers.getStablePaperIdAliases({
+  id:"pubmed:12345",
+  pmid:"12345",
+  doi:"https://doi.org/10.1000/EXAMPLE",
+  title:"Rumen Fermentation in Growing Cattle"
+});
+const aliasesB = stableIdHelpers.getStablePaperIdAliases({
+  id:"crossref:changed-provider-id",
+  doi:"http://dx.doi.org/10.1000/example.",
+  title:"Rumen fermentation in growing cattle"
+});
+assert.ok(aliasesA.includes("pmid:12345"));
+assert.ok(aliasesA.includes("doi:10.1000/example"));
+assert.ok(aliasesA.includes("title:rumen fermentation in growing cattle"));
+assert.ok(aliasesB.includes("doi:10.1000/example"), "DOI URL variants must normalise to the same identifier.");
+assert.ok(aliasesB.includes("title:rumen fermentation in growing cattle"), "Title fingerprints must survive provider ID changes.");
+
+const updateTrackerStart = app.indexOf("  function updateTrackerAfterCheck(");
+const updateTrackerEnd = app.indexOf("  // MARK TRACKER PAPERS", updateTrackerStart);
+assert.ok(updateTrackerStart !== -1 && updateTrackerEnd > updateTrackerStart);
+class FakeCustomEvent {
+  constructor(type, init) { this.type = type; this.detail = init && init.detail; }
+}
+const trackerEvents = [];
+const updateTrackerAfterCheck = vm.runInNewContext(
+  "(" + app.slice(updateTrackerStart, updateTrackerEnd).trim() + ")",
+  {
+    getStablePaperId:stableIdHelpers.getStablePaperId,
+    getStablePaperIdAliases:stableIdHelpers.getStablePaperIdAliases,
+    getToday:()=>"2026-12-14",
+    getTrackerShortLabel:()=>"Regression test",
+    window:{dispatchEvent:event=>trackerEvents.push(event)},
+    CustomEvent:FakeCustomEvent
+  }
+);
+const persistedTracker = {
+  seenPaperIds:["pmid:12345"],
+  seenPaperAliases:aliasesA,
+  totalNewPapers:2
+};
+const samePaperFromDifferentSource = {
+  id:"crossref:changed-provider-id",
+  doi:"http://dx.doi.org/10.1000/example.",
+  title:"Rumen fermentation in growing cattle"
+};
+const genuinelyNewPaper = {
+  id:"europepmc:PMCID9988",
+  title:"A newly indexed study of feed intake"
+};
+const firstRefreshCheck = updateTrackerAfterCheck(
+  persistedTracker,
+  [samePaperFromDifferentSource,genuinelyNewPaper]
+);
+assert.equal(firstRefreshCheck.newPapers.length,1,"A previously seen DOI/title must not be counted as new after provider ID changes.");
+assert.equal(firstRefreshCheck.previouslySeenPapers.length,1);
+assert.equal(persistedTracker.lastCheckNewPapers,1);
+assert.equal(persistedTracker.totalNewPapers,3);
+const secondProviderVersion = {
+  id:"different-index:another-id",
+  title:"A newly indexed study of feed intake"
+};
+const secondRefreshCheck = updateTrackerAfterCheck(persistedTracker,[secondProviderVersion]);
+assert.equal(secondRefreshCheck.newPapers.length,0,"A title-only paper must not be counted repeatedly after its first appearance.");
+assert.equal(persistedTracker.lastCheckNewPapers,0);
+assert.equal(persistedTracker.totalNewPapers,3);
+
+// Paper cards must show tracker state only when tracker metadata is present.
+const seenMarkupStart = app.indexOf("  function getTrackerSeenMarkup(paper) {");
+const seenMarkupEnd = app.indexOf("  function getPaperToplineMarkup(paper) {", seenMarkupStart);
+assert.ok(seenMarkupStart !== -1 && seenMarkupEnd > seenMarkupStart);
+const getTrackerSeenMarkup = vm.runInNewContext(
+  "(" + app.slice(seenMarkupStart, seenMarkupEnd).trim() + ")",
+  {}
+);
+assert.ok(getTrackerSeenMarkup({isNewToTracker:true}).includes("badge-new"));
+assert.ok(getTrackerSeenMarkup({isPreviouslySeenByTracker:true}).includes("Seen before"));
+assert.equal(getTrackerSeenMarkup({}), "");
 
 const graphIdStart = workbench.indexOf("  function semanticScholarPaperId(p) {");
 const graphUrlStart = workbench.indexOf("  function semanticScholarGraphUrl(p, relation, offset = 0) {", graphIdStart);
@@ -365,6 +458,11 @@ assert.ok(app.includes("paper.citation_count_source = found.source"));
 assert.ok(app.includes("paper[data-paper-index="));
 
 assert.ok(app.includes("getPaperToplineMarkup(paper)"));
+assert.ok(app.includes("getTrackerSeenMarkup(paper)"));
+assert.ok(app.includes("getStablePaperIdAliases(paper)"));
+assert.ok(app.includes("seenPaperAliases"));
+assert.ok(html.includes(".paper-tracker-status") && html.includes(".paper-date-chip"));
+assert.ok(html.includes("background: var(--danger-tint);") && html.includes("background: var(--success-tint);"));
 assert.ok(html.includes(".paper-topline") && html.includes(".paper-citation-count"));
 assert.ok(html.includes("margin-left: auto;") && html.includes("background: var(--paper-sunken);"), "Citation count must remain a restrained, right-aligned metric.");
 

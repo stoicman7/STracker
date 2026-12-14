@@ -6052,28 +6052,45 @@ function matchesAdvancedCriteria(
     }
 
     return [
-      {label:"Published online", date:onlineDate},
-      ...(showPrintDate ? [{label:"Print issue", date:printDate}] : [])
+      ...(onlineDate
+        ? [{label: showPrintDate ? "Online" : "", date: onlineDate}]
+        : []),
+      ...(showPrintDate && printDate
+        ? [{label: "Print issue", date: printDate}]
+        : [])
     ];
   }
 
 
   function getPublicationDatesText(paper) {
-    return getPublicationDateEntries(paper).map(entry =>
-      entry.label + ": " +
-      (formatPublicationDate(entry.date) || "Date unavailable")
-    ).join(" · ");
+    return getPublicationDateEntries(paper).map(entry => {
+      const date = formatPublicationDate(entry.date);
+      if (!date) return "";
+      return entry.label ? entry.label + ": " + date : date;
+    }).filter(Boolean).join(" · ");
   }
 
 
   function getPublicationDateMarkup(paper) {
-    const rows = getPublicationDateEntries(paper).map(entry =>
-      '<span><strong>' + entry.label + ':</strong> ' +
-      escapeHtml(formatPublicationDate(entry.date) || "Date unavailable") +
-      '</span>'
-    );
+    const rows = getPublicationDateEntries(paper).map(entry => {
+      const date = formatPublicationDate(entry.date);
+      if (!date) return "";
 
-    return '<div class="paper-publication-dates">' + rows.join("") + '</div>';
+      const label = entry.label
+        ? '<strong>' + escapeHtml(entry.label) + '</strong>'
+        : "";
+      const futureClass = entry.label === "Print issue"
+        ? " paper-date-chip-future"
+        : "";
+
+      return '<span class="paper-date-entry">' + label +
+        '<span class="paper-date-chip' + futureClass + '">' +
+        escapeHtml(date) + '</span></span>';
+    }).filter(Boolean);
+
+    return rows.length
+      ? '<div class="paper-publication-dates">' + rows.join("") + '</div>'
+      : "";
   }
 
 
@@ -6091,15 +6108,28 @@ function matchesAdvancedCriteria(
   }
 
 
+  function getTrackerSeenMarkup(paper) {
+    if (paper?.isNewToTracker === true) {
+      return '<span class="badge badge-new paper-tracker-status">New</span>';
+    }
+
+    if (paper?.isPreviouslySeenByTracker === true) {
+      return '<span class="badge badge-seen paper-tracker-status">Seen before</span>';
+    }
+
+    return "";
+  }
+
+
   function getPaperToplineMarkup(paper) {
     return '<div class="paper-topline">' +
+      getTrackerSeenMarkup(paper) +
       getPublicationDateMarkup(paper) +
       getCitationCountMarkup(paper) +
       '</div>';
   }
 
 
-  // ==========================================
   // PAPER CARD
   // ==========================================
 
@@ -6201,6 +6231,7 @@ function matchesAdvancedCriteria(
           "",
 
         seenPaperIds: [],
+        seenPaperAliases: [],
 
         lastCheckNewPapers:
           0,
@@ -6271,6 +6302,9 @@ function matchesAdvancedCriteria(
       const allSeenIds = new Set(
         tracker.seenPaperIds
       );
+      const allSeenAliases = new Set(
+        Array.isArray(tracker.seenPaperAliases) ? tracker.seenPaperAliases : []
+      );
 
 
       let totalNew =
@@ -6307,6 +6341,10 @@ function matchesAdvancedCriteria(
               allSeenIds.add(id)
           );
 
+        (duplicate.seenPaperAliases || []).forEach(
+          alias => allSeenAliases.add(alias)
+        );
+
 
         totalNew =
           Math.max(
@@ -6330,6 +6368,9 @@ function matchesAdvancedCriteria(
 
       tracker.seenPaperIds =
         Array.from(allSeenIds);
+
+      tracker.seenPaperAliases =
+        Array.from(allSeenAliases);
 
 
       tracker.totalNewPapers =
@@ -6467,6 +6508,15 @@ function matchesAdvancedCriteria(
           new Set(seen)
         ),
 
+      seenPaperAliases:
+        Array.from(
+          new Set(
+            Array.isArray(safeTracker.seenPaperAliases)
+              ? safeTracker.seenPaperAliases.filter(Boolean)
+              : []
+          )
+        ),
+
       lastCheckNewPapers:
         Number(
           safeTracker.lastCheckNewPapers || 0
@@ -6509,102 +6559,58 @@ function matchesAdvancedCriteria(
   ) {
 
     if (!tracker) {
-
       return {
-
         newPapers: [],
-
         previouslySeenPapers: [],
-
         allPapers: []
-
       };
-
     }
 
-
-    const oldSeen =
-      new Set(
-        Array.isArray(
-          tracker.seenPaperIds
-        )
-          ? tracker.seenPaperIds
-          : []
-      );
-
+    // Older profiles stored only one identifier per paper. Keep those
+    // identifiers and compare them against every identifier available now.
+    const oldSeen = new Set([
+      ...(Array.isArray(tracker.seenPaperIds) ? tracker.seenPaperIds : []),
+      ...(Array.isArray(tracker.seenPaperAliases) ? tracker.seenPaperAliases : [])
+    ]);
 
     const newPapers = [];
-
     const previouslySeenPapers = [];
-
-    const allPapers =
-      Array.isArray(papers)
-        ? papers
-        : [];
-
-
+    const allPapers = Array.isArray(papers) ? papers : [];
     const currentIds = [];
+    const currentAliases = [];
 
+    allPapers.forEach(paper => {
+      const id = getStablePaperId(paper);
+      const aliases = getStablePaperIdAliases(paper);
 
-    allPapers.forEach(
-      paper => {
+      if (!id && !aliases.length) return;
 
-        const id =
-          getStablePaperId(paper);
+      if (id) currentIds.push(id);
+      aliases.forEach(alias => currentAliases.push(alias));
 
+      const wasSeen = aliases.some(alias => oldSeen.has(alias));
 
-        if (!id) {
-
-          return;
-
-        }
-
-
-        currentIds.push(id);
-
-
-        if (oldSeen.has(id)) {
-
-          previouslySeenPapers.push(
-            paper
-          );
-
-        } else {
-
-          newPapers.push(
-            paper
-          );
-
-        }
-
+      if (wasSeen) {
+        previouslySeenPapers.push(paper);
+      } else {
+        newPapers.push(paper);
       }
-    );
+    });
 
+    tracker.seenPaperIds = Array.from(new Set([
+      ...(Array.isArray(tracker.seenPaperIds) ? tracker.seenPaperIds : []),
+      ...currentIds
+    ]));
 
-    tracker.seenPaperIds =
-      Array.from(
-        new Set(
-          [
-            ...oldSeen,
-            ...currentIds
-          ]
-        )
-      );
+    tracker.seenPaperAliases = Array.from(new Set([
+      ...(Array.isArray(tracker.seenPaperAliases) ? tracker.seenPaperAliases : []),
+      ...currentAliases
+    ]));
 
-
-    tracker.lastChecked =
-      getToday();
-
-
-    tracker.lastCheckNewPapers =
-      newPapers.length;
-
-
+    tracker.lastChecked = getToday();
+    tracker.lastCheckNewPapers = newPapers.length;
     tracker.totalNewPapers =
-      Number(
-        tracker.totalNewPapers || 0
-      ) +
-      newPapers.length;
+      Number(tracker.totalNewPapers || 0) + newPapers.length;
 
     window.dispatchEvent(new CustomEvent("stracker:tracker-check", {
       detail: {
@@ -6615,21 +6621,14 @@ function matchesAdvancedCriteria(
       }
     }));
 
-
     return {
-
       newPapers,
-
       previouslySeenPapers,
-
       allPapers
-
     };
-
   }
 
 
-  // ==========================================
   // MARK TRACKER PAPERS
   // ==========================================
 
@@ -6687,81 +6686,69 @@ function matchesAdvancedCriteria(
   // STABLE PAPER ID
   // ==========================================
 
-  function getStablePaperId(paper) {
-
-    if (!paper) {
-
-      return "";
-
-    }
-
-
-    if (paper.pmid) {
-
-      return (
-        `pmid:${String(
-          paper.pmid
-        )
-          .trim()
-          .toLowerCase()}`
-      );
-
-    }
-
-
-    if (paper.doi) {
-
-      return (
-        `doi:${String(paper.doi)
-          .replace(
-            /^https?:\/\/doi\.org\//i,
-            ""
-          )
-          .trim()
-          .toLowerCase()}`
-      );
-
-    }
-
-
-    if (paper.id) {
-
-      return (
-        `id:${String(
-          paper.id
-        )
-          .trim()
-          .toLowerCase()}`
-      );
-
-    }
-
-
-    const title =
-      String(
-        paper.title || ""
-      )
-        .toLowerCase()
-        .replace(
-          /[^a-z0-9]+/g,
-          " "
-        )
-        .trim();
-
-
-    if (!title) {
-
-      return "";
-
-    }
-
-
-    return `title:${title}`;
-
+  function normalizeTrackerDoi(value) {
+    return String(value || "")
+      .trim()
+      .toLowerCase()
+      .replace(/^doi:\s*/i, "")
+      .replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "")
+      .replace(/\/+$/, "")
+      .replace(/[.,;]+$/, "");
   }
 
 
-  // ==========================================
+  function normalizeTrackerTitle(value) {
+    return String(value || "")
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+
+  function getStablePaperIdAliases(paper) {
+    if (!paper) return [];
+
+    const aliases = new Set();
+    const pmid = String(paper.pmid || "")
+      .trim()
+      .toLowerCase()
+      .replace(/^pmid:\s*/i, "");
+    const doi = normalizeTrackerDoi(paper.doi);
+    const title = normalizeTrackerTitle(paper.title);
+    const providerId = String(paper.id || "").trim().toLowerCase();
+
+    if (pmid) aliases.add("pmid:" + pmid);
+    if (doi) aliases.add("doi:" + doi);
+    if (title) aliases.add("title:" + title);
+    if (providerId) aliases.add("id:" + providerId);
+
+    return Array.from(aliases);
+  }
+
+
+  function getStablePaperId(paper) {
+    if (!paper) return "";
+
+    const pmid = String(paper.pmid || "")
+      .trim()
+      .toLowerCase()
+      .replace(/^pmid:\s*/i, "");
+    if (pmid) return "pmid:" + pmid;
+
+    const doi = normalizeTrackerDoi(paper.doi);
+    if (doi) return "doi:" + doi;
+
+    const providerId = String(paper.id || "").trim().toLowerCase();
+    if (providerId) return "id:" + providerId;
+
+    const title = normalizeTrackerTitle(paper.title);
+    return title ? "title:" + title : "";
+  }
+
+
   // TRACKER PROFILE IDENTITY
   // ==========================================
 

@@ -881,24 +881,66 @@
 
     .paper-topline {
       display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 14px;
+      align-items: center;
+      justify-content: flex-start;
+      flex-wrap: wrap;
+      gap: 7px 9px;
       margin: 0 0 10px;
       min-width: 0;
     }
 
+    .paper-tracker-status {
+      flex: 0 0 auto;
+      margin: 0;
+      padding: 3px 8px;
+      font-family: var(--font-body);
+      font-size: 11px;
+      line-height: 1.35;
+    }
+
     .paper-publication-dates {
       display: flex;
-      flex: 1 1 auto;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 4px;
+      flex: 0 1 auto;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px 9px;
       min-width: 0;
       margin: 0;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .paper-date-entry {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .paper-date-entry strong {
       color: var(--ink-muted);
-      font-size: 12.5px;
-      line-height: 1.45;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .paper-date-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 7px;
+      border: 1px solid var(--success-border);
+      border-radius: 6px;
+      background: var(--success-tint);
+      color: var(--success-ink);
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.3;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .paper-date-chip-future {
+      border-color: var(--danger-border);
+      background: var(--danger-tint);
+      color: var(--danger);
     }
 
     .paper-citation-count {
@@ -1067,15 +1109,15 @@
     }
 
     .badge-new {
-      background: var(--success-tint);
-      color: var(--success-ink);
-      border: 1px solid var(--success-border);
+      background: var(--danger-tint);
+      color: var(--danger);
+      border: 1px solid var(--danger-border);
     }
 
     .badge-seen {
-      background: var(--paper-sunken);
-      color: var(--ink-muted);
-      border: 1px solid var(--line);
+      background: var(--success-tint);
+      color: var(--success-ink);
+      border: 1px solid var(--success-border);
     }
 
     .badge-source {
@@ -1999,8 +2041,8 @@
        JAVASCRIPT
        ======================================================= -->
 
-  <script src="app.js?v=hal-openaire-semantic-retry-20261214"></script>
-  <script src="workbench.js?v=hal-openaire-semantic-retry-20261214"></script>
+  <script src="app.js?v=tracker-status-date-identity-20261214"></script>
+  <script src="workbench.js?v=tracker-status-date-identity-20261214"></script>
 
 </body>
 
