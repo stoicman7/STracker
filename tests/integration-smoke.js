@@ -710,7 +710,7 @@ assert.ok(!workbench.includes("stracker:results-stream"));
 
 // Public provider CORS handling: direct requests first, free relay as fallback.
 assert.ok(app.includes('const PUBLIC_CORS_PROXY = "https://proxy.cors.dev/"'));
-assert.ok(app.includes("fetchPublicJsonViaCorsProxy(url)"));
+assert.ok(app.includes("fetchPublicJsonViaCorsProxy(url, 12000)"));
 assert.ok(app.includes("fetchPublicTextViaCorsProxy(url)"));
 assert.ok(app.includes("async function fetchSemanticScholarJson(url)"));
 assert.ok(app.includes("await fetchJson(url, { credentials: \"omit\" }, 7000)"));
