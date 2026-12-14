@@ -254,7 +254,8 @@ assert.ok(app.includes("getPublicationDateMarkup(paper)"), "Search result cards 
 
 
 const europeCountMapperStart = app.indexOf("  function mapEuropePMCRecord(record) {");
-const europeCountMapperEnd = app.indexOf("  // PUBMED",europeCountMapperStart);
+const europeCountMapperMarker = app.indexOf("  // PUBMED",europeCountMapperStart);
+const europeCountMapperEnd = app.lastIndexOf("  // ==========================================",europeCountMapperMarker);
 const mapEpmcCountRecord = vm.runInNewContext("(" + app.slice(europeCountMapperStart,europeCountMapperEnd).trim() + ")", {normalizeDocumentType:()=>"article"});
 const mappedEpmcCountRecord = mapEpmcCountRecord({pmid:"12345",doi:"10.1000/example",title:"Example",citedByCount:38});
 assert.equal(mappedEpmcCountRecord.cited_by_count,38);
