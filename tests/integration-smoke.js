@@ -449,7 +449,12 @@ for (const token of [
   "runSavedCriteria",
   "fetchResponseWithTimeout",
   "retrySource: async",
-  "Pagination is not implemented"
+  "nextCursorMark",
+  "next-cursor",
+  "cursorMark",
+  "collectPubMedSearchIds",
+  "search/bulk",
+  "pageFrom"
 ]) {
   assert.ok(app.includes(token), "Missing app integration: " + token);
 }
@@ -467,7 +472,7 @@ for (const token of [
   "function citationCount(p)",
   "function sortResults(mode)",
   "Most cited (",
-  "option value=\"search\"",
+  "option value=\"relevance\"",
   "select.addEventListener(\"change\"",
   "backup",
   "lib-bib",
@@ -530,14 +535,14 @@ function exerciseSortControl(paper, initialValue) {
   return { textWrites, sortCalls, optionText, disabled: option.disabled, selected: select.value };
 }
 
-const citedControl = exerciseSortControl({ cited_by_count: 12 }, "search");
+const citedControl = exerciseSortControl({ cited_by_count: 12, relevance_score: 30 }, "relevance");
 assert.equal(citedControl.textWrites, 1, "Repeated observer calls must not rewrite an unchanged citation label.");
 assert.equal(citedControl.optionText, "Most cited (1 with data)");
 const unavailableControl = exerciseSortControl({}, "citations");
 assert.equal(unavailableControl.textWrites, 1, "Unavailable citation labels must also be idempotent.");
 assert.equal(unavailableControl.optionText, "Most cited (unavailable)");
 assert.equal(unavailableControl.disabled, true);
-assert.equal(unavailableControl.selected, "search");
+assert.equal(unavailableControl.selected, "relevance");
 assert.equal(unavailableControl.sortCalls, 1, "Unavailable Most cited selection should reset only once.");
 
 const sortStart = workbench.indexOf("  function publicationTimestamp(p) {");

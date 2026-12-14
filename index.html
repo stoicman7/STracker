@@ -306,6 +306,53 @@
       gap: 7px;
     }
 
+    .quick-search-options {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 12px;
+    }
+
+    .quick-search-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .quick-search-field label,
+    .quick-search-exact {
+      color: var(--ink-secondary);
+      font-size: 13px;
+    }
+
+    .quick-search-field select {
+      min-height: 38px;
+      padding: 7px 30px 7px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      color: var(--ink);
+      font: inherit;
+    }
+
+    .quick-search-exact {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .quick-search-exact input {
+      width: auto;
+      margin: 0;
+      accent-color: #950606;
+    }
+
+    .quick-search-hint {
+      margin-top: 7px;
+    }
+
 
     /* =========================================================
        INPUTS
@@ -1670,6 +1717,24 @@
 
       </div>
 
+      <div class="quick-search-options">
+        <div class="quick-search-field">
+          <label for="quickSearchField">Search in</label>
+          <select id="quickSearchField" aria-label="Search in">
+            <option value="both">Title and abstract</option>
+            <option value="title">Title only</option>
+            <option value="abstract">Abstract only</option>
+          </select>
+        </div>
+
+        <label class="quick-search-exact" for="quickSearchExact">
+          <input type="checkbox" id="quickSearchExact">
+          <span>Exact phrase</span>
+        </label>
+      </div>
+
+      <p class="hint quick-search-hint">You can also put a phrase in quotation marks inside your search.</p>
+
     </div>
 
 
@@ -1934,8 +1999,8 @@
        JAVASCRIPT
        ======================================================= -->
 
-  <script src="app.js?v=multi-source-citation-counts-20261214"></script>
-  <script src="workbench.js?v=multi-source-citations-20261214"></script>
+  <script src="app.js?v=quick-search-relevance-pagination-20261214"></script>
+  <script src="workbench.js?v=quick-search-relevance-pagination-20261214"></script>
 
 </body>
 

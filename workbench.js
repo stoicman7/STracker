@@ -973,7 +973,11 @@
     const papers = (searchOrder.length ? searchOrder : searchResults).slice();
     const ranked = papers.map((paper, sourceIndex) => ({ paper, sourceIndex }));
     ranked.sort((a, b) => {
-      if (mode === "newest") {
+      if (mode === "relevance") {
+        const aScore = Number.isFinite(Number(a.paper && a.paper.relevance_score)) ? Number(a.paper.relevance_score) : 0;
+        const bScore = Number.isFinite(Number(b.paper && b.paper.relevance_score)) ? Number(b.paper.relevance_score) : 0;
+        if (aScore !== bScore) return bScore - aScore;
+      } else if (mode === "newest") {
         const aDate = publicationTimestamp(a.paper), bDate = publicationTimestamp(b.paper);
         if (aDate === null && bDate !== null) return 1;
         if (bDate === null && aDate !== null) return -1;
@@ -1025,7 +1029,7 @@
     const head=$("#results .card:first-child");
     if(head&&!$("#swaSort")){
       const row=document.createElement("div");row.className="swa-line swa-results-toolbar";row.style.marginTop="10px";row.style.justifyContent="flex-end";
-      row.innerHTML='<select id="swaSort" class="swa-select" style="max-width:200px" aria-label="Sort search results" title="Sort search results"><option value="search">Search order</option><option value="newest">Newest first</option><option value="citations">Most cited</option></select>';
+      row.innerHTML='<select id="swaSort" class="swa-select" style="max-width:200px" aria-label="Sort search results" title="Sort search results"><option value="relevance">Most relevant</option><option value="newest">Newest first</option><option value="citations">Most cited</option></select>';
       head.appendChild(row);
       const select=$("#swaSort");
       select.addEventListener("change",()=>sortResults(select.value));
@@ -1036,7 +1040,7 @@
     const d=ev.detail||{};searchResults=Array.isArray(d.papers)?d.papers:[];
     searchOrder=searchResults.slice();
     storeHistory(d); updateSidebarCounts();
-    setTimeout(()=>{decorate();const select=$("#swaSort");if(select){select.value="search";sortResults("search");}updateSortControl();if(activeTab==="analytics"||activeTab==="sources")render();},0);
+    setTimeout(()=>{decorate();const select=$("#swaSort");if(select){select.value="relevance";sortResults("relevance");}updateSortControl();if(activeTab==="analytics"||activeTab==="sources")render();},0);
   }
   function exportReview(r) {
     if(!r)return;
