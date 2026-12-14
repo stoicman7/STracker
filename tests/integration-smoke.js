@@ -6,9 +6,9 @@ const app = fs.readFileSync("app.js", "utf8");
 const workbench = fs.readFileSync("workbench.js", "utf8");
 const html = fs.readFileSync("index.html", "utf8");
 
-assert.ok(html.includes('<script src="app.js"></script>'));
-assert.ok(html.includes('<script src="workbench.js"></script>'));
-assert.ok(html.indexOf('<script src="app.js"></script>') < html.indexOf('<script src="workbench.js"></script>'));
+assert.ok(html.includes('<script src="app.js?v=search-cleanup-20261214"></script>'));
+assert.ok(html.includes('<script src="workbench.js?v=search-cleanup-20261214"></script>'));
+assert.ok(html.indexOf('<script src="app.js?v=search-cleanup-20261214"></script>') < html.indexOf('<script src="workbench.js?v=search-cleanup-20261214"></script>'));
 
 assert.ok(app.includes("efetch.fcgi?"), "PubMed must retrieve full article XML through EFetch.");
 assert.ok(app.includes("await fetchText(abstractUrl)"), "PubMed EFetch must use the timeout-protected text fetcher.");
