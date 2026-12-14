@@ -17,7 +17,8 @@ assert.ok(app.includes('getElementsByTagName("AbstractText")'), "PubMed abstract
 assert.ok(app.includes('getAttribute("Label")') && app.includes('getAttribute("NlmCategory")'), "Structured abstract section labels must be preserved.");
 
 const normalizePubMedDateStart = app.indexOf("  function normalizePubMedDate(value) {");
-const normalizePubMedDateEnd = app.indexOf("  // NORMALIZE DOCUMENT TYPE", normalizePubMedDateStart);
+const normalizePubMedDateMarker = app.indexOf("  // NORMALIZE DOCUMENT TYPE", normalizePubMedDateStart);
+const normalizePubMedDateEnd = app.lastIndexOf("  // ==========================================", normalizePubMedDateMarker);
 assert.ok(normalizePubMedDateStart !== -1 && normalizePubMedDateEnd > normalizePubMedDateStart);
 const normalizePubMedDate = vm.runInNewContext("(" + app.slice(normalizePubMedDateStart, normalizePubMedDateEnd).trim() + ")", {});
 assert.equal(normalizePubMedDate("2026 Feb 12"), "2026-02-12");
@@ -26,7 +27,8 @@ assert.equal(normalizePubMedDate("2026 Feb"), "2026-02");
 assert.equal(normalizePubMedDate("2028"), "2028", "A year-only print date must remain a year.");
 
 const pubmedMapperStart = app.indexOf("  function mapPubMedRecord(");
-const pubmedMapperEnd = app.indexOf("  // NORMALIZE PUBMED DATE", pubmedMapperStart);
+const pubmedMapperMarker = app.indexOf("  // NORMALIZE PUBMED DATE", pubmedMapperStart);
+const pubmedMapperEnd = app.lastIndexOf("  // ==========================================", pubmedMapperMarker);
 assert.ok(pubmedMapperStart !== -1 && pubmedMapperEnd > pubmedMapperStart);
 const mapPubMedRecord = vm.runInNewContext("(" + app.slice(pubmedMapperStart, pubmedMapperEnd).trim() + ")", {normalizePubMedDate});
 const pubmedDateRecord = mapPubMedRecord({title:"Example article",epubdate:"2026 Feb 12",pubdate:"2028",authors:[],articleids:[]}, "123456");
@@ -43,7 +45,8 @@ assert.equal(crossrefDateToIso({"date-parts":[[2026,2]]}), "2026-02");
 assert.equal(crossrefDateToIso({"date-parts":[[2026,2,12]]}), "2026-02-12");
 
 const crossrefMapperStart = app.indexOf("  function mapCrossrefRecord(record) {");
-const crossrefMapperEnd = app.indexOf("  // ARXIV", crossrefMapperStart);
+const crossrefMapperMarker = app.indexOf("  // ARXIV", crossrefMapperStart);
+const crossrefMapperEnd = app.lastIndexOf("  // ==========================================", crossrefMapperMarker);
 assert.ok(crossrefMapperStart !== -1 && crossrefMapperEnd > crossrefMapperStart);
 const mapCrossrefRecord = vm.runInNewContext("(" + app.slice(crossrefMapperStart, crossrefMapperEnd).trim() + ")", {crossrefDateToIso,normalizeDocumentType:()=>"article"});
 const crossrefDateRecord = mapCrossrefRecord({
@@ -55,7 +58,8 @@ assert.equal(crossrefDateRecord.published_print_date, "2028");
 assert.equal(crossrefDateRecord.publication_date, "2026-02-12");
 
 const mergeStart = app.indexOf("  function mergePaperRecords(");
-const mergeEnd = app.indexOf("  // KEYWORD TERM MATCH", mergeStart);
+const mergeMarker = app.indexOf("  // KEYWORD TERM MATCH", mergeStart);
+const mergeEnd = app.lastIndexOf("  // ==========================================", mergeMarker);
 assert.ok(mergeStart !== -1 && mergeEnd > mergeStart);
 const mergePaperRecords = vm.runInNewContext("(" + app.slice(mergeStart, mergeEnd).trim() + ")", {getPaperSourceNames:p=>p&&p.source_name?[p.source_name]:[]});
 const mergedDateRecord = mergePaperRecords(
@@ -75,7 +79,8 @@ assert.equal(formatPublicationDate("2028"), "2028");
 assert.equal(formatPublicationDate("2026-02"), "February 2026");
 
 const dateMarkupStart = app.indexOf("  function getPublicationDateMarkup(paper) {");
-const dateMarkupEnd = app.indexOf("  // PAPER CARD", dateMarkupStart);
+const dateMarkupMarker = app.indexOf("  // PAPER CARD", dateMarkupStart);
+const dateMarkupEnd = app.lastIndexOf("  // ==========================================", dateMarkupMarker);
 assert.ok(dateMarkupStart !== -1 && dateMarkupEnd > dateMarkupStart);
 const getPublicationDateMarkup = vm.runInNewContext("(" + app.slice(dateMarkupStart, dateMarkupEnd).trim() + ")", {
   formatPublicationDate,
