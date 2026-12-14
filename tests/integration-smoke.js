@@ -17,7 +17,7 @@ assert.ok(app.includes('getElementsByTagName("AbstractText")'), "PubMed abstract
 assert.ok(app.includes('getAttribute("Label")') && app.includes('getAttribute("NlmCategory")'), "Structured abstract section labels must be preserved.");
 
 const parserStart = app.indexOf("  function parsePubMedAbstracts(xmlText) {");
-const parserEnd = app.indexOf("  function mapPubMedRecord(", parserStart);
+const parserEnd = app.indexOf("\n\n  // ==========================================", parserStart);
 assert.ok(parserStart !== -1 && parserEnd > parserStart, "Could not isolate the PubMed XML abstract parser.");
 
 const fixtureSections = [
