@@ -201,7 +201,8 @@ const referencedMarkup = semanticScholarGraphMarkup([{
 }],"references",null);
 assert.ok(referencedMarkup.includes("References cited by this paper"));
 assert.ok(referencedMarkup.includes("A reference used by this paper"));
-assert.ok(referencedMarkup.includes("No matching records"));
+const emptyGraphMarkup = semanticScholarGraphMarkup([], "references", null);
+assert.ok(emptyGraphMarkup.includes("No matching records"));
 assert.ok(workbench.includes('data-action="show-citation-graph"'));
 assert.ok(workbench.includes('data-action="load-more-citation-graph"'));
 assert.ok(!workbench.includes("Search citation and related-work records"));
