@@ -583,7 +583,8 @@
   }
 
 
-  function semanticScholarGraphMarkup(records, relation, nextOffset, provider = "Semantic Scholar") {
+  function semanticScholarGraphMarkup(records, relation, nextOffset) {
+    const provider = arguments.length > 3 && arguments[3] ? arguments[3] : "Semantic Scholar";
     const field = relation==="citations"?"citingPaper":"citedPaper";
     const heading = relation==="citations"?"Papers that cite this paper":"References cited by this paper";
     const rows = (Array.isArray(records)?records:[]).map(record=>{
