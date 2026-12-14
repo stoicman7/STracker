@@ -882,20 +882,34 @@
     .paper-topline {
       display: flex;
       align-items: center;
-      justify-content: flex-start;
+      justify-content: space-between;
       flex-wrap: wrap;
-      gap: 7px 9px;
+      gap: 7px 10px;
       margin: 0 0 10px;
       min-width: 0;
     }
 
+    .paper-status-date {
+      display: flex;
+      flex: 0 1 auto;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px 9px;
+      min-width: 0;
+    }
+
     .paper-tracker-status {
+      display: inline-flex;
       flex: 0 0 auto;
+      align-items: center;
+      justify-content: center;
+      min-height: 25px;
+      box-sizing: border-box;
       margin: 0;
-      padding: 3px 8px;
+      padding: 4px 9px;
       font-family: var(--font-body);
       font-size: 11px;
-      line-height: 1.35;
+      line-height: 1;
     }
 
     .paper-publication-dates {
@@ -905,34 +919,41 @@
       align-items: center;
       gap: 5px 9px;
       min-width: 0;
+      min-height: 25px;
       margin: 0;
       font-size: 12px;
-      line-height: 1.4;
+      line-height: 1;
     }
 
     .paper-date-entry {
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      min-height: 25px;
     }
 
     .paper-date-entry strong {
+      display: inline-flex;
+      align-items: center;
       color: var(--ink-muted);
       font-size: 11px;
       font-weight: 600;
+      line-height: 1;
     }
 
     .paper-date-chip {
       display: inline-flex;
       align-items: center;
-      padding: 3px 7px;
+      min-height: 25px;
+      box-sizing: border-box;
+      padding: 4px 8px;
       border: 1px solid var(--success-border);
       border-radius: 6px;
       background: var(--success-tint);
       color: var(--success-ink);
       font-size: 11.5px;
       font-weight: 600;
-      line-height: 1.3;
+      line-height: 1;
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
@@ -2041,8 +2062,8 @@
        JAVASCRIPT
        ======================================================= -->
 
-  <script src="app.js?v=tracker-status-date-identity-20261214"></script>
-  <script src="workbench.js?v=tracker-status-date-identity-20261214"></script>
+  <script src="app.js?v=tracker-status-alignment-first-view-sidebar-20261214"></script>
+  <script src="workbench.js?v=tracker-status-alignment-first-view-sidebar-20261214"></script>
 
 </body>
 

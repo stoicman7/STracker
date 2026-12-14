@@ -2049,7 +2049,8 @@ function getCriteria() {
         const markedPapers =
           markTrackerPapers(
             papers,
-            trackingResult.newPapers
+            trackingResult.newPapers,
+            trackingResult.previouslySeenPapers
           );
 
 
@@ -2145,7 +2146,7 @@ function getCriteria() {
 
 
       displayResults(
-        papers,
+        clearTrackerPaperStatus(papers),
         "Matching research"
       );
 
@@ -6123,8 +6124,10 @@ function matchesAdvancedCriteria(
 
   function getPaperToplineMarkup(paper) {
     return '<div class="paper-topline">' +
+      '<div class="paper-status-date">' +
       getTrackerSeenMarkup(paper) +
       getPublicationDateMarkup(paper) +
+      '</div>' +
       getCitationCountMarkup(paper) +
       '</div>';
   }
@@ -6242,26 +6245,10 @@ function matchesAdvancedCriteria(
       };
 
 
-      // A brand-new tracker starts with nothing marked
-      // as "seen", so running the very same check used
-      // for existing trackers naturally treats every
-      // matching paper found right now as new — which is
-      // correct, since the user is seeing these results
-      // for the first time. This also keeps the "new vs.
-      // previously seen" bookkeeping (seenPaperIds,
-      // lastCheckNewPapers, totalNewPapers) consistent
-      // with how later checks compute it, instead of
-      // duplicating that logic here.
-
-      const check =
-        updateTrackerAfterCheck(
-          tracker,
-          papers
-        );
-
-
+      // Creating a profile is not yet a saved-tracker check.
+      // Keep its first result set marked as new, but leave the
+      // seen history empty until the user opens/checks this profile.
       trackers.push(tracker);
-
 
       saveAdvancedTrackers(
         trackers
@@ -6273,10 +6260,9 @@ function matchesAdvancedCriteria(
         tracker,
 
         newPapers:
-          check.newPapers,
+          Array.isArray(papers) ? papers : [],
 
-        previouslySeenPapers:
-          check.previouslySeenPapers,
+        previouslySeenPapers: [],
 
         isNewTracker: true
 
@@ -6629,60 +6615,57 @@ function matchesAdvancedCriteria(
   }
 
 
+  // REMOVE TRACKER STATE FROM PREVIEWS
+  // ==========================================
+
+  function clearTrackerPaperStatus(papers) {
+    return (Array.isArray(papers) ? papers : []).map(paper => {
+      const cleanPaper = { ...paper };
+      delete cleanPaper.isNewToTracker;
+      delete cleanPaper.isPreviouslySeenByTracker;
+      return cleanPaper;
+    });
+  }
+
+
   // MARK TRACKER PAPERS
   // ==========================================
 
   function markTrackerPapers(
     papers,
-    newPapers
+    newPapers,
+    previouslySeenPapers
   ) {
 
-    const newIds =
-      new Set(
-        Array.isArray(newPapers)
-          ? newPapers
-              .map(
-                paper =>
-                  getStablePaperId(paper)
-              )
-              .filter(Boolean)
-          : []
-      );
+    const collectAliases = entries => {
+      const aliases = new Set();
 
+      (Array.isArray(entries) ? entries : []).forEach(paper => {
+        getStablePaperIdAliases(paper).forEach(alias => aliases.add(alias));
+      });
 
-    return (
-      Array.isArray(papers)
-        ? papers
-        : []
-    )
-      .map(
-        paper => {
+      return aliases;
+    };
 
-          const id =
-            getStablePaperId(
-              paper
-            );
+    const newAliases = collectAliases(newPapers);
+    const seenAliases = collectAliases(previouslySeenPapers);
 
+    return (Array.isArray(papers) ? papers : []).map(paper => {
+      const aliases = getStablePaperIdAliases(paper);
+      const hasIdentity = aliases.length > 0;
+      const isNew = hasIdentity && aliases.some(alias => newAliases.has(alias));
+      const wasSeen = hasIdentity && aliases.some(alias => seenAliases.has(alias));
 
-          return {
-
-            ...paper,
-
-            isNewToTracker:
-              newIds.has(id),
-
-            isPreviouslySeenByTracker:
-              !newIds.has(id)
-
-          };
-
-        }
-      );
+      return {
+        ...paper,
+        isNewToTracker: isNew,
+        isPreviouslySeenByTracker: !isNew && wasSeen
+      };
+    });
 
   }
 
 
-  // ==========================================
   // STABLE PAPER ID
   // ==========================================
 
@@ -7627,6 +7610,10 @@ function matchesAdvancedCriteria(
       </div>
     `;
 
+    window.dispatchEvent(new CustomEvent("stracker:trackers-updated", {
+      detail: { count: 0 }
+    }));
+
     return;
   }
 
@@ -7720,6 +7707,10 @@ function matchesAdvancedCriteria(
     </div>
 
   `;
+
+  window.dispatchEvent(new CustomEvent("stracker:trackers-updated", {
+    detail: { count: trackers.length }
+  }));
 
   attachTrackerDashboardEvents();
 
@@ -8371,7 +8362,8 @@ function matchesAdvancedCriteria(
       const markedPapers =
         markTrackerPapers(
           papers,
-          check.newPapers
+          check.newPapers,
+          check.previouslySeenPapers
         );
 
 

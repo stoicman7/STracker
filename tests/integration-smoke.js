@@ -243,6 +243,75 @@ assert.ok(getTrackerSeenMarkup({isNewToTracker:true}).includes("badge-new"));
 assert.ok(getTrackerSeenMarkup({isPreviouslySeenByTracker:true}).includes("Seen before"));
 assert.equal(getTrackerSeenMarkup({}), "");
 
+// A new tracker profile must not mark setup results as already seen.
+// Its first saved-tracker check will populate this history.
+const createTrackerStart = app.indexOf("  function createOrUpdateTracker(");
+const createTrackerEnd = app.indexOf("  // NORMALIZE TRACKER", createTrackerStart);
+assert.ok(createTrackerStart !== -1 && createTrackerEnd > createTrackerStart);
+let savedInitialTrackers = [];
+const createOrUpdateTracker = vm.runInNewContext(
+  "(" + app.slice(createTrackerStart, createTrackerEnd).trim() + ")",
+  {
+    getAdvancedTrackers:() => [],
+    cloneCriteria:criteria => criteria,
+    createTrackerProfileKey:() => "profile-key",
+    createStableTrackerId:() => "tracker-test",
+    getToday:() => "2026-12-14",
+    saveAdvancedTrackers:trackers => { savedInitialTrackers = trackers; }
+  }
+);
+const initialSetupPapers = [
+  {id:"pubmed:9001",pmid:"9001",title:"First result"},
+  {id:"crossref:9002",doi:"10.1000/first-result",title:"Second result"}
+];
+const newlyCreatedTracker = createOrUpdateTracker({keywords:["test"]},initialSetupPapers);
+assert.equal(newlyCreatedTracker.newPapers.length,2);
+assert.equal(newlyCreatedTracker.previouslySeenPapers.length,0);
+assert.equal(newlyCreatedTracker.tracker.seenPaperIds.length,0,"Creating a tracker must not pre-mark its initial papers as seen.");
+assert.equal(newlyCreatedTracker.tracker.lastChecked,"","A new tracker remains unchecked until its first saved-tracker check.");
+assert.equal(savedInitialTrackers[0].seenPaperAliases.length,0);
+
+// Only a positive match against the explicit prior-seen set may display "Seen before".
+const markTrackerStart = app.indexOf("  function markTrackerPapers(");
+const markTrackerEnd = app.indexOf("  // STABLE PAPER ID", markTrackerStart);
+assert.ok(markTrackerStart !== -1 && markTrackerEnd > markTrackerStart);
+const markTrackerPapers = vm.runInNewContext(
+  "(" + app.slice(markTrackerStart, markTrackerEnd).trim() + ")",
+  {getStablePaperIdAliases:stableIdHelpers.getStablePaperIdAliases}
+);
+const markedNewPaper = {id:"pubmed:9003",pmid:"9003",title:"A genuinely new result"};
+const markedSeenPaper = {id:"crossref:old-id",doi:"10.1000/seen",title:"Previously checked result"};
+const markedWithoutIdentity = {};
+const markedTrackerResults = markTrackerPapers(
+  [markedNewPaper,markedSeenPaper,markedWithoutIdentity],
+  [markedNewPaper],
+  [markedSeenPaper]
+);
+assert.equal(markedTrackerResults[0].isNewToTracker,true);
+assert.equal(markedTrackerResults[0].isPreviouslySeenByTracker,false);
+assert.equal(markedTrackerResults[1].isNewToTracker,false);
+assert.equal(markedTrackerResults[1].isPreviouslySeenByTracker,true);
+assert.equal(markedTrackerResults[2].isNewToTracker,false);
+assert.equal(markedTrackerResults[2].isPreviouslySeenByTracker,false,"A paper without a usable identity must not be labelled as previously seen.");
+
+// Preview results must discard any stale tracker-only flags.
+const clearStatusStart = app.indexOf("  function clearTrackerPaperStatus(");
+const clearStatusEnd = app.indexOf("  // MARK TRACKER PAPERS", clearStatusStart);
+assert.ok(clearStatusStart !== -1 && clearStatusEnd > clearStatusStart);
+const clearTrackerPaperStatus = vm.runInNewContext(
+  "(" + app.slice(clearStatusStart, clearStatusEnd).trim() + ")",
+  {}
+);
+const neutralPreview = clearTrackerPaperStatus([{title:"Preview only",isPreviouslySeenByTracker:true}])[0];
+assert.equal(neutralPreview.isPreviouslySeenByTracker,undefined);
+assert.equal(neutralPreview.isNewToTracker,undefined);
+
+assert.ok(app.includes('class="paper-status-date"'));
+assert.ok(html.includes(".paper-status-date"),"The seen badge and publication date must share one aligned row.");
+assert.ok(workbench.includes('data-scroll="#trackedTopics"'),"The sidebar must navigate to tracked topics.");
+assert.ok(workbench.includes('data-count="tracked"'),"The sidebar must show the tracked-profile count.");
+assert.ok(workbench.includes('stracker:trackers-updated'),"Tracked-profile changes must refresh the sidebar count.");
+
 const graphIdStart = workbench.indexOf("  function semanticScholarPaperId(p) {");
 const graphUrlStart = workbench.indexOf("  function semanticScholarGraphUrl(p, relation, offset = 0) {", graphIdStart);
 assert.ok(graphIdStart !== -1 && graphUrlStart > graphIdStart);
@@ -561,6 +630,10 @@ for (const token of [
 for (const token of [
   "stracker_workbench",
   "My Library",
+  "Tracked topics",
+  'data-scroll="#trackedTopics"',
+  'data-count="tracked"',
+  "stracker:trackers-updated",
   "Literature Reviews",
   "Search History",
   "Source Diagnostics",
