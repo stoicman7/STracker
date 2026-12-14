@@ -183,7 +183,7 @@ assert.ok(aliasesB.includes("doi:10.1000/example"), "DOI URL variants must norma
 assert.ok(aliasesB.includes("title:rumen fermentation in growing cattle"), "Title fingerprints must survive provider ID changes.");
 
 const updateTrackerStart = app.indexOf("  function updateTrackerAfterCheck(");
-const updateTrackerEnd = app.indexOf("  // MARK TRACKER PAPERS", updateTrackerStart);
+const updateTrackerEnd = app.indexOf("  // REMOVE TRACKER STATE FROM PREVIEWS", updateTrackerStart);
 assert.ok(updateTrackerStart !== -1 && updateTrackerEnd > updateTrackerStart);
 class FakeCustomEvent {
   constructor(type, init) { this.type = type; this.detail = init && init.detail; }
