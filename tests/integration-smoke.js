@@ -82,6 +82,14 @@ for (const token of ['data-action="toggle-favorite"', 'data-action="details"', '
   assert.ok(workbench.includes(token), "Search results must retain the action " + token + ".");
 }
 
+const displayStart = app.indexOf("  function displayResults(");
+const displayEnd = app.indexOf("  function renderCurrentResults()", displayStart);
+assert.ok(displayStart !== -1 && displayEnd > displayStart, "Could not isolate the search-results header.");
+const displayMarkup = app.slice(displayStart, displayEnd);
+assert.ok(displayMarkup.includes('id="resultCounter"'), "Search results must retain the concise results counter.");
+assert.ok(!displayMarkup.includes("buildResultsCoverageMarkup"), "Verbose source coverage must not appear in the visible search-results header.");
+assert.ok(!app.includes("function buildResultsCoverageMarkup"), "The removed coverage summary must not remain as unused code.");
+
 for (const token of [
   "stracker:results",
   "stracker:sources",
@@ -209,8 +217,6 @@ assert.ok(!app.includes(".filter(isValidDate)"), "Results must not be silently e
 assert.ok(!app.includes("isValidDate"), "No result path may silently discard records by publication date.");
 assert.ok(app.includes("function getPaperSourceNames(paper)"), "Every result should retain the names of the sources that supplied it.");
 assert.ok(app.includes("merged.source_names"), "Merged records must preserve provenance from every matching source.");
-assert.ok(app.includes("buildResultsCoverageMarkup"), "The results view must disclose source coverage and provider limitations.");
-assert.ok(app.includes("All records returned by the connected sources are retained below."), "The results view must state that all returned records are retained.");
 assert.ok(app.includes("setCurrentResults: (papers)"), "The app must expose a setter so sorting can cover the full result set.");
 assert.ok(app.includes("Show next ") && app.includes("remaining"), "Pagination must clearly disclose how many returned records remain to be shown.");
 assert.ok(workbench.includes("Abstract</h3>") && workbench.includes("abstractOf(p)"), "Abstracts must remain available inside Paper Details.");
