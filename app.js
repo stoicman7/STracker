@@ -2983,20 +2983,9 @@ function getCriteria() {
         new URLSearchParams();
 
 
-      summaryParams.set(
-        "db",
-        "pubmed"
-      );
-
-      summaryParams.set(
-        "id",
-        chunk.join(",")
-      );
-
-      summaryParams.set(
-        "retmode",
-        "json"
-      );
+      summaryParams.set("db", "pubmed");
+      summaryParams.set("id", chunk.join(","));
+      summaryParams.set("retmode", "json");
 
 
       const summaryUrl =
@@ -3020,6 +3009,42 @@ function getCriteria() {
       const summaryData =
         await summaryResponse.json();
 
+      // ESummary provides metadata, not the full abstract.
+      // Fetch the matching XML records and join them to summaries by PMID.
+      const abstractParams =
+        new URLSearchParams();
+
+      abstractParams.set("db", "pubmed");
+      abstractParams.set("id", chunk.join(","));
+      abstractParams.set("retmode", "xml");
+
+      const abstractUrl =
+        "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?" +
+        abstractParams.toString();
+
+      let abstracts = new Map();
+      let abstractFetchSucceeded = false;
+
+      try {
+
+        const abstractXml =
+          await fetchText(abstractUrl);
+
+        abstracts =
+          parsePubMedAbstracts(abstractXml);
+
+        abstractFetchSucceeded = true;
+
+      } catch (error) {
+
+        // Preserve metadata when a separate abstract request fails.
+        console.warn(
+          "PubMed abstract retrieval failed for this batch:",
+          error
+        );
+
+      }
+
 
       chunk.forEach(
         pmid => {
@@ -3029,16 +3054,18 @@ function getCriteria() {
 
 
           if (!record) {
-
             return;
-
           }
 
+          const abstractText =
+            abstracts.get(String(pmid)) || "";
 
           records.push(
             mapPubMedRecord(
               record,
-              pmid
+              pmid,
+              abstractText,
+              abstractFetchSucceeded
             )
           );
 
@@ -3052,14 +3079,94 @@ function getCriteria() {
 
   }
 
-
   // ==========================================
   // MAP PUBMED RECORD
   // ==========================================
 
+  function parsePubMedAbstracts(xmlText) {
+
+    const xml =
+      new DOMParser().parseFromString(
+        String(xmlText || ""),
+        "application/xml"
+      );
+
+    if (xml.getElementsByTagName("parsererror").length) {
+
+      throw new Error(
+        "PubMed returned invalid XML while fetching abstracts."
+      );
+
+    }
+
+    const abstracts = new Map();
+
+    Array.from(
+      xml.getElementsByTagName("PubmedArticle")
+    ).forEach(
+      article => {
+
+        const pmidNode =
+          article.getElementsByTagName("PMID")[0];
+
+        if (!pmidNode) {
+          return;
+        }
+
+        const pmid =
+          String(pmidNode.textContent || "").trim();
+
+        if (!pmid) {
+          return;
+        }
+
+        const sections =
+          Array.from(
+            article.getElementsByTagName("AbstractText")
+          )
+            .map(
+              node => {
+
+                const text =
+                  String(node.textContent || "")
+                    .replace(/\s+/g, " ")
+                    .trim();
+
+                if (!text) {
+                  return "";
+                }
+
+                const label =
+                  node.getAttribute("Label") ||
+                  node.getAttribute("NlmCategory") ||
+                  "";
+
+                return label
+                  ? String(label).replace(/_/g, " ").trim() + ": " + text
+                  : text;
+
+              }
+            )
+            .filter(Boolean);
+
+        abstracts.set(
+          pmid,
+          sections.join("\n\n")
+        );
+
+      }
+    );
+
+    return abstracts;
+
+  }
+
+
   function mapPubMedRecord(
     record,
-    pmid
+    pmid,
+    abstractText = "",
+    abstractFetchSucceeded = false
   ) {
 
     const authors =
@@ -3149,7 +3256,14 @@ function getCriteria() {
         journal,
 
       abstract_text:
-        "",
+        abstractText || "",
+
+      abstract_status:
+        abstractText
+          ? "retrieved"
+          : abstractFetchSucceeded
+            ? "not-indexed"
+            : "retrieval-failed",
 
       source_name:
         "PubMed",
@@ -5834,65 +5948,36 @@ function matchesAdvancedCriteria(
     const title = paper.title || "Untitled record";
     const authors = getAuthors(paper);
     const journal = getJournal(paper);
-    const sourceNames = getPaperSourceNames(paper);
-    const sourceLabel = sourceNames.length
-      ? sourceNames.join(" · ")
-      : "Source not identified";
-    const abstract = String(paper.abstract_text || paper.abstract || "").replace(/\s+/g, " ").trim();
-    const abstractIsTruncated = abstract.length > 420;
-    const abstractPreview = abstractIsTruncated
-      ? abstract.slice(0, 420).trimEnd() + "…"
-      : abstract;
-    const rawDoi = String(paper.doi || "").trim();
-    const doi = rawDoi.replace(/^https?:\/\/(dx\.)?doi\.org\//i, "");
-    const doiUrl = doi ? "https://doi.org/" + encodeURI(doi) : "";
-    const pmid = String(paper.pmid || "").trim();
-    const publicationDate = String(paper.publication_date || paper.published || paper.publicationDate || "").trim();
-    const dateValue = Date.parse(publicationDate);
-    const isFutureDated = publicationDate && Number.isFinite(dateValue) && dateValue > Date.now();
-    const directPublicationUrl = [paper.primary_location?.landing_page_url, paper.url]
-      .find(value => typeof value === "string" && /^https?:\/\//i.test(value.trim())) || "";
-    const publicationUrl = directPublicationUrl || doiUrl;
-    const type = String(paper.type || "").trim();
-
-    const badges = [];
-    if (paper.isNewToTracker) badges.push('<span class="badge badge-new">' + ICONS.bell + ' New</span>');
-    else if (paper.isPreviouslySeenByTracker) badges.push('<span class="badge badge-seen">' + ICONS.layers + ' Previously seen</span>');
-    badges.push('<span class="badge">' + escapeHtml(publicationDate || "Date not supplied") + '</span>');
-    if (isFutureDated) badges.push('<span class="badge badge-date-note">Future-dated source record</span>');
-    if (typeof paper.cited_by_count === "number" && Number.isFinite(paper.cited_by_count) && paper.cited_by_count >= 0) {
-      badges.push('<span class="badge">' + escapeHtml("Cited by " + paper.cited_by_count) + '</span>');
-    }
-    if (type && type.toLowerCase() !== "article") {
-      badges.push('<span class="badge">' + escapeHtml(type.charAt(0).toUpperCase() + type.slice(1)) + '</span>');
-    }
-    if (paper.relatedTitleGroup) {
-      badges.push('<span class="badge badge-related" title="Kept as a separate record because similar titles can represent different publications or versions">Related title/version</span>');
-    }
-
-    const identifiers = [];
-    if (doi) identifiers.push('<a href="' + escapeAttribute(doiUrl) + '" target="_blank" rel="noopener noreferrer">DOI: ' + escapeHtml(doi) + '</a>');
-    if (pmid) identifiers.push('<a href="https://pubmed.ncbi.nlm.nih.gov/' + encodeURIComponent(pmid) + '/" target="_blank" rel="noopener noreferrer">PMID: ' + escapeHtml(pmid) + '</a>');
-
-    const abstractMarkup = abstractPreview
-      ? '<p class="paper-abstract">' + escapeHtml(abstractPreview) +
-        (abstractIsTruncated ? '<span class="paper-abstract-note"> Full abstract available in Paper details.</span>' : '') +
-        '</p>'
-      : '<p class="paper-abstract paper-abstract-missing">Abstract not supplied by the indexing source.</p>';
+    const publicationDate = String(
+      paper.publication_date ||
+      paper.published ||
+      paper.publicationDate ||
+      paper.date ||
+      ""
+    ).trim();
+    const directPublicationUrl = [
+      paper.primary_location?.landing_page_url,
+      paper.url
+    ].find(
+      value => typeof value === "string" && /^https?:\/\//i.test(value.trim())
+    ) || "";
+    const publicationUrl = directPublicationUrl ||
+      (paper.doi
+        ? "https://doi.org/" + encodeURI(String(paper.doi).replace(/^https?:\/\/(dx\.)?doi\.org\//i, ""))
+        : "");
 
     card.innerHTML = `
-      <div class="paper-badges">${badges.join("")}</div>
+      <div class="paper-badges">
+        <span class="badge">${escapeHtml(publicationDate || "Date unavailable")}</span>
+      </div>
       <h2>${escapeHtml(title)}</h2>
       <div class="paper-record-meta">
         <p><strong>Authors</strong><span>${escapeHtml(authors || "Author information not supplied by the source.")}</span></p>
         <p><strong>Journal / venue</strong><span>${escapeHtml(journal || "Journal or venue not supplied by the source.")}</span></p>
-        <p><strong>Indexed in</strong><span>${escapeHtml(sourceLabel)}</span></p>
       </div>
-      ${abstractMarkup}
-      ${identifiers.length ? '<div class="paper-identifiers">' + identifiers.join('<span class="paper-identifier-separator">·</span>') + '</div>' : '<p class="paper-identifiers paper-identifiers-missing">No DOI or PubMed identifier was supplied by the source.</p>'}
       ${publicationUrl
         ? '<a class="paper-link" href="' + escapeAttribute(publicationUrl) + '" target="_blank" rel="noopener noreferrer">View publication ' + ICONS.external + '</a>'
-        : '<span class="paper-link paper-link-unavailable">No direct publication link was supplied by the source.</span>'}
+        : '<span class="paper-link paper-link-unavailable">Publication link unavailable</span>'}
     `;
 
     return card;
