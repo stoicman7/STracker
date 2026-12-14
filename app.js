@@ -5901,41 +5901,66 @@ function matchesAdvancedCriteria(
   }
 
 
-  function getPublicationDateMarkup(paper) {
-    const onlineDate = paper?.published_online_date || "";
+  function isFuturePublicationDate(value, today = new Date()) {
+    const raw = String(value || "").trim();
+    const match = raw.match(/^(\d{4})(?:-?(\d{2})(?:-?(\d{2}))?)?$/);
+    if (!match) return false;
+
+    const year = Number(match[1]);
+    const month = match[2] ? Number(match[2]) : 1;
+    const day = match[3] ? Number(match[3]) : 1;
+    if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+
+    const issueDate = new Date(year, month - 1, day);
+    const todayDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    return issueDate > todayDate;
+  }
+
+
+  function getPublicationDateEntries(paper, today = new Date()) {
+    const explicitOnlineDate = paper?.published_online_date || "";
     const printDate = paper?.published_print_date || "";
-    const rows = [];
+    const fallbackDate = paper?.publication_date ||
+      paper?.published ||
+      paper?.publicationDate ||
+      paper?.date ||
+      "";
 
-    if (onlineDate) {
-      rows.push(
-        '<span><strong>Published online:</strong> ' +
-        escapeHtml(formatPublicationDate(onlineDate)) +
-        '</span>'
-      );
+    const showPrintDate = Boolean(
+      printDate && isFuturePublicationDate(printDate, today)
+    );
+
+    let onlineDate = explicitOnlineDate || fallbackDate;
+    if (
+      showPrintDate &&
+      !explicitOnlineDate &&
+      onlineDate &&
+      String(onlineDate).trim() === String(printDate).trim()
+    ) {
+      onlineDate = "";
     }
 
-    if (printDate) {
-      rows.push(
-        '<span><strong>Print issue:</strong> ' +
-        escapeHtml(formatPublicationDate(printDate)) +
-        '</span>'
-      );
-    }
+    return [
+      {label:"Published online", date:onlineDate},
+      ...(showPrintDate ? [{label:"Print issue", date:printDate}] : [])
+    ];
+  }
 
-    if (!rows.length) {
-      const fallbackDate = String(
-        paper?.publication_date ||
-        paper?.published ||
-        paper?.publicationDate ||
-        paper?.date ||
-        ""
-      ).trim();
-      rows.push(
-        '<span><strong>Publication date:</strong> ' +
-        escapeHtml(formatPublicationDate(fallbackDate) || "Date unavailable") +
-        '</span>'
-      );
-    }
+
+  function getPublicationDatesText(paper) {
+    return getPublicationDateEntries(paper).map(entry =>
+      entry.label + ": " +
+      (formatPublicationDate(entry.date) || "Date unavailable")
+    ).join(" · ");
+  }
+
+
+  function getPublicationDateMarkup(paper) {
+    const rows = getPublicationDateEntries(paper).map(entry =>
+      '<span><strong>' + entry.label + ':</strong> ' +
+      escapeHtml(formatPublicationDate(entry.date) || "Date unavailable") +
+      '</span>'
+    );
 
     return '<div class="paper-publication-dates">' + rows.join("") + '</div>';
   }
@@ -8528,7 +8553,8 @@ function matchesAdvancedCriteria(
       return Array.isArray(records) ? records.length : 0;
     },
     getDiagnostics: () => window.STrackerDiagnostics || [],
-    formatPublicationDate
+    formatPublicationDate,
+    getPublicationDatesText
   };
 
 });

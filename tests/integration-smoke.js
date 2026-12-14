@@ -6,9 +6,9 @@ const app = fs.readFileSync("app.js", "utf8");
 const workbench = fs.readFileSync("workbench.js", "utf8");
 const html = fs.readFileSync("index.html", "utf8");
 
-assert.ok(html.includes('<script src="app.js?v=publication-dates-20261214"></script>'));
-assert.ok(html.includes('<script src="workbench.js?v=publication-dates-20261214"></script>'));
-assert.ok(html.indexOf('<script src="app.js?v=publication-dates-20261214"></script>') < html.indexOf('<script src="workbench.js?v=publication-dates-20261214"></script>'));
+assert.ok(html.includes('<script src="app.js?v=future-issue-dates-20261214"></script>'));
+assert.ok(html.includes('<script src="workbench.js?v=future-issue-dates-20261214"></script>'));
+assert.ok(html.indexOf('<script src="app.js?v=future-issue-dates-20261214"></script>') < html.indexOf('<script src="workbench.js?v=future-issue-dates-20261214"></script>'));
 
 assert.ok(app.includes("efetch.fcgi?"), "PubMed must retrieve full article XML through EFetch.");
 assert.ok(app.includes("await fetchText(abstractUrl)"), "PubMed EFetch must use the timeout-protected text fetcher.");
@@ -71,26 +71,86 @@ assert.equal(mergedDateRecord.published_print_date, "2028");
 assert.equal(mergedDateRecord.publication_date, "2026-02-12");
 
 const formatDateStart = app.indexOf("  function formatPublicationDate(value) {");
-const formatDateEnd = app.indexOf("  function getPublicationDateMarkup", formatDateStart);
+const formatDateEnd = app.indexOf("  function isFuturePublicationDate", formatDateStart);
 assert.ok(formatDateStart !== -1 && formatDateEnd > formatDateStart);
 const formatPublicationDate = vm.runInNewContext("(" + app.slice(formatDateStart, formatDateEnd).trim() + ")", {});
 assert.equal(formatPublicationDate("2026-02-12"), "12 February 2026");
 assert.equal(formatPublicationDate("2028"), "2028");
 assert.equal(formatPublicationDate("2026-02"), "February 2026");
 
-const dateMarkupStart = app.indexOf("  function getPublicationDateMarkup(paper) {");
-const dateMarkupMarker = app.indexOf("  // PAPER CARD", dateMarkupStart);
-const dateMarkupEnd = app.lastIndexOf("  // ==========================================", dateMarkupMarker);
-assert.ok(dateMarkupStart !== -1 && dateMarkupEnd > dateMarkupStart);
-const getPublicationDateMarkup = vm.runInNewContext("(" + app.slice(dateMarkupStart, dateMarkupEnd).trim() + ")", {
-  formatPublicationDate,
-  escapeHtml:value=>String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
-});
-const dateMarkup = getPublicationDateMarkup({published_online_date:"2026-02-12",published_print_date:"2028",publication_date:"2026-02-12"});
-assert.ok(dateMarkup.includes("Published online:</strong> 12 February 2026"));
-assert.ok(dateMarkup.includes("Print issue:</strong> 2028"));
-assert.ok(workbench.includes("publicationDatesOf(p)"), "Paper Details must show the online and print dates separately.");
-assert.ok(app.includes("record.electronicPublicationDate") && app.includes("record.journalInfo?.printPublicationDate"), "Europe PMC electronic and print dates must both be retained.");
+const futureDateStart = app.indexOf("  function isFuturePublicationDate(value, today = new Date()) {");
+const entriesStart = app.indexOf("  function getPublicationDateEntries(paper, today = new Date()) {", futureDateStart);
+assert.ok(futureDateStart !== -1 && entriesStart > futureDateStart);
+const isFuturePublicationDate = vm.runInNewContext(
+  "(" + app.slice(futureDateStart, entriesStart).trim() + ")",
+  {}
+);
+const referenceToday = new Date(2026, 11, 14);
+assert.equal(isFuturePublicationDate("2028", referenceToday), true, "A 2028 issue is future-dated in December 2026.");
+assert.equal(isFuturePublicationDate("2027-01-20", referenceToday), true);
+assert.equal(isFuturePublicationDate("2026-12-14", referenceToday), false, "An issue dated today is not future-dated.");
+assert.equal(isFuturePublicationDate("2026-06-30", referenceToday), false);
+assert.equal(isFuturePublicationDate("2026", referenceToday), false);
+
+const entriesEnd = app.indexOf("  function getPublicationDatesText", entriesStart);
+assert.ok(entriesEnd > entriesStart);
+const getPublicationDateEntries = vm.runInNewContext(
+  "(" + app.slice(entriesStart, entriesEnd).trim() + ")",
+  {isFuturePublicationDate}
+);
+const futuristicEntries = getPublicationDateEntries({
+  published_online_date:"2026-02-12",
+  published_print_date:"2028",
+  publication_date:"2026-02-12"
+}, referenceToday);
+assert.deepEqual(
+  Array.from(futuristicEntries, entry => [entry.label, entry.date]),
+  [["Published online","2026-02-12"],["Print issue","2028"]],
+  "Future print issues must be displayed alongside the online publication date."
+);
+const nonFutureEntries = getPublicationDateEntries({
+  published_online_date:"2026-02-12",
+  published_print_date:"2026-06-30",
+  publication_date:"2026-02-12"
+}, referenceToday);
+assert.deepEqual(
+  Array.from(nonFutureEntries, entry => entry.label),
+  ["Published online"],
+  "Past and current print issues must be hidden."
+);
+const noExplicitOnlineEntries = getPublicationDateEntries({
+  publication_date:"2028",
+  published_print_date:"2028"
+}, referenceToday);
+assert.equal(noExplicitOnlineEntries[0].date, "", "A future print date must not be presented as an online date when the online date is unavailable.");
+
+const datesTextStart = app.indexOf("  function getPublicationDatesText(paper) {");
+const datesTextEnd = app.indexOf("  function getPublicationDateMarkup", datesTextStart);
+assert.ok(datesTextStart !== -1 && datesTextEnd > datesTextStart);
+const getPublicationDatesText = vm.runInNewContext(
+  "(" + app.slice(datesTextStart, datesTextEnd).trim() + ")",
+  {getPublicationDateEntries, formatPublicationDate}
+);
+const textContext = {
+  published_online_date:"2026-02-12",
+  published_print_date:"2028",
+  publication_date:"2026-02-12"
+};
+assert.equal(
+  getPublicationDatesText(textContext),
+  "Published online: 12 February 2026 · Print issue: 2028"
+);
+assert.equal(
+  getPublicationDatesText({
+    published_online_date:"2026-02-12",
+    published_print_date:"2026-06-30",
+    publication_date:"2026-02-12"
+  }),
+  "Published online: 12 February 2026"
+);
+assert.ok(workbench.includes("getPublicationDatesText"), "Paper Details must use the same future-only print issue rule.");
+assert.ok(app.includes("getPublicationDateMarkup(paper)"), "Search result cards must render the publication date labels.");
+
 
 
 const parserStart = app.indexOf("  function parsePubMedAbstracts(xmlText) {");

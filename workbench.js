@@ -13,13 +13,8 @@
     ? window.STrackerApp.formatPublicationDate(value)
     : String(value || "");
   const publicationDatesOf = p => {
-    const online = p && p.published_online_date || "";
-    const print = p && p.published_print_date || "";
-    if (!online && !print) return esc(formatPublicationDate(dateOf(p)) || "Publication date unavailable");
-    return [
-      online ? "Published online: " + esc(formatPublicationDate(online)) : "",
-      print ? "Print issue: " + esc(formatPublicationDate(print)) : ""
-    ].filter(Boolean).join(" · ");
+    const formatter = window.STrackerApp && window.STrackerApp.getPublicationDatesText;
+    return esc(formatter ? formatter(p) : "Published online: " + (formatPublicationDate(dateOf(p)) || "Date unavailable"));
   };
   const authorsOf = p => p && (p.authorship || p.authors || (p.authorships || []).map(a => a.author && a.author.display_name || "").filter(Boolean).join(", ")) || "";
   const journalOf = p => p && (p.journal_name || p.journal || p.primary_location && p.primary_location.source && p.primary_location.source.display_name) || "";
