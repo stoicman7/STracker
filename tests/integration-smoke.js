@@ -246,7 +246,7 @@ assert.ok(workbench.includes("fetchEuropePmcGraph"));
 assert.ok(workbench.includes("api.openalex.org/works"));
 assert.ok(workbench.includes("Please try again."));
 const openAlexHelperStart = workbench.indexOf("  function openAlexWorkLookupUrl(p) {", graphUrlStart);
-const graphMarkupStart = workbench.indexOf("  function semanticScholarGraphMarkup(records, relation, nextOffset) {");
+const graphMarkupStart = workbench.indexOf("  function semanticScholarGraphMarkup(records, relation, nextOffset, provider, citationCount) {");
 const graphLoaderStart = workbench.indexOf("  async function loadSemanticScholarGraph", graphMarkupStart);
 assert.ok(openAlexHelperStart > graphUrlStart && graphMarkupStart > openAlexHelperStart && graphLoaderStart > graphMarkupStart);
 const semanticScholarGraphUrl = vm.runInNewContext(
