@@ -391,100 +391,323 @@
   }
 
 
-  function semanticScholarGraphMarkup(records, relation, nextOffset) {
-    const nestedField = relation === "citations" ? "citingPaper" : "citedPaper";
-    const heading = relation === "citations"
-      ? "Papers that cite this paper"
-      : "References cited by this paper";
-
-    const rows = (Array.isArray(records) ? records : []).map(record => {
-      const paper = record && record[nestedField] || {};
-      const title = paper.title || "Untitled paper";
-      const authors = Array.isArray(paper.authors)
-        ? paper.authors.map(author => author && author.name || "").filter(Boolean).join(", ")
-        : "";
-      const year = paper.year ? String(paper.year) : "";
-      const url = typeof paper.url === "string" && /^https?:\/\//i.test(paper.url)
-        ? paper.url
-        : "";
-      const titleMarkup = url
-        ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(title) + '</a>'
-        : esc(title);
-      const contexts = Array.isArray(record.contexts)
-        ? record.contexts.filter(Boolean).slice(0, 2)
-        : [];
-      const intents = Array.isArray(record.intents)
-        ? record.intents.filter(Boolean).join(", ")
-        : "";
-
-      return '<article class="swa-item">' +
-        '<div class="swa-line"><strong>' + titleMarkup + '</strong><span class="swa-muted">' + esc(year) + '</span></div>' +
-        (authors ? '<p>' + esc(authors) + '</p>' : '') +
-        (intents ? '<p class="swa-muted">Citation intent: ' + esc(intents) + '</p>' : '') +
-        contexts.map(context => '<p class="swa-muted">Citation context: ' + esc(context) + '</p>').join("") +
-        (record.isInfluential ? '<span class="swa-pill">Influential citation</span>' : '') +
-        '</article>';
-    }).join("");
-
-    const more = Number.isInteger(nextOffset) && nextOffset >= 0
-      ? '<div class="swa-actions"><button class="swa-btn" data-action="load-more-citation-graph" data-relation="' + esc(relation) + '" data-offset="' + nextOffset + '">Load more</button></div>'
-      : "";
-
-    return '<section class="swa-citation-graph">' +
-      '<h3>' + heading + '</h3>' +
-      '<p class="swa-muted">Direct records in Semantic Scholar’s citation graph.</p>' +
-      (rows || '<p class="swa-muted">No matching records were found in Semantic Scholar’s index. This does not prove that no papers cite or are cited by this work.</p>') +
-      more +
-      '</section>';
+  function openAlexWorkLookupUrl(p) {
+    if (!p) return "";
+    const doi = doiOf(p);
+    const pmid = String(p.pmid || p.externalIds?.PubMed || "").trim();
+    const filter = doi ? "doi:https://doi.org/" + doi : (pmid ? "ids.pmid:" + pmid : "");
+    if (!filter) return "";
+    const params = new URLSearchParams({
+      filter,
+      per_page:"1",
+      select:"id,display_name,publication_year,authorships,primary_location,referenced_works,cited_by_count"
+    });
+    return "https://api.openalex.org/works?" + params.toString();
   }
 
 
-  async function loadSemanticScholarGraph(p, relation, offset = 0) {
+  function openAlexGraphUrl(workId, relation, page = {}) {
+    if (!workId || !["citations","references"].includes(relation)) return "";
+    const id = String(workId).split("/").pop();
+    if (!/^W\d+$/i.test(id)) return "";
+    const params = new URLSearchParams({
+      per_page:"20",
+      select:"id,display_name,publication_year,authorships,primary_location,doi"
+    });
+    if (relation === "citations") {
+      params.set("filter","cites:" + id);
+      params.set("sort","publication_date:desc");
+      params.set("page",String(Math.max(1,Number(page.value)||1)));
+    } else {
+      const offset = Math.max(0,Number(page.value)||0);
+      const ids = (Array.isArray(page.referenceIds)?page.referenceIds:[])
+        .slice(offset,offset+20)
+        .map(value=>String(value||"").split("/").pop())
+        .filter(value=>/^W\d+$/i.test(value));
+      if (!ids.length) return "";
+      params.set("filter","openalex:" + ids.join("|"));
+    }
+    return "https://api.openalex.org/works?" + params.toString();
+  }
+
+
+  function mapOpenAlexGraphRecords(papers, relation) {
+    const field = relation === "citations" ? "citingPaper" : "citedPaper";
+    return (Array.isArray(papers)?papers:[]).map(paper=>{
+      const authors = Array.isArray(paper.authorships)
+        ? paper.authorships.map(item=>item&&item.author&&item.author.display_name||"").filter(Boolean).map(name=>({name}))
+        : [];
+      const location = paper.primary_location || {};
+      const source = location.source || {};
+      return {
+        [field]: {
+          title:paper.display_name||"Untitled paper",
+          year:paper.publication_year||"",
+          authors,
+          url:location.landing_page_url||paper.doi||paper.id||"",
+          venue:source.display_name||""
+        },
+        contexts:[],
+        intents:[],
+        isInfluential:false
+      };
+    });
+  }
+
+
+  function europePmcLookupUrl(p) {
+    if (!p) return "";
+    const pmid = String(p.pmid||p.externalIds?.PubMed||"").trim();
+    if (pmid) return "https://www.ebi.ac.uk/europepmc/webservices/rest/MED/"+encodeURIComponent(pmid)+"/";
+    const pmcid = String(p.pmcid||p.externalIds?.PMC||"").replace(/^PMC/i,"").trim();
+    if (pmcid) return "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC/"+encodeURIComponent(pmcid)+"/";
+    const doi = doiOf(p);
+    if (!doi) return "";
+    const params = new URLSearchParams({query:"EXT_ID:"+doi,format:"json",resultType:"core",pageSize:"1"});
+    return "https://www.ebi.ac.uk/europepmc/webservices/rest/search?"+params.toString();
+  }
+
+
+  function mapEuropePmcGraphRecords(records, relation) {
+    const field = relation === "citations" ? "citingPaper" : "citedPaper";
+    return (Array.isArray(records)?records:[]).map(record=>{
+      const id = String(record.id||"");
+      const source = String(record.source||"MED").toUpperCase();
+      const doi = String(record.doi||"").trim();
+      const url = source==="MED"&&id
+        ? "https://pubmed.ncbi.nlm.nih.gov/"+encodeURIComponent(id)+"/"
+        : (doi
+          ? "https://doi.org/"+encodeURIComponent(doi)
+          : (id?"https://europepmc.org/article/"+encodeURIComponent(source)+"/"+encodeURIComponent(id):""));
+      const authors = String(record.authorString||"").split(/,\s*/).filter(Boolean).map(name=>({name}));
+      return {
+        [field]: {
+          title:record.title||"Untitled paper",
+          year:record.pubYear||"",
+          authors,
+          url,
+          venue:record.journalAbbreviation||record.journalTitle||""
+        },
+        contexts:record.text?[record.text]:[],
+        intents:[],
+        isInfluential:false
+      };
+    });
+  }
+
+
+  async function fetchCitationJson(url, provider) {
+    const controller = new AbortController();
+    const timer = setTimeout(()=>controller.abort(),15000);
+    try {
+      const response = await fetch(url,{signal:controller.signal});
+      if (!response.ok) throw new Error(provider+" returned HTTP "+response.status+".");
+      return await response.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+
+  async function fetchOpenAlexGraph(p, relation, page, container) {
+    let work = container._openAlexWork;
+    if (!work) {
+      const lookupUrl = openAlexWorkLookupUrl(p);
+      if (!lookupUrl) throw new Error("OpenAlex cannot resolve this paper without a DOI or PMID.");
+      const lookup = await fetchCitationJson(lookupUrl,"OpenAlex");
+      work = Array.isArray(lookup.results)?lookup.results[0]:null;
+      if (!work || !work.id) throw new Error("OpenAlex has no exact record for this paper.");
+      container._openAlexWork = work;
+    }
+
+    if (relation === "references") {
+      const refs = Array.isArray(work.referenced_works)?work.referenced_works:[];
+      const offset = Math.max(0,Number(page.value)||0);
+      const chunk = refs.slice(offset,offset+20);
+      if (!chunk.length) return {records:[],nextPage:null,provider:"OpenAlex"};
+      const url = openAlexGraphUrl(work.id,relation,{value:offset,referenceIds:refs});
+      const payload = await fetchCitationJson(url,"OpenAlex");
+      return {
+        records:mapOpenAlexGraphRecords(payload.results,relation),
+        nextPage:offset+chunk.length<refs.length?{type:"offset",value:offset+chunk.length}:null,
+        provider:"OpenAlex"
+      };
+    }
+
+    const currentPage = Math.max(1,Number(page.value)||1);
+    const url = openAlexGraphUrl(work.id,relation,{value:currentPage});
+    const payload = await fetchCitationJson(url,"OpenAlex");
+    const total = Number(payload.meta&&payload.meta.count||0);
+    return {
+      records:mapOpenAlexGraphRecords(payload.results,relation),
+      nextPage:currentPage*20<total?{type:"page",value:currentPage+1}:null,
+      provider:"OpenAlex"
+    };
+  }
+
+
+  async function fetchEuropePmcGraph(p, relation, page) {
+    const lookupUrl = europePmcLookupUrl(p);
+    if (!lookupUrl) throw new Error("Europe PMC cannot resolve this paper without a PMID, PMCID or DOI.");
+    let source = "MED";
+    let id = String(p.pmid||"").trim();
+    if (!id) {
+      const pmcid = String(p.pmcid||"").replace(/^PMC/i,"").trim();
+      if (pmcid) {
+        source = "PMC";
+        id = pmcid;
+      } else {
+        const lookup = await fetchCitationJson(lookupUrl,"Europe PMC");
+        const found = lookup.resultList&&Array.isArray(lookup.resultList.result)?lookup.resultList.result[0]:null;
+        if (!found||!found.id||!found.source) throw new Error("Europe PMC has no exact record for this paper.");
+        source = String(found.source).toUpperCase();
+        id = String(found.id);
+      }
+    }
+
+    const offset = Math.max(0,Number(page.value)||0);
+    const pageNumber = Math.floor(offset/20)+1;
+    const url = "https://www.ebi.ac.uk/europepmc/webservices/rest/"+encodeURIComponent(source)+"/"+
+      encodeURIComponent(id)+"/"+relation+"?format=json&pageSize=20&page="+pageNumber;
+    const payload = await fetchCitationJson(url,"Europe PMC");
+    const list = relation==="citations"
+      ? payload.citationList&&payload.citationList.citation
+      : payload.referenceList&&payload.referenceList.reference;
+    const records = mapEuropePmcGraphRecords(list,relation);
+    const total = Number(payload.hitCount||0);
+    return {
+      records,
+      nextPage:offset+records.length<total&&records.length?{type:"offset",value:offset+records.length}:null,
+      provider:"Europe PMC"
+    };
+  }
+
+
+  function semanticScholarGraphMarkup(records, relation, nextOffset, provider = "Semantic Scholar") {
+    const field = relation==="citations"?"citingPaper":"citedPaper";
+    const heading = relation==="citations"?"Papers that cite this paper":"References cited by this paper";
+    const rows = (Array.isArray(records)?records:[]).map(record=>{
+      const paper = record&&record[field]||{};
+      const title = paper.title||"Untitled paper";
+      const authors = Array.isArray(paper.authors)?paper.authors.map(a=>a&&a.name||"").filter(Boolean).join(", "):"";
+      const year = paper.year?String(paper.year):"";
+      const url = typeof paper.url==="string"&&/^https?:\/\//i.test(paper.url)?paper.url:"";
+      const titleMarkup = url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(title)+'</a>':esc(title);
+      const contexts = Array.isArray(record.contexts)?record.contexts.filter(Boolean).slice(0,2):[];
+      const intents = Array.isArray(record.intents)?record.intents.filter(Boolean).join(", "):"";
+      return '<article class="swa-item">'+
+        '<div class="swa-line"><strong>'+titleMarkup+'</strong><span class="swa-muted">'+esc(year)+'</span></div>'+
+        (authors?'<p>'+esc(authors)+'</p>':'')+
+        (paper.venue?'<p class="swa-muted">'+esc(paper.venue)+'</p>':'')+
+        (intents?'<p class="swa-muted">Citation intent: '+esc(intents)+'</p>':'')+
+        contexts.map(c=>'<p class="swa-muted">Citation context: '+esc(c)+'</p>').join("")+
+        (record.isInfluential?'<span class="swa-pill">Influential citation</span>':'')+
+        '</article>';
+    }).join("");
+
+    let continuation = nextOffset;
+    if (typeof continuation === "number" && continuation >= 0) continuation = {type:"offset",value:continuation};
+    let more = "";
+    if (continuation && ["page","offset"].includes(continuation.type)) {
+      const attr = continuation.type==="page"
+        ? 'data-page="'+Number(continuation.value)+'"'
+        : 'data-offset="'+Number(continuation.value)+'"';
+      more = '<div class="swa-actions"><button class="swa-btn" data-action="load-more-citation-graph" data-relation="'+
+        esc(relation)+'" data-provider="'+esc(provider.toLowerCase().replace(/[^a-z]/g,""))+'" '+attr+'>Load more</button></div>';
+    }
+    return '<section class="swa-citation-graph"><h3>'+heading+'</h3>'+
+      '<p class="swa-muted">Direct records in '+esc(provider)+'’s citation index.</p>'+
+      (rows||'<p class="swa-muted">No matching records were found in this index. This does not prove that no papers cite or are cited by this work.</p>')+
+      more+'</section>';
+  }
+
+
+  async function loadSemanticScholarGraph(p, relation, page = {type:"start"}) {
     const container = $("#swaCitationGraph");
     if (!container) return;
+    if (!page || typeof page!=="object") page={type:"offset",value:Number(page)||0};
 
-    const endpoint = semanticScholarGraphUrl(p, relation, offset);
-    if (!endpoint) {
-      container.innerHTML = '<p class="swa-muted">No supported paper identifier is available for exact citation lookup.</p>';
-      return;
-    }
+    const initial = page.type==="start";
+    const requestKey = relation+":"+String(page.value||0)+":"+String(page.provider||"");
+    container.dataset.request=requestKey;
+    const buttons = $$('[data-action="show-citation-graph"]',$("#swaModalContent"));
+    buttons.forEach(item=>{item.disabled=false;});
+    const button = $('[data-action="show-citation-graph"][data-relation="'+relation+'"]',$("#swaModalContent"));
+    if (button) button.disabled=true;
 
-    const requestKey = relation + ":" + offset;
-    container.dataset.request = requestKey;
-    const button = $('[data-action="show-citation-graph"][data-relation="' + relation + '"]', $("#swaModalContent"));
-    if (button) button.disabled = true;
-    if (offset === 0) {
-      container._records = [];
-      container.innerHTML = '<p class="swa-muted">Loading direct citation records…</p>';
+    if (initial) {
+      container._records=[];
+      container._openAlexWork=null;
+      container.innerHTML='<p class="swa-muted">Loading exact citation records…</p>';
     } else {
-      const moreButton = $('[data-action="load-more-citation-graph"]', container);
-      if (moreButton) moreButton.disabled = true;
+      const more = $('[data-action="load-more-citation-graph"]',container);
+      if (more) more.disabled=true;
     }
 
+    const previous = !initial&&Array.isArray(container._records)?container._records:[];
+    let result=null;
+    const failures=[];
     try {
-      const response = await fetch(endpoint, {headers:{Accept:"application/json"}});
-      if (response.status === 429) {
-        throw new Error("Semantic Scholar rate limit reached. Please try again later.");
-      }
-      if (!response.ok) {
-        throw new Error("Semantic Scholar could not retrieve this paper’s citation graph (HTTP " + response.status + ").");
+      if (!initial&&page.provider==="openalex") {
+        const next=await fetchOpenAlexGraph(p,relation,page,container);
+        result={...next,records:previous.concat(next.records)};
+      } else if (!initial&&page.provider==="europepmc") {
+        const next=await fetchEuropePmcGraph(p,relation,page);
+        result={...next,records:previous.concat(next.records)};
+      } else if (!initial&&page.provider==="semanticscholar") {
+        const offset=Math.max(0,Number(page.value)||0);
+        const url=semanticScholarGraphUrl(p,relation,offset);
+        if (!url) throw new Error("Semantic Scholar has no exact identifier for this paper.");
+        const payload=await fetchCitationJson(url,"Semantic Scholar");
+        const records=Array.isArray(payload.data)?payload.data:[];
+        result={
+          records:previous.concat(records),
+          nextPage:Number.isInteger(payload.next)&&payload.next>offset?{type:"offset",value:payload.next}:null,
+          provider:"Semantic Scholar"
+        };
+      } else {
+        const attempts=[
+          async()=>fetchOpenAlexGraph(p,relation,{type:"page",value:1},container),
+          async()=>{
+            const url=semanticScholarGraphUrl(p,relation,0);
+            if (!url) throw new Error("Semantic Scholar has no exact identifier for this paper.");
+            const payload=await fetchCitationJson(url,"Semantic Scholar");
+            return {
+              records:Array.isArray(payload.data)?payload.data:[],
+              nextPage:Number.isInteger(payload.next)&&payload.next>0?{type:"offset",value:payload.next}:null,
+              provider:"Semantic Scholar"
+            };
+          },
+          async()=>fetchEuropePmcGraph(p,relation,{type:"offset",value:0})
+        ];
+
+        let emptySuccess=null;
+        for (const attempt of attempts) {
+          try {
+            const candidate=await attempt();
+            if (candidate.records.length) {result=candidate;break;}
+            if (!emptySuccess) emptySuccess=candidate;
+          } catch(error) {failures.push(error);}
+        }
+        if (!result) result=emptySuccess;
       }
 
-      const payload = await response.json();
-      if (container.dataset.request !== requestKey) return;
-      const page = Array.isArray(payload.data) ? payload.data : [];
-      const previous = offset > 0 && Array.isArray(container._records) ? container._records : [];
-      const combined = previous.concat(page);
-      container._records = combined;
-      const nextOffset = Number.isInteger(payload.next) && payload.next > offset
-        ? payload.next
-        : null;
-      container.innerHTML = semanticScholarGraphMarkup(combined, relation, nextOffset);
-    } catch (error) {
-      if (container.dataset.request !== requestKey) return;
-      container.innerHTML = '<p class="swa-muted">' + esc(error && error.message || "Citation lookup failed.") + '</p>';
+      if (container.dataset.request!==requestKey) return;
+      if (!result) {
+        const reason=failures.map(error=>error&&error.message||"").filter(Boolean).join(" ");
+        container.innerHTML='<p class="swa-muted">The citation services could not load this exact paper’s citation records. This may be a temporary connection or API problem. Please try again.</p>'+
+          '<div class="swa-actions"><button class="swa-btn" data-action="show-citation-graph" data-relation="'+esc(relation)+'">Retry</button></div>'+
+          (reason?'<p class="swa-muted">'+esc(reason)+'</p>':"");
+        return;
+      }
+      container._records=result.records;
+      container.innerHTML=semanticScholarGraphMarkup(result.records,relation,result.nextPage,result.provider);
+    } catch(error) {
+      if (container.dataset.request!==requestKey) return;
+      container.innerHTML='<p class="swa-muted">Unable to load this citation page. Please try again.</p>'+
+        '<p class="swa-muted">'+esc(error&&error.message||"Unknown citation lookup error.")+'</p>';
     } finally {
-      if (container.dataset.request === requestKey && button) button.disabled = false;
+      if (container.dataset.request===requestKey&&button) button.disabled=false;
     }
   }
 
@@ -504,7 +727,7 @@
       (p.relatedTitleGroup?'<span class="swa-pill">Possible related title/version</span>':'')+
       '<h3>Abstract</h3><div class="swa-abstract">'+esc(abstractOf(p)||(p.abstract_status==="retrieval-failed"?"PubMed could not retrieve the abstract for this search. Try the search again or open the publication.":"No abstract was supplied by the source."))+'</div>'+
       '<h3>Direct citation relationships</h3>'+
-      '<p class="swa-muted">These lists come from Semantic Scholar’s citation graph for this exact paper—not a general topic search. Coverage depends on the records indexed by Semantic Scholar.</p>'+
+      '<p class="swa-muted">STracker checks OpenAlex first, then Semantic Scholar and Europe PMC as fallbacks. Each service looks up this exact paper by identifier, not by a broad title search.</p>'+
       graphActions+
       '<div class="swa-actions"><button class="swa-btn primary" data-action="save-detail">Save to library</button><button class="swa-btn" data-action="copy-cite">Copy citation</button>'+
       (urlOf(p)?'<a class="swa-btn" href="'+esc(urlOf(p))+'" target="_blank" rel="noopener noreferrer">Open publication</a>':'')+
@@ -720,8 +943,12 @@
       const a=b.dataset.action,key=$("#swaModal").dataset.key;let p=null;try{p=JSON.parse($("#swaModal").dataset.paper||"null");}catch(_){}
       if(a==="save-detail"&&p)savePaper(p);
       if(a==="copy-cite"&&p)copyText(citation(p));
-      if(a==="show-citation-graph"&&p)loadSemanticScholarGraph(p,b.dataset.relation,0);
-      if(a==="load-more-citation-graph"&&p)loadSemanticScholarGraph(p,b.dataset.relation,Number(b.dataset.offset)||0);
+      if(a==="show-citation-graph"&&p)loadSemanticScholarGraph(p,b.dataset.relation,{type:"start"});
+      if(a==="load-more-citation-graph"&&p)loadSemanticScholarGraph(p,b.dataset.relation,{
+        type:b.dataset.page?"page":"offset",
+        value:b.dataset.page||Number(b.dataset.offset)||0,
+        provider:b.dataset.provider||"openalex"
+      });
       if(a==="save-note"){
         if(!libraryEntry(key)&&p)savePaper(p);
         const e=libraryEntry(key);if(e){e.notes=$("#swaNote").value;e.tags=$("#swaTags").value.split(",").map(x=>x.trim()).filter(Boolean);save();toast("Notes and tags saved.");}

@@ -7,8 +7,8 @@ const workbench = fs.readFileSync("workbench.js", "utf8");
 const html = fs.readFileSync("index.html", "utf8");
 
 assert.ok(html.includes('<script src="app.js?v=citation-count-layout-20261214"></script>'));
-assert.ok(html.includes('<script src="workbench.js?v=paper-citation-graph-20261214"></script>'));
-assert.ok(html.indexOf('<script src="app.js?v=citation-count-layout-20261214"></script>') < html.indexOf('<script src="workbench.js?v=paper-citation-graph-20261214"></script>'));
+assert.ok(html.includes('<script src="workbench.js?v=multi-source-citation-graph-20261214"></script>'));
+assert.ok(html.indexOf('<script src="app.js?v=citation-count-layout-20261214"></script>') < html.indexOf('<script src="workbench.js?v=multi-source-citation-graph-20261214"></script>'));
 
 assert.ok(app.includes("efetch.fcgi?"), "PubMed must retrieve full article XML through EFetch.");
 assert.ok(app.includes("await fetchText(abstractUrl)"), "PubMed EFetch must use the timeout-protected text fetcher.");
@@ -163,6 +163,46 @@ assert.equal(semanticScholarPaperId({id:"arxiv:2401.12345"}), "ARXIV:2401.12345"
 assert.equal(semanticScholarPaperId({id:"semanticscholar:abc123"}), "abc123");
 assert.equal(semanticScholarPaperId({title:"No stable identifier"}), "");
 
+const openAlexLookupStart = workbench.indexOf("  function openAlexWorkLookupUrl(p) {");
+const openAlexGraphUrlStart = workbench.indexOf("  function openAlexGraphUrl(workId, relation, page = {}) {",openAlexLookupStart);
+const openAlexMapperStart = workbench.indexOf("  function mapOpenAlexGraphRecords(papers, relation) {",openAlexGraphUrlStart);
+const europeLookupStart = workbench.indexOf("  function europePmcLookupUrl(p) {",openAlexMapperStart);
+const europeMapperStart = workbench.indexOf("  function mapEuropePmcGraphRecords(records, relation) {",europeLookupStart);
+assert.ok(openAlexLookupStart!==-1 && openAlexGraphUrlStart>openAlexLookupStart);
+assert.ok(openAlexMapperStart>openAlexGraphUrlStart && europeLookupStart>openAlexMapperStart);
+assert.ok(europeMapperStart>europeLookupStart);
+const openAlexWorkLookupUrl = vm.runInNewContext("(" + workbench.slice(openAlexLookupStart,openAlexGraphUrlStart).trim() + ")",{
+  doiOf:p=>String(p&&p.doi||"").replace(/^https?:\/\/(dx\.)?doi\.org\//i,""),URLSearchParams
+});
+assert.ok(openAlexWorkLookupUrl({doi:"https://doi.org/10.1000/example"}).includes("doi%3Ahttps%3A%2F%2Fdoi.org%2F10.1000%2Fexample"));
+assert.ok(openAlexWorkLookupUrl({pmid:"12345"}).includes("ids.pmid%3A12345"));
+assert.equal(openAlexWorkLookupUrl({title:"No identifier"}),"");
+const openAlexGraphUrl = vm.runInNewContext("(" + workbench.slice(openAlexGraphUrlStart,openAlexMapperStart).trim() + ")",{URLSearchParams});
+assert.ok(openAlexGraphUrl("https://openalex.org/W123","citations",{value:1}).includes("filter=cites%3AW123"));
+assert.ok(openAlexGraphUrl("https://openalex.org/W123","citations",{value:2}).includes("page=2"));
+assert.ok(openAlexGraphUrl("https://openalex.org/W123","references",{value:0,referenceIds:["https://openalex.org/W1","https://openalex.org/W2"]}).includes("filter=openalex%3AW1%7CW2"));
+assert.equal(openAlexGraphUrl("W123","invalid",{}),"");
+const mapOpenAlexGraphRecords = vm.runInNewContext("(" + workbench.slice(openAlexMapperStart,europeLookupStart).trim() + ")",{});
+const mappedOpenAlex = mapOpenAlexGraphRecords([{
+  display_name:"OpenAlex citing paper",publication_year:2024,
+  authorships:[{author:{display_name:"A. Researcher"}}],
+  primary_location:{landing_page_url:"https://example.org/paper",source:{display_name:"Example Journal"}}
+}],"citations");
+assert.equal(mappedOpenAlex[0].citingPaper.title,"OpenAlex citing paper");
+assert.equal(mappedOpenAlex[0].citingPaper.authors[0].name,"A. Researcher");
+assert.equal(mappedOpenAlex[0].citingPaper.venue,"Example Journal");
+const europePmcLookupUrl = vm.runInNewContext("(" + workbench.slice(europeLookupStart,europeMapperStart).trim() + ")",{
+  doiOf:p=>String(p&&p.doi||"").replace(/^https?:\/\/(dx\.)?doi\.org\//i,""),URLSearchParams
+});
+assert.ok(europePmcLookupUrl({pmid:"12345"}).includes("/MED/12345/"));
+assert.ok(europePmcLookupUrl({doi:"10.1000/example"}).includes("EXT_ID%3A10.1000%2Fexample"));
+const mapEuropePmcGraphRecords = vm.runInNewContext("(" + workbench.slice(europeMapperStart,workbench.indexOf("  async function fetchCitationJson",europeMapperStart)).trim() + ")",{});
+const mappedEuropeGraph = mapEuropePmcGraphRecords([{id:"123456",source:"MED",title:"EPMC cited paper",pubYear:"2025",authorString:"A. Author"}],"citations");
+assert.equal(mappedEuropeGraph[0].citingPaper.title,"EPMC cited paper");
+assert.ok(workbench.includes("fetchOpenAlexGraph"));
+assert.ok(workbench.includes("fetchEuropePmcGraph"));
+assert.ok(workbench.includes("api.openalex.org/works"));
+assert.ok(workbench.includes("Please try again."));
 const graphMarkupStart = workbench.indexOf("  function semanticScholarGraphMarkup(records, relation, nextOffset) {");
 const graphLoaderStart = workbench.indexOf("  async function loadSemanticScholarGraph", graphMarkupStart);
 assert.ok(graphMarkupStart !== -1 && graphLoaderStart > graphMarkupStart);
