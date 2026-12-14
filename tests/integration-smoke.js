@@ -229,7 +229,7 @@ const openCitationsGraphUrl = vm.runInNewContext("(" + workbench.slice(openCitat
 assert.equal(openCitationsGraphUrl({doi:"10.1000/example"},"citations"),"https://api.opencitations.net/index/v2/citations/doi:10.1000/example");
 assert.equal(openCitationsGraphUrl({title:"no id"},"citations"),"");
 const openCitationCountStart = workbench.indexOf("  function openCitationsCountUrl(p) {");
-const openCitationCountFetchStart = workbench.indexOf("  async function fetchOpenCitationsGraph(p, relation, page, container) {",openCitationCountStart);
+const openCitationCountFetchStart = workbench.indexOf("  function openCitationsIdentifiers(value) {",openCitationCountStart);
 assert.ok(openCitationCountStart>0 && openCitationCountFetchStart>openCitationCountStart);
 const openCitationsCountUrl = vm.runInNewContext("(" + workbench.slice(openCitationCountStart,openCitationCountFetchStart).trim() + ")",{openCitationsIdentifier});
 assert.equal(openCitationsCountUrl({doi:"10.1000/example"}),"https://api.opencitations.net/index/v2/citation-count/doi:10.1000/example");
