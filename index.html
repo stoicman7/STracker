@@ -855,20 +855,27 @@
     }
 
     .paper-citation-count {
+      display: inline-flex;
       flex: 0 0 auto;
+      align-items: baseline;
+      justify-content: center;
+      gap: 4px;
       margin-left: auto;
-      padding-top: 1px;
+      padding: 4px 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--paper-sunken);
       color: var(--ink-soft);
       font-size: 12px;
       font-weight: 600;
-      line-height: 1.45;
+      line-height: 1.35;
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
 
     @media (max-width: 520px) {
       .paper-topline { gap: 8px; }
-      .paper-citation-count { font-size: 11.5px; }
+      .paper-citation-count { font-size: 11.5px; padding: 3px 6px; }
     }
 
     .paper-publication-dates strong {
@@ -1927,8 +1934,8 @@
        JAVASCRIPT
        ======================================================= -->
 
-  <script src="app.js?v=citation-count-layout-20261214"></script>
-  <script src="workbench.js?v=multi-source-citation-graph-20261214"></script>
+  <script src="app.js?v=multi-source-citation-counts-20261214"></script>
+  <script src="workbench.js?v=multi-source-citations-20261214"></script>
 
 </body>
 

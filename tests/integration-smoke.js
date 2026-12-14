@@ -198,7 +198,49 @@ assert.ok(europePmcLookupUrl({pmid:"12345"}).includes("/MED/12345/"));
 assert.ok(europePmcLookupUrl({doi:"10.1000/example"}).includes("EXT_ID%3A10.1000%2Fexample"));
 const mapEuropePmcGraphRecords = vm.runInNewContext("(" + workbench.slice(europeMapperStart,workbench.indexOf("  async function fetchCitationJson",europeMapperStart)).trim() + ")",{});
 const mappedEuropeGraph = mapEuropePmcGraphRecords([{id:"123456",source:"MED",title:"EPMC cited paper",pubYear:"2025",authorString:"A. Author"}],"citations");
+
 assert.equal(mappedEuropeGraph[0].citingPaper.title,"EPMC cited paper");
+
+const iciteStart = workbench.indexOf("  function iCitePmid(p) {");
+const iciteMapStart = workbench.indexOf("  function mapICiteGraphRecords(papers, relation) {",iciteStart);
+const iciteFetchStart = workbench.indexOf("  async function fetchICiteGraph(p, relation, page, container) {",iciteMapStart);
+const openCitationStart = workbench.indexOf("  function openCitationsIdentifier(p) {",iciteFetchStart);
+const openCitationUrlStart = workbench.indexOf("  function openCitationsGraphUrl(p, relation) {",openCitationStart);
+const openCitationIdsStart = workbench.indexOf("  function openCitationsIdentifiers(value) {",openCitationUrlStart);
+const openCitationMapperStart = workbench.indexOf("  function mapOpenCitationsGraphRecords(edges, metadata, relation) {",openCitationIdsStart);
+const openCitationFetchStart = workbench.indexOf("  async function fetchOpenCitationsGraph(p, relation, page, container) {",openCitationMapperStart);
+assert.ok(iciteStart!==-1 && iciteMapStart>iciteStart && iciteFetchStart>iciteMapStart);
+assert.ok(openCitationStart>iciteFetchStart && openCitationUrlStart>openCitationStart && openCitationIdsStart>openCitationUrlStart);
+assert.ok(openCitationMapperStart>openCitationIdsStart && openCitationFetchStart>openCitationMapperStart);
+const iCitePmid = vm.runInNewContext("(" + workbench.slice(iciteStart,iciteMapStart).trim() + ")",{});
+assert.equal(iCitePmid({pmid:"12345"}),"12345");
+const mapICiteGraphRecords = vm.runInNewContext("(" + workbench.slice(iciteMapStart,iciteFetchStart).trim() + ")",{});
+const iciteRecords = mapICiteGraphRecords([{pmid:7654321,title:"NIH citing paper",pubYear:2025,authors:["A. Author"],journalNameIso:"Example Journal",doi:"10.1234/example"}],"citations");
+assert.equal(iciteRecords[0].citingPaper.title,"NIH citing paper");
+assert.equal(iciteRecords[0].citingPaper.year,2025);
+assert.equal(iciteRecords[0].citingPaper.url,"https://doi.org/10.1234%2Fexample");
+const openCitationsIdentifier = vm.runInNewContext("(" + workbench.slice(openCitationStart,openCitationUrlStart).trim() + ")",{doiOf:p=>String(p&&p.doi||"").replace(/^https?:\\/\\/(dx\\.)?doi\\.org\\//i,"")});
+assert.equal(openCitationsIdentifier({doi:"10.1000/example"}),"doi:10.1000/example");
+assert.equal(openCitationsIdentifier({pmid:"12345"}),"pmid:12345");
+const openCitationsGraphUrl = vm.runInNewContext("(" + workbench.slice(openCitationUrlStart,openCitationIdsStart).trim() + ")",{openCitationsIdentifier});
+assert.equal(openCitationsGraphUrl({doi:"10.1000/example"},"citations"),"https://api.opencitations.net/index/v2/citations/doi:10.1000/example");
+assert.equal(openCitationsGraphUrl({title:"no id"},"citations"),"");
+const openCitationsIdentifiers = vm.runInNewContext("(" + workbench.slice(openCitationIdsStart,openCitationMapperStart).trim() + ")",{});
+assert.deepEqual(Array.from(openCitationsIdentifiers("omid:br/123 doi:10.1000/x pmid:12345 openalex:W2")),["omid:br/123","doi:10.1000/x","pmid:12345","openalex:W2"]);
+const mapOpenCitationsGraphRecords = vm.runInNewContext("(" + workbench.slice(openCitationMapperStart,openCitationFetchStart).trim() + ")",{openCitationsIdentifiers});
+const cociRecords = mapOpenCitationsGraphRecords(
+  [{citing:"omid:br/123 doi:10.2000/citing",creation:"2024-02-01"}],
+  [{id:"omid:br/123 doi:10.2000/citing",title:"OpenCitations citing title",author:"Doe, Jane [orcid:123]; Smith, John",pub_date:"2024",venue:"Example Review [issn:1234]"}],
+  "citations"
+);
+assert.equal(cociRecords[0].citingPaper.title,"OpenCitations citing title");
+assert.equal(cociRecords[0].citingPaper.authors.length,2);
+assert.equal(cociRecords[0].citingPaper.venue,"Example Review");
+assert.equal(cociRecords[0].citingPaper.url,"https://doi.org/10.2000%2Fciting");
+assert.ok(workbench.includes("NIH iCite"));
+assert.ok(workbench.includes("OpenCitations (COCI)"));
+assert.ok(workbench.includes("citationCount"));
+
 assert.ok(workbench.includes("fetchOpenAlexGraph"));
 assert.ok(workbench.includes("fetchEuropePmcGraph"));
 assert.ok(workbench.includes("api.openalex.org/works"));
@@ -284,6 +326,7 @@ assert.ok(getCitationCountMarkup({cited_by_count:0}).includes("0 citations"));
 assert.equal(getCitationCountMarkup({}),"");
 assert.ok(app.includes("getPaperToplineMarkup(paper)"));
 assert.ok(html.includes(".paper-topline") && html.includes(".paper-citation-count"));
+assert.ok(html.includes("margin-left: auto;") && html.includes("background: var(--paper-sunken);"), "Citation count must remain a restrained, right-aligned metric.");
 
 const parserStart = app.indexOf("  function parsePubMedAbstracts(xmlText) {");
 const parserEnd = app.indexOf("\n\n  // ==========================================", parserStart);

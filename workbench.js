@@ -583,7 +583,181 @@
   }
 
 
-  function semanticScholarGraphMarkup(records, relation, nextOffset) {
+  function iCitePmid(p) {
+    return String(p && (p.pmid || p.externalIds && p.externalIds.PubMed) || "").trim();
+  }
+
+
+  function mapICiteGraphRecords(papers, relation) {
+    const field = relation === "citations" ? "citingPaper" : "citedPaper";
+    return (Array.isArray(papers) ? papers : []).map(record => {
+      const pmid = String(record && (record.pmid || record._id) || "").trim();
+      const rawAuthors = Array.isArray(record && record.authors) ? record.authors : [];
+      const authors = rawAuthors.map(author => {
+        if (typeof author === "string") return author;
+        if (!author || typeof author !== "object") return "";
+        return author.fullName || author.name ||
+          [author.firstName, author.lastName].filter(Boolean).join(" ");
+      }).filter(Boolean).map(name => ({name}));
+      const doi = String(record && record.doi || "").trim();
+      return {
+        [field]: {
+          title: String(record && record.title || "").trim() || "Bibliographic title unavailable",
+          year: record && (record.pubYear || record.year) || "",
+          authors,
+          url: doi ? "https://doi.org/" + encodeURIComponent(doi) :
+            (pmid ? "https://pubmed.ncbi.nlm.nih.gov/" + encodeURIComponent(pmid) + "/" : ""),
+          venue: record && (record.journalNameIso || record.journal) || ""
+        },
+        contexts: [],
+        intents: [],
+        isInfluential: false
+      };
+    });
+  }
+
+
+  async function fetchICiteGraph(p, relation, page, container) {
+    const pmid = iCitePmid(p);
+    if (!pmid) throw new Error("NIH iCite requires a PubMed ID (PMID).");
+
+    let target = container._iCiteTarget;
+    if (!target) {
+      const url = "https://icite.od.nih.gov/api/pubs/" + encodeURIComponent(pmid) + "?legacy=false";
+      target = await fetchCitationJson(url, "NIH iCite");
+      if (Array.isArray(target)) target = target[0] || null;
+      if (!target) throw new Error("NIH iCite has no exact record for this PMID.");
+      container._iCiteTarget = target;
+    }
+
+    const ids = relation === "citations"
+      ? (Array.isArray(target.citedByPmids) ? target.citedByPmids : [])
+      : (Array.isArray(target.citedPmids) ? target.citedPmids : []);
+    const offset = Math.max(0, Number(page && page.value) || 0);
+    const chunk = ids.slice(offset, offset + 20).map(value => String(value).trim()).filter(Boolean);
+    if (!chunk.length) {
+      return {
+        records: [],
+        nextPage: null,
+        provider: "NIH iCite",
+        citationCount: relation === "citations" && Number.isFinite(Number(target.citedByPmidCount))
+          ? Number(target.citedByPmidCount) : ids.length
+      };
+    }
+
+    const params = new URLSearchParams({
+      pmids: chunk.join(","),
+      legacy: "false"
+    });
+    const payload = await fetchCitationJson("https://icite.od.nih.gov/api/pubs?" + params.toString(), "NIH iCite");
+    const papers = Array.isArray(payload) ? payload :
+      (Array.isArray(payload.results) ? payload.results : (payload.pmid || payload._id ? [payload] : []));
+    const mapped = mapICiteGraphRecords(papers, relation);
+    const total = relation === "citations" && Number.isFinite(Number(target.citedByPmidCount))
+      ? Number(target.citedByPmidCount) : ids.length;
+
+    return {
+      records: mapped,
+      nextPage: offset + chunk.length < ids.length ? {type: "offset", value: offset + chunk.length} : null,
+      provider: "NIH iCite",
+      citationCount: total
+    };
+  }
+
+
+  function openCitationsIdentifier(p) {
+    if (!p) return "";
+    const doi = doiOf(p);
+    if (doi) return "doi:" + doi;
+    const pmid = iCitePmid(p);
+    return pmid ? "pmid:" + pmid : "";
+  }
+
+
+  function openCitationsGraphUrl(p, relation) {
+    if (!["citations", "references"].includes(relation)) return "";
+    const identifier = openCitationsIdentifier(p);
+    if (!identifier) return "";
+    return "https://api.opencitations.net/index/v2/" + relation + "/" + identifier;
+  }
+
+
+  function openCitationsIdentifiers(value) {
+    return String(value || "").match(/(?:doi|pmid|omid|openalex|pmcid):[^\\s;]+/gi) || [];
+  }
+
+
+  function mapOpenCitationsGraphRecords(edges, metadata, relation) {
+    const field = relation === "citations" ? "citingPaper" : "citedPaper";
+    const metaRows = Array.isArray(metadata) ? metadata : [];
+    return (Array.isArray(edges) ? edges : []).map(edge => {
+      const ids = openCitationsIdentifiers(edge && (relation === "citations" ? edge.citing : edge.cited));
+      const match = metaRows.find(item => {
+        const metaIds = openCitationsIdentifiers(item && item.id);
+        return metaIds.some(id => ids.some(candidate => candidate.toLowerCase() === id.toLowerCase()));
+      }) || {};
+      const doi = (ids.find(id => /^doi:/i.test(id)) || "").slice(4);
+      const pmid = (ids.find(id => /^pmid:/i.test(id)) || "").slice(5);
+      const openAlex = (ids.find(id => /^openalex:/i.test(id)) || "").slice(9);
+      const authorNames = String(match.author || "").split(";").map(value => value.replace(/\\s*\\[[^\\]]*\\]\\s*$/, "").trim()).filter(Boolean);
+      const venue = String(match.venue || "").replace(/\\s*\\[[^\\]]*\\]\\s*$/, "").trim();
+      return {
+        [field]: {
+          title: String(match.title || "").trim() || "Bibliographic details unavailable",
+          year: match.pub_date || String(edge && edge.creation || "").slice(0, 4),
+          authors: authorNames.map(name => ({name})),
+          url: doi ? "https://doi.org/" + encodeURIComponent(doi) :
+            (pmid ? "https://pubmed.ncbi.nlm.nih.gov/" + encodeURIComponent(pmid) + "/" :
+              (openAlex ? "https://openalex.org/" + encodeURIComponent(openAlex) : "")),
+          venue
+        },
+        contexts: [],
+        intents: [],
+        isInfluential: false
+      };
+    });
+  }
+
+
+  async function fetchOpenCitationsGraph(p, relation, page, container) {
+    const url = openCitationsGraphUrl(p, relation);
+    if (!url) throw new Error("OpenCitations requires a DOI or PMID.");
+    if (!Array.isArray(container._openCitationsEdges)) {
+      const payload = await fetchCitationJson(url, "OpenCitations");
+      container._openCitationsEdges = Array.isArray(payload) ? payload : [];
+    }
+
+    const edges = container._openCitationsEdges;
+    const offset = Math.max(0, Number(page && page.value) || 0);
+    const chunk = edges.slice(offset, offset + 20);
+    if (!chunk.length) {
+      return {records: [], nextPage: null, provider: "OpenCitations (COCI)", citationCount: relation === "citations" ? edges.length : null};
+    }
+
+    const identifiers = Array.from(new Set(chunk.flatMap(edge =>
+      openCitationsIdentifiers(edge && (relation === "citations" ? edge.citing : edge.cited))
+    )));
+    let metadata = [];
+    if (identifiers.length) {
+      const metaUrl = "https://api.opencitations.net/meta/v1/metadata/" + encodeURIComponent(identifiers.join("__"));
+      try {
+        const payload = await fetchCitationJson(metaUrl, "OpenCitations Meta");
+        metadata = Array.isArray(payload) ? payload : [];
+      } catch (error) {
+        metadata = [];
+      }
+    }
+
+    return {
+      records: mapOpenCitationsGraphRecords(chunk, metadata, relation),
+      nextPage: offset + chunk.length < edges.length ? {type: "offset", value: offset + chunk.length} : null,
+      provider: "OpenCitations (COCI)",
+      citationCount: relation === "citations" ? edges.length : null
+    };
+  }
+
+
+  function semanticScholarGraphMarkup(records, relation, nextOffset, provider, citationCount) {
     const provider = arguments.length > 3 && arguments[3] ? arguments[3] : "Semantic Scholar";
     const field = relation==="citations"?"citingPaper":"citedPaper";
     const heading = relation==="citations"?"Papers that cite this paper":"References cited by this paper";
@@ -617,7 +791,7 @@
         esc(relation)+'" data-provider="'+esc(provider.toLowerCase().replace(/[^a-z]/g,""))+'" '+attr+'>Load more</button></div>';
     }
     return '<section class="swa-citation-graph"><h3>'+heading+'</h3>'+
-      '<p class="swa-muted">Direct records in '+esc(provider)+'’s citation index.</p>'+
+      '<p class="swa-muted">Direct records in '+esc(provider)+'’s citation index.'+(Number.isFinite(Number(citationCount))&&citationCount!==null?' · '+esc(new Intl.NumberFormat().format(Number(citationCount)))+' citations reported':'')+'.</p>'+
       (rows||'<p class="swa-muted">No matching records were found in this index. This does not prove that no papers cite or are cited by this work.</p>')+
       more+'</section>';
   }
@@ -639,6 +813,8 @@
     if (initial) {
       container._records=[];
       container._openAlexWork=null;
+      container._iCiteTarget=null;
+      container._openCitationsEdges=null;
       container.innerHTML='<p class="swa-muted">Loading exact citation records…</p>';
     } else {
       const more = $('[data-action="load-more-citation-graph"]',container);
@@ -651,6 +827,12 @@
     try {
       if (!initial&&page.provider==="openalex") {
         const next=await fetchOpenAlexGraph(p,relation,page,container);
+        result={...next,records:previous.concat(next.records)};
+      } else if (!initial&&page.provider==="nihicite") {
+        const next=await fetchICiteGraph(p,relation,page,container);
+        result={...next,records:previous.concat(next.records)};
+      } else if (!initial&&page.provider==="opencitationscoci") {
+        const next=await fetchOpenCitationsGraph(p,relation,page,container);
         result={...next,records:previous.concat(next.records)};
       } else if (!initial&&page.provider==="europepmc") {
         const next=await fetchEuropePmcGraph(p,relation,page);
@@ -669,6 +851,7 @@
       } else {
         const attempts=[
           async()=>fetchOpenAlexGraph(p,relation,{type:"page",value:1},container),
+          async()=>fetchICiteGraph(p,relation,{type:"offset",value:0},container),
           async()=>{
             const url=semanticScholarGraphUrl(p,relation,0);
             if (!url) throw new Error("Semantic Scholar has no exact identifier for this paper.");
@@ -679,7 +862,8 @@
               provider:"Semantic Scholar"
             };
           },
-          async()=>fetchEuropePmcGraph(p,relation,{type:"offset",value:0})
+          async()=>fetchEuropePmcGraph(p,relation,{type:"offset",value:0}),
+          async()=>fetchOpenCitationsGraph(p,relation,{type:"offset",value:0},container)
         ];
 
         let emptySuccess=null;
@@ -702,7 +886,7 @@
         return;
       }
       container._records=result.records;
-      container.innerHTML=semanticScholarGraphMarkup(result.records,relation,result.nextPage,result.provider);
+      container.innerHTML=semanticScholarGraphMarkup(result.records,relation,result.nextPage,result.provider,result.citationCount);
     } catch(error) {
       if (container.dataset.request!==requestKey) return;
       container.innerHTML='<p class="swa-muted">Unable to load this citation page. Please try again.</p>'+
@@ -716,10 +900,10 @@
   function details(p) {
     if(!p)return;
     const key=keyOf(p),e=libraryEntry(key);
-    const semanticId=semanticScholarPaperId(p);
-    const graphActions=semanticId
+    const exactCitationId=semanticScholarPaperId(p)||openCitationsIdentifier(p)||String(p.pmcid||"").trim();
+    const graphActions=exactCitationId
       ? '<div class="swa-actions"><button class="swa-btn" data-action="show-citation-graph" data-relation="citations">Show papers that cite this paper</button><button class="swa-btn" data-action="show-citation-graph" data-relation="references">Show references cited by this paper</button></div><div id="swaCitationGraph" aria-live="polite"></div>'
-      : '<p class="swa-muted">Exact citation lookup is unavailable because this record has no DOI, PMID, arXiv ID or Semantic Scholar paper ID. STracker will not run a broad title search.</p>';
+      : '<p class="swa-muted">Exact citation lookup is unavailable because this record has no supported DOI, PMID, PMCID, arXiv ID or Semantic Scholar paper ID. STracker will not run a broad title search.</p>';
     $("#swaModalContent").innerHTML =
       '<h2>'+esc(p.title||"Untitled")+'</h2>'+
       '<p>'+esc(authorsOf(p)||"Unknown authors")+'</p>'+
@@ -728,7 +912,7 @@
       (p.relatedTitleGroup?'<span class="swa-pill">Possible related title/version</span>':'')+
       '<h3>Abstract</h3><div class="swa-abstract">'+esc(abstractOf(p)||(p.abstract_status==="retrieval-failed"?"PubMed could not retrieve the abstract for this search. Try the search again or open the publication.":"No abstract was supplied by the source."))+'</div>'+
       '<h3>Direct citation relationships</h3>'+
-      '<p class="swa-muted">STracker checks OpenAlex first, then Semantic Scholar and Europe PMC as fallbacks. Each service looks up this exact paper by identifier, not by a broad title search.</p>'+
+      '<p class="swa-muted">STracker checks OpenAlex, NIH iCite, Semantic Scholar, Europe PMC and OpenCitations using the paper’s exact identifiers. Each index has different coverage; counts are not added together.</p>'+
       graphActions+
       '<div class="swa-actions"><button class="swa-btn primary" data-action="save-detail">Save to library</button><button class="swa-btn" data-action="copy-cite">Copy citation</button>'+
       (urlOf(p)?'<a class="swa-btn" href="'+esc(urlOf(p))+'" target="_blank" rel="noopener noreferrer">Open publication</a>':'')+
