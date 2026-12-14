@@ -449,12 +449,13 @@ for (const token of [
   "runSavedCriteria",
   "fetchResponseWithTimeout",
   "retrySource: async",
-  "nextCursorMark",
-  "next-cursor",
-  "cursorMark",
-  "collectPubMedSearchIds",
-  "search/bulk",
-  "pageFrom"
+  "sourceLimits",
+  'params.set("pageSize", "500")',
+  'params.set("retmax", "500")',
+  'params.set("limit", "100")',
+  'params.set("rows", "100")',
+  'params.set("max_results", "100")',
+  "maximumScanned = 300"
 ]) {
   assert.ok(app.includes(token), "Missing app integration: " + token);
 }
@@ -661,8 +662,13 @@ assert.ok(quickHelpers.buildPubMedSearchQuery(bothPlan).includes("[tiab]"));
 assert.ok(quickHelpers.buildEuropePmcSearchQuery(titlePlan).includes("TITLE:"));
 assert.ok(quickHelpers.buildEuropePmcSearchQuery(abstractPlan).includes("ABSTRACT:"));
 assert.ok(quickHelpers.buildEuropePmcSearchQuery(bothPlan).includes("TITLE_ABS:"));
-assert.ok(app.includes('"2013-01-01"'), "Preprint search must cover the available archive, not only recent months.");
-assert.ok(app.includes("providerMaximum = 10000000"), "Semantic Scholar's bulk-search hard ceiling must be disclosed.");
+assert.ok(app.includes('"2013-01-01"'), "Preprint search should retain the archive start date.");
+assert.ok(app.includes("maximumScanned = 300"), "bioRxiv and medRxiv must stop after 300 records scanned.");
+assert.ok(!app.includes("collectPubMedSearchIds"), "PubMed must use the configured 500-record cap.");
+assert.ok(!app.includes("search/bulk"), "Semantic Scholar must use the 100-record search endpoint.");
+assert.ok(!app.includes("nextCursorMark"), "Europe PMC must not page beyond its 500-record request.");
+assert.ok(!app.includes('params.set("rows", "1000")'), "Crossref must not exceed 100 records.");
+assert.ok(!app.includes('params.set("max_results", "2000")'), "arXiv must not exceed 100 records.");
 
 
 // Progressive search must emit first-page records before all providers finish.
@@ -684,3 +690,39 @@ for (const [name, expected] of [
 }
 assert.ok(app.includes("stracker:results-stream"), "Quick Search must update the visible results as more provider pages arrive.");
 assert.ok(workbench.includes('addEventListener("stracker:results-stream",onResultsStream)'), "Workbench must preserve sort mode while streamed pages arrive.");
+
+
+
+// Quick Search provider retrieval ceilings.
+const europeStart = app.indexOf("async function searchEuropePMC");
+const europeEnd = app.indexOf("function mapEuropePMCRecord", europeStart);
+assert.ok(app.slice(europeStart, europeEnd).includes('params.set("pageSize", "500")'));
+
+const pubmedStart = app.indexOf("async function requestPubMedIdPage");
+const pubmedEnd = app.indexOf("async function searchPubMed", pubmedStart);
+assert.ok(app.slice(pubmedStart, pubmedEnd).includes('params.set("retmax", "500")'));
+
+const semanticStart = app.indexOf("async function searchSemanticScholar");
+const semanticEnd = app.indexOf("function mapSemanticScholarRecord", semanticStart);
+assert.ok(app.slice(semanticStart, semanticEnd).includes('params.set("limit", "100")'));
+assert.ok(!app.slice(semanticStart, semanticEnd).includes("nextToken"));
+
+const crossrefStart = app.indexOf("async function searchCrossref");
+const crossrefEnd = app.indexOf("function crossrefDateToIso", crossrefStart);
+assert.ok(app.slice(crossrefStart, crossrefEnd).includes('params.set("rows", "100")'));
+assert.ok(!app.slice(crossrefStart, crossrefEnd).includes("next-cursor"));
+
+const arxivStart = app.indexOf("async function searchArxiv");
+const arxivEnd = app.indexOf("function buildArxivQuery", arxivStart);
+assert.ok(app.slice(arxivStart, arxivEnd).includes('params.set("max_results", "100")'));
+assert.ok(app.slice(arxivStart, arxivEnd).includes('params.set("start", "0")'));
+
+const preprintStart = app.indexOf("async function searchBiorxivFamily");
+const preprintEnd = app.indexOf("function mapBiorxivFamilyRecord", preprintStart);
+assert.ok(app.slice(preprintStart, preprintEnd).includes("maximumScanned = 300"));
+assert.ok(app.slice(preprintStart, preprintEnd).includes("api.biorxiv.org"));
+
+const doajStart = app.indexOf("async function searchDOAJ");
+const doajEnd = app.indexOf("function mapDoajRecord", doajStart);
+assert.ok(app.slice(doajStart, doajEnd).includes('params.set("pageSize", "100")'));
+assert.ok(!app.slice(doajStart, doajEnd).includes("pageFrom"));

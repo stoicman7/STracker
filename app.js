@@ -2447,8 +2447,25 @@ function getCriteria() {
           ? outcome.value.sourceDetail.message || ""
           : "");
 
+      const sourceLimits = {
+        "Europe PMC": 500,
+        "PubMed": 500,
+        "Semantic Scholar": 100,
+        "Crossref": 100,
+        "arXiv": 100,
+        "bioRxiv": 300,
+        "medRxiv": 300,
+        "DOAJ": 100
+      };
+      const maxRecords = sourceLimits[name] || null;
+
       if (outcome.status === "fulfilled" && outcome.value?.sourceDetail?.status) {
         status = outcome.value.sourceDetail.status;
+      } else if (outcome.status === "fulfilled" && maxRecords && count >= maxRecords) {
+        status = "Limit reached";
+        detail = "This search stops at the configured maximum of " + maxRecords +
+          ((name === "bioRxiv" || name === "medRxiv") ? " records scanned." : " records.") +
+          " Additional matches may exist.";
       }
       if (name === "CORE" && !CORE_API_KEY) {
         status = "Not configured";
@@ -2459,7 +2476,7 @@ function getCriteria() {
         detail = "AGRIS does not currently expose a public JSON/CORS search API for this browser-based app.";
       }
 
-      return { name, status, count, detail };
+      return { name, status, count, maxRecords: maxRecords, detail };
     });
 
     window.STrackerDiagnostics = sourceDiagnostics;
@@ -2831,39 +2848,34 @@ function getCriteria() {
 
   async function searchEuropePMC(query, plan, onPage) {
     const searchPlan = plan || createQuickSearchPlan(query);
-    const providerQuery = buildEuropePmcSearchQuery(searchPlan);
-    const allResults = [];
-    let cursor = "*";
+    const params = new URLSearchParams();
+    params.set("query", buildEuropePmcSearchQuery(searchPlan));
+    params.set("format", "json");
+    params.set("resultType", "core");
+    params.set("pageSize", "500");
 
-    while (cursor) {
-      const params = new URLSearchParams();
-      params.set("query", providerQuery);
-      params.set("format", "json");
-      params.set("resultType", "core");
-      params.set("pageSize", "1000");
-      params.set("cursorMark", cursor);
+    const url = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?" + params.toString();
+    const response = await fetchResponseWithTimeout(url);
+    if (!response.ok) throw new Error(`Europe PMC request failed (${response.status}).`);
 
-      const url = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?" + params.toString();
-      const response = await fetchResponseWithTimeout(url);
-      if (!response.ok) throw new Error(`Europe PMC request failed (${response.status}).`);
+    const data = await response.json();
+    const page = Array.isArray(data?.resultList?.result) ? data.resultList.result : [];
+    const records = page.map(mapEuropePMCRecord);
 
-      const data = await response.json();
-      const page = Array.isArray(data?.resultList?.result) ? data.resultList.result : [];
-      allResults.push(...page);
-      if (typeof onPage === "function" && page.length) {
-        onPage("Europe PMC", page.map(mapEuropePMCRecord));
-      }
-
-      const nextCursor = data?.nextCursorMark || "";
-      if (!page.length || !nextCursor || nextCursor === cursor) break;
-      cursor = nextCursor;
+    if (typeof onPage === "function" && records.length) {
+      onPage("Europe PMC", records);
     }
 
-    return allResults.map(mapEuropePMCRecord);
+    const total = Number(data?.hitCount);
+    if (records.length >= 500 || (Number.isFinite(total) && total > records.length)) {
+      records.sourceDetail = {
+        status: "Limit reached",
+        message: "Europe PMC returned up to 500 records for this search. Additional matching records may exist."
+      };
+    }
+
+    return records;
   }
-
-
-  // ==========================================
 
   // MAP EUROPE PMC RECORD
   // ==========================================
@@ -3049,8 +3061,7 @@ function getCriteria() {
     params.set("db", "pubmed");
     params.set("term", term);
     params.set("retmode", "json");
-    // ESearch returns at most 10,000 PubMed IDs per query.
-    params.set("retmax", "10000");
+    params.set("retmax", "500");
 
     const url = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?" + params.toString();
     const response = await fetchResponseWithTimeout(url);
@@ -3065,60 +3076,17 @@ function getCriteria() {
   }
 
 
-  function formatPubMedSearchDate(date) {
-    const year = date.getUTCFullYear();
-    const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-    const day = String(date.getUTCDate()).padStart(2, "0");
-    return year + "/" + month + "/" + day;
-  }
-
-
-  async function collectPubMedSearchIds(baseQuery) {
-    const firstPage = await requestPubMedIdPage(baseQuery);
-    const ids = new Set(firstPage.ids);
-    const detail = { partitioned: false, unresolved: 0 };
-
-    if (firstPage.count <= 10000) return { ids: Array.from(ids), detail };
-
-    detail.partitioned = true;
-    const firstDate = new Date(Date.UTC(1800, 0, 1));
-    const lastDate = new Date();
-    lastDate.setUTCHours(0, 0, 0, 0);
-
-    async function collectDateRange(start, end) {
-      const rangeQuery = "(" + baseQuery + ') AND ("' +
-        formatPubMedSearchDate(start) + '"[dp] : "' +
-        formatPubMedSearchDate(end) + '"[dp])';
-      const page = await requestPubMedIdPage(rangeQuery);
-      page.ids.forEach(id => ids.add(id));
-
-      if (page.count <= 10000) return;
-      if (start.getTime() >= end.getTime()) {
-        detail.unresolved += Math.max(0, page.count - page.ids.length);
-        return;
-      }
-
-      const midpoint = new Date(Math.floor((start.getTime() + end.getTime()) / 2));
-      const leftEnd = new Date(midpoint.getTime());
-      const rightStart = new Date(midpoint.getTime() + 86400000);
-      await collectDateRange(start, leftEnd);
-      await collectDateRange(rightStart, end);
-    }
-
-    await collectDateRange(firstDate, lastDate);
-    return { ids: Array.from(ids), detail };
-  }
-
-
   async function searchPubMed(query, plan, onPage) {
     const searchPlan = plan || createQuickSearchPlan(query);
     const providerQuery = buildPubMedSearchQuery(searchPlan);
-    const search = await collectPubMedSearchIds(providerQuery);
+    const search = await requestPubMedIdPage(providerQuery);
     const ids = search.ids;
+
     if (!ids.length) return [];
 
-    // A batch size is only a request-size choice; every discovered
-    // PMID is processed and there is no overall record-count cutoff.
+    // The search returns at most 500 PMIDs. Metadata and abstracts
+    // are fetched in smaller transport batches, without expanding
+    // the overall set of candidate records.
     const CHUNK_SIZE = 150;
     const records = [];
 
@@ -3168,20 +3136,15 @@ function getCriteria() {
       }
     }
 
-    if (search.detail.partitioned || search.detail.unresolved) {
+    if (search.count > ids.length || ids.length >= 500) {
       records.sourceDetail = {
-        status: search.detail.unresolved ? "Partial coverage" : "Success",
-        message: search.detail.unresolved
-          ? "PubMed's 10,000-ID ESearch ceiling was reached even within a single publication date. Some matches may not be retrievable through this endpoint."
-          : "All dated matches were retrieved. Broad queries were divided into publication-date ranges because PubMed ESearch returns at most 10,000 IDs per query."
+        status: "Limit reached",
+        message: "PubMed search is capped at 500 PMIDs. Additional matching records may exist."
       };
     }
 
     return records;
   }
-
-
-  // ==========================================
 
   // PARSE PUBMED ABSTRACTS
   // ==========================================
@@ -3500,56 +3463,34 @@ function getCriteria() {
 
   async function searchSemanticScholar(query, plan, onPage) {
     const searchPlan = plan || createQuickSearchPlan(query);
-    const allItems = [];
-    const providerMaximum = 10000000;
-    let token = "";
-    let estimatedTotal = null;
-    let reachedProviderMaximum = false;
+    const params = new URLSearchParams();
+    params.set("query", searchPlan.originalQuery);
+    params.set("limit", "100");
+    params.set(
+      "fields",
+      "title,abstract,authors,year,venue,publicationDate," +
+      "externalIds,url,citationCount,publicationTypes,journal"
+    );
 
-    // Bulk search continues with tokens, up to Semantic Scholar's
-    // documented 10-million-paper bulk-retrieval ceiling.
-    do {
-      const params = new URLSearchParams();
-      params.set("query", searchPlan.originalQuery);
-      params.set("limit", "1000");
-      params.set(
-        "fields",
-        "title,abstract,authors,year,venue,publicationDate," +
-        "externalIds,url,citationCount,publicationTypes,journal"
-      );
-      if (token) params.set("token", token);
+    const url = "https://api.semanticscholar.org/graph/v1/paper/search?" + params.toString();
+    const data = await fetchJson(url);
+    const items = Array.isArray(data?.data) ? data.data : [];
+    const records = items.map(mapSemanticScholarRecord);
 
-      const url = "https://api.semanticscholar.org/graph/v1/paper/search/bulk?" + params.toString();
-      const data = await fetchJson(url);
-      const total = Number(data?.total || data?.totalMatches || data?.estimatedTotalMatches);
-      if (Number.isFinite(total) && total > 0) estimatedTotal = total;
+    if (typeof onPage === "function" && records.length) {
+      onPage("Semantic Scholar", records);
+    }
 
-      const page = Array.isArray(data?.data) ? data.data : [];
-      if (!page.length) break;
-      allItems.push(...page);
-      if (typeof onPage === "function") {
-        onPage("Semantic Scholar", page.map(mapSemanticScholarRecord));
-      }
-
-      const nextToken = data?.token || data?.nextToken || "";
-      if (!nextToken || nextToken === token) break;
-      if (allItems.length >= providerMaximum) {
-        reachedProviderMaximum = true;
-        break;
-      }
-      token = nextToken;
-    } while (token);
-
-    const records = allItems.map(mapSemanticScholarRecord);
-    if (reachedProviderMaximum || (estimatedTotal !== null && estimatedTotal > providerMaximum)) {
+    const total = Number(data?.total);
+    if (records.length >= 100 || (Number.isFinite(total) && total > records.length)) {
       records.sourceDetail = {
-        status: "Partial coverage",
-        message: "Semantic Scholar's bulk-search endpoint is capped at 10 million retrieved papers per query. The provider's documented ceiling was reached."
+        status: "Limit reached",
+        message: "Semantic Scholar returned up to 100 records for this search. Additional matching records may exist."
       };
     }
+
     return records;
   }
-
 
   function mapSemanticScholarRecord(record) {
 
@@ -3671,37 +3612,33 @@ function getCriteria() {
 
   async function searchCrossref(query, plan, onPage) {
     const searchPlan = plan || createQuickSearchPlan(query);
-    const allItems = [];
-    let cursor = "*";
+    const params = new URLSearchParams();
+    params.set(
+      searchPlan.field === "title" ? "query.title" : "query.bibliographic",
+      searchPlan.originalQuery
+    );
+    params.set("rows", "100");
 
-    while (cursor) {
-      const params = new URLSearchParams();
-      params.set(
-        searchPlan.field === "title" ? "query.title" : "query.bibliographic",
-        searchPlan.originalQuery
-      );
-      params.set("rows", "1000");
-      params.set("cursor", cursor);
+    const url = "https://api.crossref.org/works?" + params.toString();
+    const data = await fetchJson(url);
+    const message = data?.message || {};
+    const items = Array.isArray(message.items) ? message.items : [];
+    const records = items.map(mapCrossrefRecord);
 
-      const url = "https://api.crossref.org/works?" + params.toString();
-      const data = await fetchJson(url);
-      const message = data?.message || {};
-      const page = Array.isArray(message.items) ? message.items : [];
-      allItems.push(...page);
-      if (typeof onPage === "function" && page.length) {
-        onPage("Crossref", page.map(mapCrossrefRecord));
-      }
-
-      const nextCursor = message["next-cursor"] || "";
-      if (!page.length || !nextCursor || nextCursor === cursor) break;
-      cursor = nextCursor;
+    if (typeof onPage === "function" && records.length) {
+      onPage("Crossref", records);
     }
 
-    return allItems.map(mapCrossrefRecord);
+    const total = Number(message["total-results"]);
+    if (records.length >= 100 || (Number.isFinite(total) && total > records.length)) {
+      records.sourceDetail = {
+        status: "Limit reached",
+        message: "Crossref returned up to 100 records for this search. Additional matching records may exist."
+      };
+    }
+
+    return records;
   }
-
-
-
 
   function crossrefDateToIso(datePart) {
     const parts = datePart?.["date-parts"]?.[0];
@@ -3865,55 +3802,33 @@ function getCriteria() {
 
   async function searchArxiv(query, plan, onPage) {
     const searchPlan = plan || createQuickSearchPlan(query);
-    const searchQuery = buildArxivQuery(searchPlan.originalQuery, searchPlan);
-    const pageSize = 2000;
-    const providerMaximum = 30000;
-    const entries = [];
-    let totalResults = null;
+    const params = new URLSearchParams();
+    params.set("search_query", buildArxivQuery(searchPlan.originalQuery, searchPlan));
+    params.set("start", "0");
+    params.set("max_results", "100");
+    params.set("sortBy", "relevance");
 
-    for (let start = 0; start < providerMaximum; start += pageSize) {
-      if (start > 0) {
-        // arXiv recommends a pause between consecutive API requests.
-        await new Promise(resolve => setTimeout(resolve, 3000));
-      }
+    const url = "https://export.arxiv.org/api/query?" + params.toString();
+    const xmlText = await fetchText(url);
+    const doc = new DOMParser().parseFromString(xmlText, "text/xml");
+    const entries = Array.from(doc.getElementsByTagName("entry"));
+    const records = entries.map(mapArxivEntry).filter(Boolean);
 
-      const params = new URLSearchParams();
-      params.set("search_query", searchQuery);
-      params.set("start", String(start));
-      params.set("max_results", String(pageSize));
-      params.set("sortBy", "relevance");
-
-      const url = "https://export.arxiv.org/api/query?" + params.toString();
-      const xmlText = await fetchText(url);
-      const doc = new DOMParser().parseFromString(xmlText, "text/xml");
-
-      if (totalResults === null) {
-        const totalNode = doc.getElementsByTagName("opensearch:totalResults")[0];
-        totalResults = totalNode ? Number(totalNode.textContent) : null;
-      }
-
-      const pageEntries = Array.from(doc.getElementsByTagName("entry"));
-      if (!pageEntries.length) break;
-      entries.push(...pageEntries);
-      if (typeof onPage === "function") {
-        const batchRecords = pageEntries.map(mapArxivEntry).filter(Boolean);
-        if (batchRecords.length) onPage("arXiv", batchRecords);
-      }
-
-      if (pageEntries.length < pageSize) break;
-      if (totalResults !== null && start + pageEntries.length >= totalResults) break;
+    if (typeof onPage === "function" && records.length) {
+      onPage("arXiv", records);
     }
 
-    const records = entries.map(mapArxivEntry).filter(Boolean);
-    if (totalResults !== null && totalResults > providerMaximum) {
+    const totalNode = doc.getElementsByTagName("opensearch:totalResults")[0];
+    const total = totalNode ? Number(totalNode.textContent) : null;
+    if (records.length >= 100 || (Number.isFinite(total) && total > records.length)) {
       records.sourceDetail = {
-        status: "Partial coverage",
-        message: "arXiv's public query API exposes at most 30,000 results for one query. The provider ceiling was reached; a narrower query is needed to retrieve more."
+        status: "Limit reached",
+        message: "arXiv returned up to 100 records for this search. Additional matching records may exist."
       };
     }
+
     return records;
   }
-
 
   function buildArxivQuery(query, plan) {
     const searchPlan = plan || createQuickSearchPlan(query);
@@ -4099,52 +4014,45 @@ function getCriteria() {
   async function searchBiorxivFamily(server, query, plan, onPage) {
     const fromStr = "2013-01-01";
     const toStr = new Date().toISOString().slice(0, 10);
-    const apiHost = server === "medrxiv"
-      ? "https://api.medrxiv.org"
-      : "https://api.biorxiv.org";
     const records = [];
+    const maximumScanned = 300;
     let cursor = 0;
+    let totalAvailable = null;
 
-    // The detail endpoint has no text-search operation. Scan its
-    // complete archive interval, using the API's cursor pagination,
-    // then apply the common title/abstract and phrase matcher.
-    while (true) {
-      const url = `${apiHost}/details/${server}/${fromStr}/${toStr}/${cursor}/json`;
-      let data;
-      try {
-        data = await fetchJson(url);
-      } catch (error) {
-        if (cursor === 0) throw error;
-        records.sourceDetail = {
-          status: "Partial coverage",
-          message: "Pagination stopped after a later archive page failed: " +
-            String(error && error.message || error)
-        };
-        break;
-      }
-
+    // The API has no text-search endpoint. Scan at most three
+    // 100-record pages, then match title/abstract locally.
+    while (cursor < maximumScanned) {
+      const url = `https://api.biorxiv.org/details/${server}/${fromStr}/${toStr}/${cursor}/json`;
+      const data = await fetchJson(url);
       const collection = Array.isArray(data?.collection) ? data.collection : [];
       if (!collection.length) break;
-      const batchRecords = collection.map(record => mapBiorxivFamilyRecord(record, server));
+
+      const remaining = maximumScanned - cursor;
+      const batchRecords = collection.slice(0, remaining)
+        .map(record => mapBiorxivFamilyRecord(record, server));
       records.push(...batchRecords);
+
       if (typeof onPage === "function" && batchRecords.length) {
         onPage(server === "medrxiv" ? "medRxiv" : "bioRxiv", batchRecords);
       }
-      cursor += collection.length;
 
-      const total = Number(data?.messages?.[0]?.count);
-      if (Number.isFinite(total) && total > 0 && cursor >= total) break;
+      cursor += batchRecords.length;
+      const countValue = Number(data?.messages?.[0]?.count);
+      if (Number.isFinite(countValue) && countValue >= 0) totalAvailable = countValue;
+
+      if (collection.length < 100) break;
     }
 
-    if (!records.sourceDetail) {
+    if (cursor >= maximumScanned && (totalAvailable === null || totalAvailable > cursor)) {
       records.sourceDetail = {
-        status: "Success",
-        message: "The available archive was retrieved from the API's earliest date range, with no 180-day cutoff. The source has no text-search endpoint, so its archive is scanned before local title/abstract matching."
+        status: "Limit reached",
+        message: (server === "medrxiv" ? "medRxiv" : "bioRxiv") +
+          " scanned the maximum of 300 records (three pages). More records may exist."
       };
     }
+
     return records;
   }
-
 
   function mapBiorxivFamilyRecord(record, server) {
 
@@ -4391,36 +4299,29 @@ function getCriteria() {
 
   async function searchDOAJ(query, plan, onPage) {
     const searchPlan = plan || createQuickSearchPlan(query);
-    const allItems = [];
-    const pageSize = 100;
-    let pageFrom = 0;
+    const params = new URLSearchParams();
+    params.set("pageSize", "100");
 
-    while (true) {
-      const params = new URLSearchParams();
-      params.set("pageSize", String(pageSize));
-      params.set("pageFrom", String(pageFrom));
-      const url = `https://doaj.org/api/search/articles/${encodeURIComponent(searchPlan.originalQuery)}?` +
-        params.toString();
-      const data = await fetchJson(url);
-      const page = Array.isArray(data?.results) ? data.results : [];
-      if (!page.length) break;
+    const url = `https://doaj.org/api/search/articles/${encodeURIComponent(searchPlan.originalQuery)}?` +
+      params.toString();
+    const data = await fetchJson(url);
+    const items = Array.isArray(data?.results) ? data.results : [];
+    const records = items.map(mapDoajRecord);
 
-      allItems.push(...page);
-      if (typeof onPage === "function") {
-        onPage("DOAJ", page.map(mapDoajRecord));
-      }
-      pageFrom += page.length;
-
-      const total = Number(data?.total);
-      if (Number.isFinite(total) && total >= 0 && pageFrom >= total) break;
-      if (page.length < pageSize) break;
+    if (typeof onPage === "function" && records.length) {
+      onPage("DOAJ", records);
     }
 
-    return allItems.map(mapDoajRecord);
+    const total = Number(data?.total);
+    if (records.length >= 100 || (Number.isFinite(total) && total > records.length)) {
+      records.sourceDetail = {
+        status: "Limit reached",
+        message: "DOAJ returned up to 100 records for this search. Additional matching records may exist."
+      };
+    }
+
+    return records;
   }
-
-
-
 
   function mapDoajRecord(record) {
 
