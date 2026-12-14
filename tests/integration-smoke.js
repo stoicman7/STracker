@@ -581,3 +581,85 @@ assert.ok(workbench.includes("const papers = (searchOrder.length ? searchOrder :
 assert.ok(!workbench.includes('<label class="swa-muted" for="swaSort">Order</label>'), "The visible Order label must be removed.");
 assert.ok(workbench.includes("window.STrackerApp.setCurrentResults(ordered)"), "Sorting must rerender the full ordered result array.");
 console.log("STracker integration smoke checks passed.");
+
+
+// Quick Search field scope, exact phrase matching, and relevance ranking.
+const quickHelpersStart = app.indexOf("  function splitQuickSearchGroups(query) {");
+const quickHelpersEnd = app.indexOf("  async function quickSearch() {", quickHelpersStart);
+assert.ok(quickHelpersStart !== -1 && quickHelpersEnd > quickHelpersStart, "Could not isolate Quick Search query helpers.");
+const quickHelperSource = app.slice(quickHelpersStart, quickHelpersEnd);
+const quickHelpers = vm.runInNewContext(
+  "(function() { " + quickHelperSource + "; return {" +
+  "createQuickSearchPlan, quickSearchMatches, quickSearchRelevanceScore," +
+  "buildPubMedSearchQuery, buildEuropePmcSearchQuery" +
+  "}; })()",
+  {}
+);
+
+const titlePlan = quickHelpers.createQuickSearchPlan("buffalo growth", {field:"title"});
+assert.equal(quickHelpers.quickSearchMatches({
+  title:"Buffalo growth in feedlot cattle",
+  abstract_text:""
+}, titlePlan), true);
+assert.equal(quickHelpers.quickSearchMatches({
+  title:"A study of cattle feeding",
+  abstract_text:"Buffalo growth was measured"
+}, titlePlan), false, "Title-only search must ignore abstract matches.");
+
+const abstractPlan = quickHelpers.createQuickSearchPlan("rumen fermentation", {field:"abstract"});
+assert.equal(quickHelpers.quickSearchMatches({
+  title:"Rumen research",
+  abstract_text:"We examined rumen fermentation in growing cattle."
+}, abstractPlan), true);
+assert.equal(quickHelpers.quickSearchMatches({
+  title:"Rumen fermentation in cattle",
+  abstract_text:""
+}, abstractPlan), false, "Abstract-only search must ignore title matches.");
+
+const bothPlan = quickHelpers.createQuickSearchPlan("buffalo growth", {field:"both"});
+assert.equal(quickHelpers.quickSearchMatches({
+  title:"Buffalo",
+  abstract_text:"Growth performance was evaluated."
+}, bothPlan), true);
+
+const exactPlan = quickHelpers.createQuickSearchPlan("climate change", {field:"both", exactPhrase:true});
+assert.equal(quickHelpers.quickSearchMatches({
+  title:"Climate change and livestock production",
+  abstract_text:""
+}, exactPlan), true);
+assert.equal(quickHelpers.quickSearchMatches({
+  title:"Climate models",
+  abstract_text:"The change in global temperature was evaluated."
+}, exactPlan), false, "Exact phrase must be contiguous in one field.");
+assert.equal(quickHelpers.quickSearchMatches({
+  title:"Climate models",
+  abstract_text:"The climate models describe change."
+}, exactPlan), false);
+
+const quotedPlan = quickHelpers.createQuickSearchPlan('"precision feeding" cattle', {field:"both"});
+assert.equal(quickHelpers.quickSearchMatches({
+  title:"Precision feeding strategies for cattle",
+  abstract_text:""
+}, quotedPlan), true);
+assert.equal(quickHelpers.quickSearchMatches({
+  title:"Precision strategies",
+  abstract_text:"Feeding cattle under controlled conditions"
+}, quotedPlan), false, "A quoted phrase typed directly into the search box must remain exact.");
+
+const titleScore = quickHelpers.quickSearchRelevanceScore({
+  title:"Buffalo growth and nutrition",
+  abstract_text:""
+}, bothPlan);
+const abstractScore = quickHelpers.quickSearchRelevanceScore({
+  title:"Cattle feeding",
+  abstract_text:"Buffalo growth and nutrition were assessed."
+}, bothPlan);
+assert.ok(titleScore > abstractScore, "Title matches must rank above abstract-only matches.");
+assert.ok(quickHelpers.buildPubMedSearchQuery(titlePlan).includes("[ti]"));
+assert.ok(quickHelpers.buildPubMedSearchQuery(abstractPlan).includes("[ab]"));
+assert.ok(quickHelpers.buildPubMedSearchQuery(bothPlan).includes("[tiab]"));
+assert.ok(quickHelpers.buildEuropePmcSearchQuery(titlePlan).includes("TITLE:"));
+assert.ok(quickHelpers.buildEuropePmcSearchQuery(abstractPlan).includes("ABSTRACT:"));
+assert.ok(quickHelpers.buildEuropePmcSearchQuery(bothPlan).includes("TITLE_ABS:"));
+assert.ok(app.includes('"2013-01-01"'), "Preprint search must cover the available archive, not only recent months.");
+assert.ok(app.includes("providerMaximum = 10000000"), "Semantic Scholar's bulk-search hard ceiling must be disclosed.");

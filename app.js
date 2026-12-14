@@ -3418,10 +3418,13 @@ function getCriteria() {
   async function searchSemanticScholar(query, plan) {
     const searchPlan = plan || createQuickSearchPlan(query);
     const allItems = [];
+    const providerMaximum = 10000000;
     let token = "";
+    let estimatedTotal = null;
+    let reachedProviderMaximum = false;
 
-    // The relevance endpoint is capped at 1,000 results. The bulk
-    // endpoint has continuation tokens for larger discovery searches.
+    // Bulk search continues with tokens, up to Semantic Scholar's
+    // documented 10-million-paper bulk-retrieval ceiling.
     do {
       const params = new URLSearchParams();
       params.set("query", searchPlan.originalQuery);
@@ -3435,18 +3438,31 @@ function getCriteria() {
 
       const url = "https://api.semanticscholar.org/graph/v1/paper/search/bulk?" + params.toString();
       const data = await fetchJson(url);
+      const total = Number(data?.total || data?.totalMatches || data?.estimatedTotalMatches);
+      if (Number.isFinite(total) && total > 0) estimatedTotal = total;
+
       const page = Array.isArray(data?.data) ? data.data : [];
+      if (!page.length) break;
       allItems.push(...page);
 
       const nextToken = data?.token || data?.nextToken || "";
-      if (!page.length || !nextToken || nextToken === token) break;
+      if (!nextToken || nextToken === token) break;
+      if (allItems.length >= providerMaximum) {
+        reachedProviderMaximum = true;
+        break;
+      }
       token = nextToken;
     } while (token);
 
-    return allItems.map(mapSemanticScholarRecord);
+    const records = allItems.map(mapSemanticScholarRecord);
+    if (reachedProviderMaximum || (estimatedTotal !== null && estimatedTotal > providerMaximum)) {
+      records.sourceDetail = {
+        status: "Partial coverage",
+        message: "Semantic Scholar's bulk-search endpoint is capped at 10 million retrieved papers per query. The provider's documented ceiling was reached."
+      };
+    }
+    return records;
   }
-
-
 
 
   function mapSemanticScholarRecord(record) {
@@ -3988,19 +4004,19 @@ function getCriteria() {
   // ==========================================
 
   async function searchBiorxivFamily(server, query, plan) {
-    const today = new Date();
-    const from = new Date(today);
-    from.setDate(from.getDate() - 180);
-
-    const fromStr = from.toISOString().slice(0, 10);
-    const toStr = today.toISOString().slice(0, 10);
+    const fromStr = "2013-01-01";
+    const toStr = new Date().toISOString().slice(0, 10);
+    const apiHost = server === "medrxiv"
+      ? "https://api.medrxiv.org"
+      : "https://api.biorxiv.org";
     const records = [];
     let cursor = 0;
 
-    // These APIs expose date pages rather than text search. Continue
-    // until the complete configured interval has been scanned.
+    // The detail endpoint has no text-search operation. Scan its
+    // complete archive interval, using the API's cursor pagination,
+    // then apply the common title/abstract and phrase matcher.
     while (true) {
-      const url = `https://api.biorxiv.org/details/${server}/${fromStr}/${toStr}/${cursor}/json`;
+      const url = `${apiHost}/details/${server}/${fromStr}/${toStr}/${cursor}/json`;
       let data;
       try {
         data = await fetchJson(url);
@@ -4008,7 +4024,7 @@ function getCriteria() {
         if (cursor === 0) throw error;
         records.sourceDetail = {
           status: "Partial coverage",
-          message: "Pagination stopped after a later page failed: " +
+          message: "Pagination stopped after a later archive page failed: " +
             String(error && error.message || error)
         };
         break;
@@ -4026,13 +4042,11 @@ function getCriteria() {
     if (!records.sourceDetail) {
       records.sourceDetail = {
         status: "Success",
-        message: "All pages were retrieved for the most recent 180 days. The API has no text-search endpoint, so this connector does not scan older records."
+        message: "The available archive was retrieved from the API's earliest date range, with no 180-day cutoff. The source has no text-search endpoint, so its archive is scanned before local title/abstract matching."
       };
     }
     return records;
   }
-
-
 
 
   function mapBiorxivFamilyRecord(record, server) {
