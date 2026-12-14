@@ -273,7 +273,7 @@ assert.equal(savedInitialTrackers[0].seenPaperAliases.length,0);
 
 // Only a positive match against the explicit prior-seen set may display "Seen before".
 const markTrackerStart = app.indexOf("  function markTrackerPapers(");
-const markTrackerEnd = app.indexOf("\n\n\n  // ==========================================\n  // STABLE PAPER ID", markTrackerStart);
+const markTrackerEnd = app.indexOf("\n\n\n  // STABLE PAPER ID", markTrackerStart);
 assert.ok(markTrackerStart !== -1 && markTrackerEnd > markTrackerStart);
 const markTrackerPapers = vm.runInNewContext(
   "(" + app.slice(markTrackerStart, markTrackerEnd).trim() + ")",
