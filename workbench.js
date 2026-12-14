@@ -524,7 +524,7 @@
       const refs = Array.isArray(work.referenced_works)?work.referenced_works:[];
       const offset = Math.max(0,Number(page.value)||0);
       const chunk = refs.slice(offset,offset+20);
-      if (!chunk.length) return {records:[],nextPage:null,provider:"OpenAlex"};
+      if (!chunk.length) return {records:[],nextPage:null,provider:"OpenAlex",citationCount:Number(work.cited_by_count)||0};
       const url = openAlexGraphUrl(work.id,relation,{value:offset,referenceIds:refs});
       const payload = await fetchCitationJson(url,"OpenAlex");
       return {
@@ -541,7 +541,8 @@
     return {
       records:mapOpenAlexGraphRecords(payload.results,relation),
       nextPage:currentPage*20<total?{type:"page",value:currentPage+1}:null,
-      provider:"OpenAlex"
+      provider:"OpenAlex",
+      citationCount:total
     };
   }
 
@@ -578,7 +579,8 @@
     return {
       records,
       nextPage:offset+records.length<total&&records.length?{type:"offset",value:offset+records.length}:null,
-      provider:"Europe PMC"
+      provider:"Europe PMC",
+      citationCount:relation==="citations"?total:null
     };
   }
 

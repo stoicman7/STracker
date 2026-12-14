@@ -219,7 +219,7 @@ const iciteRecords = mapICiteGraphRecords([{pmid:7654321,title:"NIH citing paper
 assert.equal(iciteRecords[0].citingPaper.title,"NIH citing paper");
 assert.equal(iciteRecords[0].citingPaper.year,2025);
 assert.equal(iciteRecords[0].citingPaper.url,"https://doi.org/10.1234/example");
-const openCitationsIdentifier = vm.runInNewContext("(" + workbench.slice(openCitationStart,openCitationUrlStart).trim() + ")",{doiOf:p=>String(p&&p.doi||"").replace("https://doi.org/","").replace("http://dx.doi.org/","")});
+const openCitationsIdentifier = vm.runInNewContext("(" + workbench.slice(openCitationStart,openCitationUrlStart).trim() + ")",{doiOf:p=>String(p&&p.doi||"").replace("https://doi.org/","").replace("http://dx.doi.org/",""),iCitePmid});
 assert.equal(openCitationsIdentifier({doi:"10.1000/example"}),"doi:10.1000/example");
 assert.equal(openCitationsIdentifier({pmid:"12345"}),"pmid:12345");
 const openCitationsGraphUrl = vm.runInNewContext("(" + workbench.slice(openCitationUrlStart,openCitationIdsStart).trim() + ")",{openCitationsIdentifier});
@@ -279,6 +279,9 @@ assert.ok(citingMarkup.includes("Paper that cites this work"));
 assert.ok(citingMarkup.includes("Citation context: This study follows"));
 assert.ok(citingMarkup.includes("Influential citation"));
 assert.ok(citingMarkup.includes("Load more"));
+const countedMarkup = semanticScholarGraphMarkup([], "citations", null, "OpenAlex", 47);
+assert.ok(countedMarkup.includes("47 citations reported"));
+
 const referencedMarkup = semanticScholarGraphMarkup([{
   citedPaper:{title:"A reference used by this paper",year:2019}
 }],"references",null);
