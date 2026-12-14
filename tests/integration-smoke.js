@@ -17,15 +17,16 @@ assert.ok(app.includes('getElementsByTagName("AbstractText")'), "PubMed abstract
 assert.ok(app.includes('getAttribute("Label")') && app.includes('getAttribute("NlmCategory")'), "Structured abstract section labels must be preserved.");
 
 const normalizePubMedDateStart = app.indexOf("  function normalizePubMedDate(value) {");
-const normalizePubMedDateEnd = app.indexOf("\\n\\n  // ==========================================", normalizePubMedDateStart);
+const normalizePubMedDateEnd = app.indexOf("  // NORMALIZE DOCUMENT TYPE", normalizePubMedDateStart);
 assert.ok(normalizePubMedDateStart !== -1 && normalizePubMedDateEnd > normalizePubMedDateStart);
 const normalizePubMedDate = vm.runInNewContext("(" + app.slice(normalizePubMedDateStart, normalizePubMedDateEnd).trim() + ")", {});
 assert.equal(normalizePubMedDate("2026 Feb 12"), "2026-02-12");
+assert.equal(normalizePubMedDate("2026-02-12"), "2026-02-12");
 assert.equal(normalizePubMedDate("2026 Feb"), "2026-02");
 assert.equal(normalizePubMedDate("2028"), "2028", "A year-only print date must remain a year.");
 
 const pubmedMapperStart = app.indexOf("  function mapPubMedRecord(");
-const pubmedMapperEnd = app.indexOf("\\n\\n  // ==========================================", pubmedMapperStart);
+const pubmedMapperEnd = app.indexOf("  // NORMALIZE PUBMED DATE", pubmedMapperStart);
 assert.ok(pubmedMapperStart !== -1 && pubmedMapperEnd > pubmedMapperStart);
 const mapPubMedRecord = vm.runInNewContext("(" + app.slice(pubmedMapperStart, pubmedMapperEnd).trim() + ")", {normalizePubMedDate});
 const pubmedDateRecord = mapPubMedRecord({title:"Example article",epubdate:"2026 Feb 12",pubdate:"2028",authors:[],articleids:[]}, "123456");
@@ -34,7 +35,7 @@ assert.equal(pubmedDateRecord.published_print_date, "2028");
 assert.equal(pubmedDateRecord.publication_date, "2026-02-12");
 
 const crossrefDateStart = app.indexOf("  function crossrefDateToIso(datePart) {");
-const crossrefDateEnd = app.indexOf("\\n\\n  function mapCrossrefRecord", crossrefDateStart);
+const crossrefDateEnd = app.indexOf("  function mapCrossrefRecord", crossrefDateStart);
 assert.ok(crossrefDateStart !== -1 && crossrefDateEnd > crossrefDateStart);
 const crossrefDateToIso = vm.runInNewContext("(" + app.slice(crossrefDateStart, crossrefDateEnd).trim() + ")", {});
 assert.equal(crossrefDateToIso({"date-parts":[[2028]]}), "2028");
@@ -42,7 +43,7 @@ assert.equal(crossrefDateToIso({"date-parts":[[2026,2]]}), "2026-02");
 assert.equal(crossrefDateToIso({"date-parts":[[2026,2,12]]}), "2026-02-12");
 
 const crossrefMapperStart = app.indexOf("  function mapCrossrefRecord(record) {");
-const crossrefMapperEnd = app.indexOf("\\n\\n  // ==========================================", crossrefMapperStart);
+const crossrefMapperEnd = app.indexOf("  // ARXIV", crossrefMapperStart);
 assert.ok(crossrefMapperStart !== -1 && crossrefMapperEnd > crossrefMapperStart);
 const mapCrossrefRecord = vm.runInNewContext("(" + app.slice(crossrefMapperStart, crossrefMapperEnd).trim() + ")", {crossrefDateToIso,normalizeDocumentType:()=>"article"});
 const crossrefDateRecord = mapCrossrefRecord({
@@ -54,7 +55,7 @@ assert.equal(crossrefDateRecord.published_print_date, "2028");
 assert.equal(crossrefDateRecord.publication_date, "2026-02-12");
 
 const mergeStart = app.indexOf("  function mergePaperRecords(");
-const mergeEnd = app.indexOf("\\n\\n  // ==========================================", mergeStart);
+const mergeEnd = app.indexOf("  // KEYWORD TERM MATCH", mergeStart);
 assert.ok(mergeStart !== -1 && mergeEnd > mergeStart);
 const mergePaperRecords = vm.runInNewContext("(" + app.slice(mergeStart, mergeEnd).trim() + ")", {getPaperSourceNames:p=>p&&p.source_name?[p.source_name]:[]});
 const mergedDateRecord = mergePaperRecords(
@@ -66,7 +67,7 @@ assert.equal(mergedDateRecord.published_print_date, "2028");
 assert.equal(mergedDateRecord.publication_date, "2026-02-12");
 
 const formatDateStart = app.indexOf("  function formatPublicationDate(value) {");
-const formatDateEnd = app.indexOf("\\n\\n  function getPublicationDateMarkup", formatDateStart);
+const formatDateEnd = app.indexOf("  function getPublicationDateMarkup", formatDateStart);
 assert.ok(formatDateStart !== -1 && formatDateEnd > formatDateStart);
 const formatPublicationDate = vm.runInNewContext("(" + app.slice(formatDateStart, formatDateEnd).trim() + ")", {});
 assert.equal(formatPublicationDate("2026-02-12"), "12 February 2026");
@@ -74,7 +75,7 @@ assert.equal(formatPublicationDate("2028"), "2028");
 assert.equal(formatPublicationDate("2026-02"), "February 2026");
 
 const dateMarkupStart = app.indexOf("  function getPublicationDateMarkup(paper) {");
-const dateMarkupEnd = app.indexOf("\\n\\n  // ==========================================", dateMarkupStart);
+const dateMarkupEnd = app.indexOf("  // PAPER CARD", dateMarkupStart);
 assert.ok(dateMarkupStart !== -1 && dateMarkupEnd > dateMarkupStart);
 const getPublicationDateMarkup = vm.runInNewContext("(" + app.slice(dateMarkupStart, dateMarkupEnd).trim() + ")", {
   formatPublicationDate,
@@ -142,7 +143,7 @@ for (const token of [
   "<strong>Authors</strong>",
   "<strong>Journal / venue</strong>",
   "View publication",
-  "Date unavailable"
+  "getPublicationDateMarkup(paper)"
 ]) {
   assert.ok(resultCard.includes(token), "Search-result cards must show " + token + ".");
 }

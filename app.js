@@ -3330,7 +3330,7 @@ function getCriteria() {
     if (!value) return "";
 
     const raw = String(value).trim();
-    const isoMatch = raw.match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/);
+    const isoMatch = raw.match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/);
     if (isoMatch) {
       if (isoMatch[3]) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
       if (isoMatch[2]) return `${isoMatch[1]}-${isoMatch[2]}`;
