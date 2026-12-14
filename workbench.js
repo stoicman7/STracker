@@ -605,7 +605,7 @@
           title: String(record && record.title || "").trim() || "Bibliographic title unavailable",
           year: record && (record.pubYear || record.year) || "",
           authors,
-          url: doi ? "https://doi.org/" + encodeURIComponent(doi) :
+          url: doi ? "https://doi.org/" + encodeURI(doi) :
             (pmid ? "https://pubmed.ncbi.nlm.nih.gov/" + encodeURIComponent(pmid) + "/" : ""),
           venue: record && (record.journalNameIso || record.journal) || ""
         },
@@ -706,7 +706,7 @@
           title: String(match.title || "").trim() || "Bibliographic details unavailable",
           year: match.pub_date || String(edge && edge.creation || "").slice(0, 4),
           authors: authorNames.map(name => ({name})),
-          url: doi ? "https://doi.org/" + encodeURIComponent(doi) :
+          url: doi ? "https://doi.org/" + encodeURI(doi) :
             (pmid ? "https://pubmed.ncbi.nlm.nih.gov/" + encodeURIComponent(pmid) + "/" :
               (openAlex ? "https://openalex.org/" + encodeURIComponent(openAlex) : "")),
           venue
@@ -758,7 +758,7 @@
 
 
   function semanticScholarGraphMarkup(records, relation, nextOffset, provider, citationCount) {
-    const provider = arguments.length > 3 && arguments[3] ? arguments[3] : "Semantic Scholar";
+    provider = provider || "Semantic Scholar";
     const field = relation==="citations"?"citingPaper":"citedPaper";
     const heading = relation==="citations"?"Papers that cite this paper":"References cited by this paper";
     const rows = (Array.isArray(records)?records:[]).map(record=>{
