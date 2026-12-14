@@ -2336,7 +2336,7 @@ function getCriteria() {
     if (!rawDate) return null;
 
     const match = rawDate.match(
-      /^(\\d{4})(?:[-/.](\\d{1,2})(?:[-/.](\\d{1,2}))?)?(?:[T\\s].*)?$/
+      /^(\d{4})(?:[-/.](\d{1,2})(?:[-/.](\d{1,2}))?)?(?:[T\s].*)?$/
     );
     if (!match) return null;
 
@@ -2382,15 +2382,26 @@ function getCriteria() {
     const checkpoint = String(checkpointDate || "").slice(0, 10);
     const currentDate = String(today || getToday()).slice(0, 10);
 
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(checkpoint)) return "before";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(checkpoint)) return "before";
     if (info.startDate > currentDate) return "future";
     return info.startDate > checkpoint ? "new" : "before";
   }
 
   function getPaperDate(paper) {
+    const rawDate =
+      paper.published_online_date ||
+      paper.publication_date ||
+      paper.published ||
+      paper.publicationDate ||
+      paper.date ||
+      "";
+
+    const time = new Date(rawDate).getTime();
+    return Number.isFinite(time) ? time : 0;
+  }
 
 
-    function sortPapersNewestFirst(papers) {
+  function sortPapersNewestFirst(papers) {
 
     return papers.sort(
       (a, b) =>
@@ -5441,6 +5452,7 @@ function matchesAdvancedCriteria(
 
       const publicationDate =
         new Date(
+          paper.published_online_date ||
           paper.publication_date ||
           paper.published ||
           paper.publicationDate ||
