@@ -10,6 +10,78 @@ assert.ok(html.includes('<script src="app.js"></script>'));
 assert.ok(html.includes('<script src="workbench.js"></script>'));
 assert.ok(html.indexOf('<script src="app.js"></script>') < html.indexOf('<script src="workbench.js"></script>'));
 
+assert.ok(app.includes("efetch.fcgi?"), "PubMed must retrieve full article XML through EFetch.");
+assert.ok(app.includes("await fetchText(abstractUrl)"), "PubMed EFetch must use the timeout-protected text fetcher.");
+assert.ok(app.includes("abstract_text:\\n        abstractText || \"\""), "PubMed records must retain the retrieved abstract.");
+assert.ok(app.includes('getElementsByTagName("AbstractText")'), "PubMed abstract parsing must read AbstractText sections.");
+assert.ok(app.includes('getAttribute("Label")') && app.includes('getAttribute("NlmCategory")'), "Structured abstract section labels must be preserved.");
+
+const parserStart = app.indexOf("  function parsePubMedAbstracts(xmlText) {");
+const parserEnd = app.indexOf("  function mapPubMedRecord(", parserStart);
+assert.ok(parserStart !== -1 && parserEnd > parserStart, "Could not isolate the PubMed XML abstract parser.");
+
+const fixtureSections = [
+  {
+    textContent: "The study objective was to evaluate the intervention.",
+    getAttribute: name => name === "Label" ? "BACKGROUND" : null
+  },
+  {
+    textContent: "Participants were followed for twelve weeks.",
+    getAttribute: name => name === "Label" ? "METHODS" : null
+  },
+  {
+    textContent: "The primary outcome improved.",
+    getAttribute: name => name === "NlmCategory" ? "RESULTS" : null
+  }
+];
+const fixtureArticle = {
+  getElementsByTagName: name => {
+    if (name === "PMID") return [{textContent:"123456"}];
+    if (name === "AbstractText") return fixtureSections;
+    return [];
+  }
+};
+class FixtureDOMParser {
+  parseFromString() {
+    return {
+      getElementsByTagName: name => {
+        if (name === "parsererror") return [];
+        if (name === "PubmedArticle") return [fixtureArticle];
+        return [];
+      }
+    };
+  }
+}
+const parsePubMedAbstracts = vm.runInNewContext(
+  "(" + app.slice(parserStart, parserEnd).trim() + ")",
+  {DOMParser: FixtureDOMParser}
+);
+const parsedAbstracts = parsePubMedAbstracts("<PubmedArticleSet />");
+assert.equal(
+  parsedAbstracts.get("123456"),
+  "BACKGROUND: The study objective was to evaluate the intervention.\\n\\nMETHODS: Participants were followed for twelve weeks.\\n\\nRESULTS: The primary outcome improved.",
+  "Structured PubMed abstract sections must be preserved and joined in order."
+);
+
+const cardStart = app.indexOf("  function createPaperCard(paper) {");
+const cardEnd = app.indexOf("CREATE OR UPDATE TRACKER", cardStart);
+assert.ok(cardStart !== -1 && cardEnd > cardStart, "Could not isolate the search-result card.");
+const resultCard = app.slice(cardStart, cardEnd);
+for (const token of [
+  "<strong>Authors</strong>",
+  "<strong>Journal / venue</strong>",
+  "View publication",
+  "Date unavailable"
+]) {
+  assert.ok(resultCard.includes(token), "Search-result cards must show " + token + ".");
+}
+for (const token of ["paper-abstract", "paper-identifiers", "Indexed in", "Cited by", "relatedTitleGroup"]) {
+  assert.ok(!resultCard.includes(token), "Search-result cards must not display " + token + ".");
+}
+for (const token of ['data-action="toggle-favorite"', 'data-action="details"', 'data-action="review-paper"']) {
+  assert.ok(workbench.includes(token), "Search results must retain the action " + token + ".");
+}
+
 for (const token of [
   "stracker:results",
   "stracker:sources",
@@ -141,7 +213,7 @@ assert.ok(app.includes("buildResultsCoverageMarkup"), "The results view must dis
 assert.ok(app.includes("All records returned by the connected sources are retained below."), "The results view must state that all returned records are retained.");
 assert.ok(app.includes("setCurrentResults: (papers)"), "The app must expose a setter so sorting can cover the full result set.");
 assert.ok(app.includes("Show next ") && app.includes("remaining"), "Pagination must clearly disclose how many returned records remain to be shown.");
-assert.ok(app.includes("paper-abstract") && app.includes("Indexed in"), "Result cards must show abstracts and source provenance.");
+assert.ok(workbench.includes("Abstract</h3>") && workbench.includes("abstractOf(p)"), "Abstracts must remain available inside Paper Details.");
 assert.ok(workbench.includes("const papers = (searchOrder.length ? searchOrder : searchResults).slice();"), "Sorting must start from the full original result set.");
 assert.ok(!workbench.includes('<label class="swa-muted" for="swaSort">Order</label>'), "The visible Order label must be removed.");
 assert.ok(workbench.includes("window.STrackerApp.setCurrentResults(ordered)"), "Sorting must rerender the full ordered result array.");
