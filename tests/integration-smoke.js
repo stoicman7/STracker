@@ -155,7 +155,7 @@ const graphUrlStart = workbench.indexOf("  function semanticScholarGraphUrl(p, r
 assert.ok(graphIdStart !== -1 && graphUrlStart > graphIdStart);
 const semanticScholarPaperId = vm.runInNewContext(
   "(" + workbench.slice(graphIdStart, graphUrlStart).trim() + ")",
-  {doiOf:p=>String(p&&p.doi||"").replace(/^https?:\\/\\/(dx\\.)?doi\\.org\\//i,"")}
+  {doiOf:p=>String(p&&p.doi||"").replace("https://doi.org/","").replace("http://dx.doi.org/","").replace("https://dx.doi.org/","")}
 );
 assert.equal(semanticScholarPaperId({doi:"https://doi.org/10.1000/example"}), "DOI:10.1000/example");
 assert.equal(semanticScholarPaperId({pmid:"12345"}), "PMID:12345");
