@@ -246,7 +246,7 @@ assert.equal(getTrackerSeenMarkup({}), "");
 // A new tracker profile must not mark setup results as already seen.
 // Its first saved-tracker check will populate this history.
 const createTrackerStart = app.indexOf("  function createOrUpdateTracker(");
-const createTrackerEnd = app.indexOf("  // NORMALIZE TRACKER", createTrackerStart);
+const createTrackerEnd = app.indexOf("\n\n\n  // ==========================================\n  // NORMALIZE TRACKER", createTrackerStart);
 assert.ok(createTrackerStart !== -1 && createTrackerEnd > createTrackerStart);
 let savedInitialTrackers = [];
 const createOrUpdateTracker = vm.runInNewContext(
@@ -273,7 +273,7 @@ assert.equal(savedInitialTrackers[0].seenPaperAliases.length,0);
 
 // Only a positive match against the explicit prior-seen set may display "Seen before".
 const markTrackerStart = app.indexOf("  function markTrackerPapers(");
-const markTrackerEnd = app.indexOf("  // STABLE PAPER ID", markTrackerStart);
+const markTrackerEnd = app.indexOf("\n\n\n  // ==========================================\n  // STABLE PAPER ID", markTrackerStart);
 assert.ok(markTrackerStart !== -1 && markTrackerEnd > markTrackerStart);
 const markTrackerPapers = vm.runInNewContext(
   "(" + app.slice(markTrackerStart, markTrackerEnd).trim() + ")",
@@ -296,7 +296,7 @@ assert.equal(markedTrackerResults[2].isPreviouslySeenByTracker,false,"A paper wi
 
 // Preview results must discard any stale tracker-only flags.
 const clearStatusStart = app.indexOf("  function clearTrackerPaperStatus(");
-const clearStatusEnd = app.indexOf("  // MARK TRACKER PAPERS", clearStatusStart);
+const clearStatusEnd = app.indexOf("\n\n\n  // MARK TRACKER PAPERS", clearStatusStart);
 assert.ok(clearStatusStart !== -1 && clearStatusEnd > clearStatusStart);
 const clearTrackerPaperStatus = vm.runInNewContext(
   "(" + app.slice(clearStatusStart, clearStatusEnd).trim() + ")",
