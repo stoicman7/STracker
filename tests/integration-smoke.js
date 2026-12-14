@@ -747,6 +747,17 @@ for (const token of [
   assert.ok(workbench.includes(token), "Missing workbench feature: " + token);
 }
 
+const sidebarMarkupStart = workbench.indexOf("sidebar.innerHTML='");
+const sidebarMarkupEnd = workbench.indexOf("';\n    document.body.appendChild(sidebar);", sidebarMarkupStart);
+assert.ok(sidebarMarkupStart !== -1 && sidebarMarkupEnd > sidebarMarkupStart, "Could not isolate the mobile navigation markup.");
+const sidebarMarkup = workbench.slice(sidebarMarkupStart, sidebarMarkupEnd);
+assert.ok(sidebarMarkup.includes('<nav class="swa-side-nav"'), "Scrollable navigation links must be grouped inside their own nav region.");
+assert.ok(sidebarMarkup.includes('<div class="swa-side-footer"><button class="swa-side-link" type="button" data-tab="settings">Settings & Backup</button></div>'), "Settings & Backup must be pinned in the sidebar footer.");
+assert.ok(sidebarMarkup.indexOf('data-tab="settings"') > sidebarMarkup.indexOf("</nav>"), "Settings & Backup must remain outside the scrollable navigation list.");
+assert.ok(workbench.includes("height:100dvh;display:flex;flex-direction:column;overflow:hidden;"), "The sidebar must use a viewport-sized flex layout.");
+assert.ok(workbench.includes(".swa-side-nav{flex:1 1 auto;min-height:0;overflow-y:auto;"), "Only the navigation list should scroll.");
+assert.ok(workbench.includes(".swa-side-footer{flex:0 0 auto;"), "The Settings & Backup footer must remain fixed below the scrolling list.");
+
 assert.ok(!workbench.includes("Keyword coverage"), "Misleading keyword coverage text must not appear on result cards.");
 assert.ok(!workbench.includes("function relevance("), "Result sorting must not depend on a synthetic relevance score.");
 assert.ok(workbench.includes("const disabled=citationTotal===0") && workbench.includes("if(option.disabled!==disabled)option.disabled=disabled"), "Most cited must be unavailable when no citation counts are present.");
