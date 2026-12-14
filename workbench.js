@@ -417,6 +417,8 @@
     if (relation === "citations") {
       params.set("filter","cites:" + id);
       params.set("sort","publication_date:desc");
+      params.set("corpus","all");
+      params.set("include_pulled","true");
       params.set("page",String(Math.max(1,Number(page.value)||1)));
     } else {
       const offset = Math.max(0,Number(page.value)||0);
@@ -684,6 +686,14 @@
   }
 
 
+  function openCitationsCountUrl(p) {
+    const identifier = openCitationsIdentifier(p);
+    return identifier
+      ? "https://api.opencitations.net/index/v2/citation-count/" + identifier
+      : "";
+  }
+
+
   function openCitationsIdentifiers(value) {
     return String(value || "").match(/(?:doi|pmid|omid|openalex|pmcid):[^\s;]+/gi) || [];
   }
@@ -724,16 +734,31 @@
   async function fetchOpenCitationsGraph(p, relation, page, container) {
     const url = openCitationsGraphUrl(p, relation);
     if (!url) throw new Error("OpenCitations requires a DOI or PMID.");
-    if (!Array.isArray(container._openCitationsEdges)) {
-      const payload = await fetchCitationJson(url, "OpenCitations");
-      container._openCitationsEdges = Array.isArray(payload) ? payload : [];
-    }
 
-    const edges = container._openCitationsEdges;
+    const countUrl = relation === "citations" ? openCitationsCountUrl(p) : "";
+    const tasks = [];
+    if (!Array.isArray(container._openCitationsEdges)) {
+      tasks.push(fetchCitationJson(url, "OpenCitations").then(payload => {
+        container._openCitationsEdges = Array.isArray(payload) ? payload : [];
+      }));
+    }
+    if (countUrl && (container._openCitationsCount === undefined || container._openCitationsCount === null)) {
+      tasks.push(fetchCitationJson(countUrl, "OpenCitations citation count").then(payload => {
+        const row = Array.isArray(payload) ? payload[0] : payload;
+        const count = Number(row && row.count);
+        if (Number.isFinite(count) && count >= 0) container._openCitationsCount = Math.floor(count);
+      }));
+    }
+    if (tasks.length) await Promise.all(tasks);
+
+    const edges = Array.isArray(container._openCitationsEdges) ? container._openCitationsEdges : [];
     const offset = Math.max(0, Number(page && page.value) || 0);
     const chunk = edges.slice(offset, offset + 20);
+    const citationCount = relation === "citations"
+      ? (Number.isFinite(container._openCitationsCount) ? container._openCitationsCount : edges.length)
+      : null;
     if (!chunk.length) {
-      return {records: [], nextPage: null, provider: "OpenCitations (COCI)", citationCount: relation === "citations" ? edges.length : null};
+      return {records: [], nextPage: null, provider: "OpenCitations (COCI)", citationCount};
     }
 
     const identifiers = Array.from(new Set(chunk.flatMap(edge =>
@@ -754,9 +779,11 @@
       records: mapOpenCitationsGraphRecords(chunk, metadata, relation),
       nextPage: offset + chunk.length < edges.length ? {type: "offset", value: offset + chunk.length} : null,
       provider: "OpenCitations (COCI)",
-      citationCount: relation === "citations" ? edges.length : null
+      citationCount
     };
   }
+
+
 
 
   function semanticScholarGraphMarkup(records, relation, nextOffset, provider, citationCount) {
@@ -817,6 +844,7 @@
       container._openAlexWork=null;
       container._iCiteTarget=null;
       container._openCitationsEdges=null;
+      container._openCitationsCount=null;
       container.innerHTML='<p class="swa-muted">Loading exact citation records…</p>';
     } else {
       const more = $('[data-action="load-more-citation-graph"]',container);

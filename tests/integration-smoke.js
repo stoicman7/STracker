@@ -179,6 +179,9 @@ assert.ok(openAlexWorkLookupUrl({pmid:"12345"}).includes("ids.pmid%3A12345"));
 assert.equal(openAlexWorkLookupUrl({title:"No identifier"}),"");
 const openAlexGraphUrl = vm.runInNewContext("(" + workbench.slice(openAlexGraphUrlStart,openAlexMapperStart).trim() + ")",{URLSearchParams});
 assert.ok(openAlexGraphUrl("https://openalex.org/W123","citations",{value:1}).includes("filter=cites%3AW123"));
+assert.ok(openAlexGraphUrl("https://openalex.org/W123","citations",{value:1}).includes("corpus=all"));
+assert.ok(openAlexGraphUrl("https://openalex.org/W123","citations",{value:1}).includes("include_pulled=true"));
+
 assert.ok(openAlexGraphUrl("https://openalex.org/W123","citations",{value:2}).includes("page=2"));
 assert.ok(openAlexGraphUrl("https://openalex.org/W123","references",{value:0,referenceIds:["https://openalex.org/W1","https://openalex.org/W2"]}).includes("filter=openalex%3AW1%7CW2"));
 assert.equal(openAlexGraphUrl("W123","invalid",{}),"");
@@ -225,6 +228,13 @@ assert.equal(openCitationsIdentifier({pmid:"12345"}),"pmid:12345");
 const openCitationsGraphUrl = vm.runInNewContext("(" + workbench.slice(openCitationUrlStart,openCitationIdsStart).trim() + ")",{openCitationsIdentifier});
 assert.equal(openCitationsGraphUrl({doi:"10.1000/example"},"citations"),"https://api.opencitations.net/index/v2/citations/doi:10.1000/example");
 assert.equal(openCitationsGraphUrl({title:"no id"},"citations"),"");
+const openCitationCountStart = workbench.indexOf("  function openCitationsCountUrl(p) {");
+const openCitationFetchStart = workbench.indexOf("  async function fetchOpenCitationsGraph(p, relation, page, container) {",openCitationCountStart);
+assert.ok(openCitationCountStart>0 && openCitationFetchStart>openCitationCountStart);
+const openCitationsCountUrl = vm.runInNewContext("(" + workbench.slice(openCitationCountStart,openCitationFetchStart).trim() + ")",{openCitationsIdentifier});
+assert.equal(openCitationsCountUrl({doi:"10.1000/example"}),"https://api.opencitations.net/index/v2/citation-count/doi:10.1000/example");
+assert.equal(openCitationsCountUrl({title:"no id"}),"");
+
 const openCitationsIdentifiers = vm.runInNewContext("(" + workbench.slice(openCitationIdsStart,openCitationMapperStart).trim() + ")",{});
 assert.deepEqual(Array.from(openCitationsIdentifiers("omid:br/123 doi:10.1000/x pmid:12345 openalex:W2")),["omid:br/123","doi:10.1000/x","pmid:12345","openalex:W2"]);
 const mapOpenCitationsGraphRecords = vm.runInNewContext("(" + workbench.slice(openCitationMapperStart,openCitationFetchStart).trim() + ")",{openCitationsIdentifiers});
