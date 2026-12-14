@@ -3,6 +3,7 @@ name: Validate STracker frontend
 on:
   push:
     branches:
+      - main
       - feature/research-workbench
       - feature/sidebar-favorites
       - feature/analytics-interface-polish
