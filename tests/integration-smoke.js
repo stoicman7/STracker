@@ -219,7 +219,7 @@ const iciteRecords = mapICiteGraphRecords([{pmid:7654321,title:"NIH citing paper
 assert.equal(iciteRecords[0].citingPaper.title,"NIH citing paper");
 assert.equal(iciteRecords[0].citingPaper.year,2025);
 assert.equal(iciteRecords[0].citingPaper.url,"https://doi.org/10.1234/example");
-const openCitationsIdentifier = vm.runInNewContext("(" + workbench.slice(openCitationStart,openCitationUrlStart).trim() + ")",{doiOf:p=>String(p&&p.doi||"").replace(/^https?:\\/\\/(dx\\.)?doi\\.org\\//i,"")});
+const openCitationsIdentifier = vm.runInNewContext("(" + workbench.slice(openCitationStart,openCitationUrlStart).trim() + ")",{doiOf:p=>String(p&&p.doi||"").replace("https://doi.org/","").replace("http://dx.doi.org/","")});
 assert.equal(openCitationsIdentifier({doi:"10.1000/example"}),"doi:10.1000/example");
 assert.equal(openCitationsIdentifier({pmid:"12345"}),"pmid:12345");
 const openCitationsGraphUrl = vm.runInNewContext("(" + workbench.slice(openCitationUrlStart,openCitationIdsStart).trim() + ")",{openCitationsIdentifier});

@@ -683,7 +683,7 @@
 
 
   function openCitationsIdentifiers(value) {
-    return String(value || "").match(/(?:doi|pmid|omid|openalex|pmcid):[^\\s;]+/gi) || [];
+    return String(value || "").match(/(?:doi|pmid|omid|openalex|pmcid):[^\s;]+/gi) || [];
   }
 
 
@@ -699,8 +699,8 @@
       const doi = (ids.find(id => /^doi:/i.test(id)) || "").slice(4);
       const pmid = (ids.find(id => /^pmid:/i.test(id)) || "").slice(5);
       const openAlex = (ids.find(id => /^openalex:/i.test(id)) || "").slice(9);
-      const authorNames = String(match.author || "").split(";").map(value => value.replace(/\\s*\\[[^\\]]*\\]\\s*$/, "").trim()).filter(Boolean);
-      const venue = String(match.venue || "").replace(/\\s*\\[[^\\]]*\\]\\s*$/, "").trim();
+      const authorNames = String(match.author || "").split(";").map(value => value.replace(/\s*\[[^\]]*\]\s*$/, "").trim()).filter(Boolean);
+      const venue = String(match.venue || "").replace(/\s*\[[^\]]*\]\s*$/, "").trim();
       return {
         [field]: {
           title: String(match.title || "").trim() || "Bibliographic details unavailable",
