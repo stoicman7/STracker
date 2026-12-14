@@ -2050,7 +2050,11 @@ function getCriteria() {
           markTrackerPapers(
             papers,
             trackingResult.newPapers,
-            trackingResult.previouslySeenPapers
+            trackingResult.previouslySeenPapers,
+            trackingResult.beforeTrackingPapers,
+            trackingResult.undatedPapers,
+            trackingResult.baselinePapers,
+            trackingResult.futurePapers
           );
 
 
@@ -2099,8 +2103,8 @@ function getCriteria() {
         displayResults(
           markedPapers,
           trackingResult.isNewTracker
-            ? "Research tracking started"
-            : `Tracker updated — ${trackingResult.newPapers.length} new`
+            ? `Research tracking started — baseline captured (${trackingResult.baselinePaperCount} papers)`
+            : `Tracker updated — ${trackingResult.newPapers.length} new publications`
         );
 
 
@@ -2319,28 +2323,74 @@ function getCriteria() {
   // PAPER DATE
   // ==========================================
 
-  function getPaperDate(paper) {
+  function getTrackerPublicationDateInfo(paper) {
+    const rawDate = String(
+      paper?.published_online_date ||
+      paper?.publication_date ||
+      paper?.published ||
+      paper?.publicationDate ||
+      paper?.date ||
+      ""
+    ).trim();
 
-    const rawDate =
-      paper.publication_date ||
-      paper.published ||
-      paper.publicationDate ||
-      paper.date ||
-      "";
+    if (!rawDate) return null;
 
+    const match = rawDate.match(
+      /^(\\d{4})(?:[-/.](\\d{1,2})(?:[-/.](\\d{1,2}))?)?(?:[T\\s].*)?$/
+    );
+    if (!match) return null;
 
-    const time =
-      new Date(rawDate).getTime();
+    const year = Number(match[1]);
+    const month = match[2] ? Number(match[2]) : null;
+    const day = match[3] ? Number(match[3]) : null;
 
+    if (!Number.isInteger(year) || year < 1000 || year > 9999) return null;
+    if (month !== null && (!Number.isInteger(month) || month < 1 || month > 12)) return null;
+    if (day !== null && (!Number.isInteger(day) || day < 1 || day > 31)) return null;
 
-    return Number.isFinite(time)
-      ? time
-      : 0;
+    const checkMonth = month || 1;
+    const checkDay = day || 1;
+    const check = new Date(Date.UTC(year, checkMonth - 1, checkDay));
 
+    if (
+      check.getUTCFullYear() !== year ||
+      check.getUTCMonth() + 1 !== checkMonth ||
+      check.getUTCDate() !== checkDay
+    ) {
+      return null;
+    }
+
+    const startDate =
+      String(year).padStart(4, "0") + "-" +
+      String(checkMonth).padStart(2, "0") + "-" +
+      String(checkDay).padStart(2, "0");
+
+    return {
+      year,
+      month,
+      day,
+      precision: day !== null ? "day" : month !== null ? "month" : "year",
+      startDate
+    };
   }
 
 
-  function sortPapersNewestFirst(papers) {
+  function getTrackerPublicationStatus(paper, checkpointDate, today = getToday()) {
+    const info = getTrackerPublicationDateInfo(paper);
+    if (!info) return "undated";
+
+    const checkpoint = String(checkpointDate || "").slice(0, 10);
+    const currentDate = String(today || getToday()).slice(0, 10);
+
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(checkpoint)) return "before";
+    if (info.startDate > currentDate) return "future";
+    return info.startDate > checkpoint ? "new" : "before";
+  }
+
+  function getPaperDate(paper) {
+
+
+    function sortPapersNewestFirst(papers) {
 
     return papers.sort(
       (a, b) =>
@@ -6118,6 +6168,22 @@ function matchesAdvancedCriteria(
       return '<span class="badge badge-seen paper-tracker-status">Seen before</span>';
     }
 
+    if (paper?.isTrackerBaseline === true) {
+      return '<span class="badge badge-tracker-neutral paper-tracker-status">Baseline</span>';
+    }
+
+    if (paper?.isBeforeTracking === true) {
+      return '<span class="badge badge-tracker-neutral paper-tracker-status">Before tracking</span>';
+    }
+
+    if (paper?.isTrackerDateUnknown === true) {
+      return '<span class="badge badge-tracker-neutral paper-tracker-status">Date unknown</span>';
+    }
+
+    if (paper?.isTrackerFutureDate === true) {
+      return '<span class="badge badge-tracker-neutral paper-tracker-status">Future date</span>';
+    }
+
     return "";
   }
 
@@ -6214,62 +6280,48 @@ function matchesAdvancedCriteria(
 
 
     if (!matchingIndexes.length) {
+      const baselinePapers = Array.isArray(papers) ? papers : [];
+      const seenIds = [];
+      const seenAliases = [];
 
+      baselinePapers.forEach(paper => {
+        const id = getStablePaperId(paper);
+        if (id) seenIds.push(id);
+        getStablePaperIdAliases(paper).forEach(alias => seenAliases.push(alias));
+      });
+
+      const baselineDate = getToday();
+      const baselineAt = new Date().toISOString();
       const tracker = {
-
-        id:
-          createStableTrackerId(
-            profileKey
-          ),
-
+        id: createStableTrackerId(profileKey),
         profileKey,
-
-        criteria:
-          normalizedCriteria,
-
-        createdAt:
-          getToday(),
-
-        lastChecked:
-          "",
-
-        seenPaperIds: [],
-        seenPaperAliases: [],
-
-        lastCheckNewPapers:
-          0,
-
-        totalNewPapers:
-          0
-
+        criteria: normalizedCriteria,
+        createdAt: baselineDate,
+        lastChecked: baselineDate,
+        lastCheckedAt: baselineAt,
+        seenPaperIds: Array.from(new Set(seenIds)),
+        seenPaperAliases: Array.from(new Set(seenAliases)),
+        lastCheckNewPapers: 0,
+        totalNewPapers: 0
       };
 
-
-      // Creating a profile is not yet a saved-tracker check.
-      // Keep its first result set marked as new, but leave the
-      // seen history empty until the user opens/checks this profile.
+      // The first search is the reference snapshot, not a batch of new papers.
+      // Only publications dated after this checkpoint can be announced later.
       trackers.push(tracker);
-
-      saveAdvancedTrackers(
-        trackers
-      );
-
+      saveAdvancedTrackers(trackers);
 
       return {
-
         tracker,
-
-        newPapers:
-          Array.isArray(papers) ? papers : [],
-
+        newPapers: [],
         previouslySeenPapers: [],
-
-        isNewTracker: true
-
+        beforeTrackingPapers: [],
+        undatedPapers: [],
+        futurePapers: [],
+        baselinePapers,
+        isNewTracker: true,
+        baselinePaperCount: baselinePapers.length
       };
-
     }
-
 
     const primaryIndex =
       matchingIndexes[0];
@@ -6489,6 +6541,10 @@ function matchesAdvancedCriteria(
         safeTracker.lastChecked ||
         "",
 
+      lastCheckedAt:
+        safeTracker.lastCheckedAt ||
+        "",
+
       seenPaperIds:
         Array.from(
           new Set(seen)
@@ -6548,19 +6604,32 @@ function matchesAdvancedCriteria(
       return {
         newPapers: [],
         previouslySeenPapers: [],
-        allPapers: []
+        beforeTrackingPapers: [],
+        undatedPapers: [],
+        futurePapers: [],
+        allPapers: [],
+        checkpointDate: ""
       };
     }
 
-    // Older profiles stored only one identifier per paper. Keep those
-    // identifiers and compare them against every identifier available now.
     const oldSeen = new Set([
       ...(Array.isArray(tracker.seenPaperIds) ? tracker.seenPaperIds : []),
       ...(Array.isArray(tracker.seenPaperAliases) ? tracker.seenPaperAliases : [])
     ]);
 
+    // Profiles created before baseline capture may have an empty history.
+    // Their creation date is the safest available starting point.
+    const checkpointDate = String(
+      tracker.lastChecked ||
+      tracker.createdAt ||
+      getToday()
+    ).slice(0, 10);
+
     const newPapers = [];
     const previouslySeenPapers = [];
+    const beforeTrackingPapers = [];
+    const undatedPapers = [];
+    const futurePapers = [];
     const allPapers = Array.isArray(papers) ? papers : [];
     const currentIds = [];
     const currentAliases = [];
@@ -6575,14 +6644,29 @@ function matchesAdvancedCriteria(
       aliases.forEach(alias => currentAliases.push(alias));
 
       const wasSeen = aliases.some(alias => oldSeen.has(alias));
-
       if (wasSeen) {
         previouslySeenPapers.push(paper);
-      } else {
+        return;
+      }
+
+      const publicationStatus = getTrackerPublicationStatus(
+        paper,
+        checkpointDate
+      );
+
+      if (publicationStatus === "new") {
         newPapers.push(paper);
+      } else if (publicationStatus === "future") {
+        futurePapers.push(paper);
+      } else if (publicationStatus === "undated") {
+        undatedPapers.push(paper);
+      } else {
+        beforeTrackingPapers.push(paper);
       }
     });
 
+    // Store every matched identity, including old/undated papers, so that
+    // delayed indexing cannot repeatedly resurface them as apparent novelties.
     tracker.seenPaperIds = Array.from(new Set([
       ...(Array.isArray(tracker.seenPaperIds) ? tracker.seenPaperIds : []),
       ...currentIds
@@ -6594,6 +6678,7 @@ function matchesAdvancedCriteria(
     ]));
 
     tracker.lastChecked = getToday();
+    tracker.lastCheckedAt = new Date().toISOString();
     tracker.lastCheckNewPapers = newPapers.length;
     tracker.totalNewPapers =
       Number(tracker.totalNewPapers || 0) + newPapers.length;
@@ -6603,14 +6688,19 @@ function matchesAdvancedCriteria(
         newCount: newPapers.length,
         totalCount: allPapers.length,
         trackerLabel: getTrackerShortLabel(tracker),
-        checkedAt: tracker.lastChecked
+        checkedAt: tracker.lastChecked,
+        checkpointDate
       }
     }));
 
     return {
       newPapers,
       previouslySeenPapers,
-      allPapers
+      beforeTrackingPapers,
+      undatedPapers,
+      futurePapers,
+      allPapers,
+      checkpointDate
     };
   }
 
@@ -6634,35 +6724,48 @@ function matchesAdvancedCriteria(
   function markTrackerPapers(
     papers,
     newPapers,
-    previouslySeenPapers
+    previouslySeenPapers,
+    beforeTrackingPapers,
+    undatedPapers,
+    baselinePapers,
+    futurePapers
   ) {
-
     const collectAliases = entries => {
       const aliases = new Set();
-
       (Array.isArray(entries) ? entries : []).forEach(paper => {
         getStablePaperIdAliases(paper).forEach(alias => aliases.add(alias));
       });
-
       return aliases;
     };
 
     const newAliases = collectAliases(newPapers);
     const seenAliases = collectAliases(previouslySeenPapers);
+    const beforeAliases = collectAliases(beforeTrackingPapers);
+    const undatedAliases = collectAliases(undatedPapers);
+    const baselineAliases = collectAliases(baselinePapers);
+    const futureAliases = collectAliases(futurePapers);
 
     return (Array.isArray(papers) ? papers : []).map(paper => {
       const aliases = getStablePaperIdAliases(paper);
       const hasIdentity = aliases.length > 0;
-      const isNew = hasIdentity && aliases.some(alias => newAliases.has(alias));
-      const wasSeen = hasIdentity && aliases.some(alias => seenAliases.has(alias));
+      const matches = set => hasIdentity && aliases.some(alias => set.has(alias));
+      const isNew = matches(newAliases);
+      const wasSeen = matches(seenAliases);
+      const isBaseline = matches(baselineAliases);
+      const isBeforeTracking = matches(beforeAliases);
+      const isUndated = matches(undatedAliases);
+      const isFuture = matches(futureAliases);
 
       return {
         ...paper,
         isNewToTracker: isNew,
-        isPreviouslySeenByTracker: !isNew && wasSeen
+        isPreviouslySeenByTracker: !isNew && !isBaseline && wasSeen,
+        isTrackerBaseline: !isNew && isBaseline,
+        isBeforeTracking: !isNew && !wasSeen && !isBaseline && isBeforeTracking,
+        isTrackerDateUnknown: !isNew && !wasSeen && !isBaseline && !isBeforeTracking && isUndated,
+        isTrackerFutureDate: !isNew && !wasSeen && !isBaseline && !isBeforeTracking && !isUndated && isFuture
       };
     });
-
   }
 
 
@@ -8363,7 +8466,11 @@ function matchesAdvancedCriteria(
         markTrackerPapers(
           papers,
           check.newPapers,
-          check.previouslySeenPapers
+          check.previouslySeenPapers,
+          check.beforeTrackingPapers,
+          check.undatedPapers,
+          [],
+          check.futurePapers
         );
 
 
@@ -8374,8 +8481,8 @@ function matchesAdvancedCriteria(
       displayResults(
         markedPapers,
         check.newPapers.length > 0
-          ? `Tracked research — ${check.newPapers.length} new`
-          : "Tracked research — no new papers"
+          ? `Tracked research — ${check.newPapers.length} new publications since ${check.checkpointDate}`
+          : `Tracked research — no newer publications since ${check.checkpointDate}`
       );
 
 

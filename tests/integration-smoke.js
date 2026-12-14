@@ -154,6 +154,8 @@ assert.equal(
 );
 assert.ok(workbench.includes("getPublicationDatesText"), "Paper Details must use the same future-only print issue rule.");
 assert.ok(!app.includes("Published online:"), "Single-date paper cards must not display a redundant Published online label.");
+assert.ok(app.includes('paper?.published_online_date ||'),"Recency classification must prefer the online publication date over a future print issue.");
+assert.ok(html.includes(".badge-tracker-neutral"),"Older, baseline and undated results must have a neutral status style.");
 
 
 // Tracker identity must survive alternate source identifiers and refreshes.
@@ -196,6 +198,7 @@ const updateTrackerAfterCheck = vm.runInNewContext(
     getStablePaperIdAliases:stableIdHelpers.getStablePaperIdAliases,
     getToday:()=>"2026-12-14",
     getTrackerShortLabel:()=>"Regression test",
+    getTrackerPublicationStatus:(paper,checkpointDate)=>getTrackerPublicationStatus(paper,checkpointDate,"2026-12-20"),
     window:{dispatchEvent:event=>trackerEvents.push(event)},
     CustomEvent:FakeCustomEvent
   }
@@ -203,6 +206,8 @@ const updateTrackerAfterCheck = vm.runInNewContext(
 const persistedTracker = {
   seenPaperIds:["pmid:12345"],
   seenPaperAliases:aliasesA,
+  createdAt:"2026-12-01",
+  lastChecked:"2026-12-14",
   totalNewPapers:2
 };
 const samePaperFromDifferentSource = {
@@ -212,7 +217,8 @@ const samePaperFromDifferentSource = {
 };
 const genuinelyNewPaper = {
   id:"europepmc:PMCID9988",
-  title:"A newly indexed study of feed intake"
+  title:"A newly indexed study of feed intake",
+  publication_date:"2026-12-15"
 };
 const firstRefreshCheck = updateTrackerAfterCheck(
   persistedTracker,
@@ -220,16 +226,60 @@ const firstRefreshCheck = updateTrackerAfterCheck(
 );
 assert.equal(firstRefreshCheck.newPapers.length,1,"A previously seen DOI/title must not be counted as new after provider ID changes.");
 assert.equal(firstRefreshCheck.previouslySeenPapers.length,1);
+assert.equal(firstRefreshCheck.beforeTrackingPapers.length,0);
 assert.equal(persistedTracker.lastCheckNewPapers,1);
 assert.equal(persistedTracker.totalNewPapers,3);
 const secondProviderVersion = {
   id:"different-index:another-id",
-  title:"A newly indexed study of feed intake"
+  title:"A newly indexed study of feed intake",
+  publication_date:"2026-12-16"
 };
 const secondRefreshCheck = updateTrackerAfterCheck(persistedTracker,[secondProviderVersion]);
 assert.equal(secondRefreshCheck.newPapers.length,0,"A title-only paper must not be counted repeatedly after its first appearance.");
 assert.equal(persistedTracker.lastCheckNewPapers,0);
 assert.equal(persistedTracker.totalNewPapers,3);
+
+// Publication-date precision and tracker recency rules.
+const trackerDateStart = app.indexOf("  function getTrackerPublicationDateInfo(paper) {");
+const trackerDateEnd = app.indexOf("  function getPaperDate(paper) {",trackerDateStart);
+assert.ok(trackerDateStart !== -1 && trackerDateEnd > trackerDateStart);
+const trackerDateHelpers = vm.runInNewContext(
+  "(function() { " + app.slice(trackerDateStart,trackerDateEnd) +
+  "; return {getTrackerPublicationDateInfo,getTrackerPublicationStatus}; })()",
+  {getToday:()=>"2026-12-14"}
+);
+const getTrackerPublicationStatus = trackerDateHelpers.getTrackerPublicationStatus;
+assert.equal(getTrackerPublicationStatus({publication_date:"2026-12-15"},"2026-12-14","2026-12-20"),"new");
+assert.equal(getTrackerPublicationStatus({publication_date:"2026-12-14"},"2026-12-14","2026-12-20"),"before","Same-day dates are not assumed to have appeared after the check.");
+assert.equal(getTrackerPublicationStatus({publication_date:"2020-05-04"},"2026-12-14","2026-12-20"),"before");
+assert.equal(getTrackerPublicationStatus({publication_date:"2026"},"2026-12-14","2026-12-20"),"before","Year-only records are not treated as recent when their date cannot be placed after the checkpoint.");
+assert.equal(getTrackerPublicationStatus({publication_date:"2026-12"},"2026-12-14","2026-12-20"),"before","Month-only records are treated conservatively within the checkpoint month.");
+assert.equal(getTrackerPublicationStatus({publication_date:"2027-01-01"},"2026-12-14","2026-12-20"),"future");
+assert.equal(getTrackerPublicationStatus({},"2026-12-14","2026-12-20"),"undated");
+
+// A legacy tracker with an empty identity history must use its creation date,
+// not classify every returned result as a new publication.
+const legacyEmptyTracker = {
+  id:"legacy-empty",
+  createdAt:"2026-12-01",
+  lastChecked:"",
+  seenPaperIds:[],
+  seenPaperAliases:[],
+  totalNewPapers:0
+};
+const legacyCheck = updateTrackerAfterCheck(legacyEmptyTracker,[
+  {id:"old:one",title:"Old indexed record",publication_date:"2018-05-20"},
+  {id:"new:two",title:"Actually recent record",publication_date:"2026-12-10"},
+  {id:"future:three",title:"Not yet published",publication_date:"2027-01-01"},
+  {id:"unknown:four",title:"Publication date absent"}
+]);
+assert.equal(legacyCheck.newPapers.length,1);
+assert.equal(legacyCheck.newPapers[0].title,"Actually recent record");
+assert.equal(legacyCheck.beforeTrackingPapers.length,1);
+assert.equal(legacyCheck.undatedPapers.length,1);
+assert.equal(legacyCheck.futurePapers.length,1);
+assert.equal(legacyEmptyTracker.lastCheckNewPapers,1);
+assert.ok(legacyEmptyTracker.seenPaperAliases.length >= 4,"All returned identities must be stored so old records cannot recur as new.");
 
 // Paper cards must show tracker state only when tracker metadata is present.
 const seenMarkupStart = app.indexOf("  function getTrackerSeenMarkup(paper) {");
@@ -241,6 +291,9 @@ const getTrackerSeenMarkup = vm.runInNewContext(
 );
 assert.ok(getTrackerSeenMarkup({isNewToTracker:true}).includes("badge-new"));
 assert.ok(getTrackerSeenMarkup({isPreviouslySeenByTracker:true}).includes("Seen before"));
+assert.ok(getTrackerSeenMarkup({isTrackerBaseline:true}).includes("Baseline"));
+assert.ok(getTrackerSeenMarkup({isBeforeTracking:true}).includes("Before tracking"));
+assert.ok(getTrackerSeenMarkup({isTrackerDateUnknown:true}).includes("Date unknown"));
 assert.equal(getTrackerSeenMarkup({}), "");
 
 // A new tracker profile must not mark setup results as already seen.
@@ -257,6 +310,8 @@ const createOrUpdateTracker = vm.runInNewContext(
     createTrackerProfileKey:() => "profile-key",
     createStableTrackerId:() => "tracker-test",
     getToday:() => "2026-12-14",
+    getStablePaperId:stableIdHelpers.getStablePaperId,
+    getStablePaperIdAliases:stableIdHelpers.getStablePaperIdAliases,
     saveAdvancedTrackers:trackers => { savedInitialTrackers = trackers; }
   }
 );
@@ -265,11 +320,12 @@ const initialSetupPapers = [
   {id:"crossref:9002",doi:"10.1000/first-result",title:"Second result"}
 ];
 const newlyCreatedTracker = createOrUpdateTracker({keywords:["test"]},initialSetupPapers);
-assert.equal(newlyCreatedTracker.newPapers.length,2);
-assert.equal(newlyCreatedTracker.previouslySeenPapers.length,0);
-assert.equal(newlyCreatedTracker.tracker.seenPaperIds.length,0,"Creating a tracker must not pre-mark its initial papers as seen.");
-assert.equal(newlyCreatedTracker.tracker.lastChecked,"","A new tracker remains unchecked until its first saved-tracker check.");
-assert.equal(savedInitialTrackers[0].seenPaperAliases.length,0);
+assert.equal(newlyCreatedTracker.newPapers.length,0,"The initial search is a baseline, not a batch of newly published papers.");
+assert.equal(newlyCreatedTracker.baselinePapers.length,2);
+assert.equal(newlyCreatedTracker.tracker.seenPaperIds.length,2,"Creating a tracker must store the baseline identities.");
+assert.equal(newlyCreatedTracker.tracker.lastChecked,"2026-12-14","The baseline must establish the first checkpoint date.");
+assert.ok(newlyCreatedTracker.tracker.lastCheckedAt,"The baseline must retain a checked timestamp.");
+assert.ok(savedInitialTrackers[0].seenPaperAliases.length >= 2);
 
 // Only a positive match against the explicit prior-seen set may display "Seen before".
 const markTrackerStart = app.indexOf("  function markTrackerPapers(");
@@ -282,10 +338,16 @@ const markTrackerPapers = vm.runInNewContext(
 const markedNewPaper = {id:"pubmed:9003",pmid:"9003",title:"A genuinely new result"};
 const markedSeenPaper = {id:"crossref:old-id",doi:"10.1000/seen",title:"Previously checked result"};
 const markedWithoutIdentity = {};
+const markedBaselinePaper = {id:"pubmed:9004",pmid:"9004",title:"Baseline result"};
+const markedBeforeTrackerPaper = {id:"old-index:9005",title:"Older than tracking start"};
 const markedTrackerResults = markTrackerPapers(
-  [markedNewPaper,markedSeenPaper,markedWithoutIdentity],
+  [markedNewPaper,markedSeenPaper,markedWithoutIdentity,markedBaselinePaper,markedBeforeTrackerPaper],
   [markedNewPaper],
-  [markedSeenPaper]
+  [markedSeenPaper],
+  [markedBeforeTrackerPaper],
+  [],
+  [markedBaselinePaper],
+  []
 );
 assert.equal(markedTrackerResults[0].isNewToTracker,true);
 assert.equal(markedTrackerResults[0].isPreviouslySeenByTracker,false);
@@ -293,6 +355,8 @@ assert.equal(markedTrackerResults[1].isNewToTracker,false);
 assert.equal(markedTrackerResults[1].isPreviouslySeenByTracker,true);
 assert.equal(markedTrackerResults[2].isNewToTracker,false);
 assert.equal(markedTrackerResults[2].isPreviouslySeenByTracker,false,"A paper without a usable identity must not be labelled as previously seen.");
+assert.equal(markedTrackerResults[3].isTrackerBaseline,true,"Initial search results must be labeled as the captured baseline.");
+assert.equal(markedTrackerResults[4].isBeforeTracking,true,"An old paper found after tracking starts must not be marked New.");
 
 // Preview results must discard any stale tracker-only flags.
 const clearStatusStart = app.indexOf("  function clearTrackerPaperStatus(");
