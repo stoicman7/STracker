@@ -5780,6 +5780,122 @@ function matchesAdvancedCriteria(
   // RENDER RESULTS
   // ==========================================
 
+  function citationCountValue(paper) {
+    const value = paper && paper.cited_by_count;
+    return value !== null && value !== undefined && value !== "" &&
+      Number.isFinite(Number(value)) && Number(value) >= 0
+      ? Math.floor(Number(value))
+      : null;
+  }
+
+
+  function openAlexCitationBatchUrl(papers) {
+    const dois = Array.from(new Set((Array.isArray(papers) ? papers : [])
+      .map(paper => String(paper && paper.doi || "")
+        .replace(/^https?:\\/\\/(dx\\.)?doi\\.org\\//i, "")
+        .trim().toLowerCase())
+      .filter(Boolean)));
+    if (!dois.length) return "";
+    const filter = "doi:" + dois.map(doi => "https://doi.org/" + doi).join("|");
+    const params = new URLSearchParams({
+      filter,
+      per_page: String(dois.length),
+      select: "doi,cited_by_count"
+    });
+    return "https://api.openalex.org/works?" + params.toString();
+  }
+
+
+  function iCiteCitationBatchUrl(papers) {
+    const pmids = Array.from(new Set((Array.isArray(papers) ? papers : [])
+      .map(paper => String(paper && paper.pmid || "").trim())
+      .filter(value => /^\\d+$/.test(value))));
+    if (!pmids.length) return "";
+    const params = new URLSearchParams({
+      pmids: pmids.slice(0, 200).join(","),
+      legacy: "false"
+    });
+    return "https://icite.od.nih.gov/api/pubs?" + params.toString();
+  }
+
+
+  async function enrichVisibleCitationCounts(papers) {
+    const candidates = (Array.isArray(papers) ? papers : [])
+      .filter(paper => paper && citationCountValue(paper) === null && !paper._citationCountChecked);
+    if (!candidates.length) return;
+    candidates.forEach(paper => { paper._citationCountChecked = true; });
+
+    const openAlexUrl = openAlexCitationBatchUrl(candidates);
+    const iCiteUrl = iCiteCitationBatchUrl(candidates);
+    const requests = [];
+    if (openAlexUrl) requests.push({
+      provider: "OpenAlex",
+      url: openAlexUrl,
+      run: () => fetchJson(openAlexUrl)
+    });
+    if (iCiteUrl) requests.push({
+      provider: "NIH iCite",
+      url: iCiteUrl,
+      run: () => fetchJson(iCiteUrl)
+    });
+    if (!requests.length) return;
+
+    const responses = await Promise.allSettled(requests.map(request => request.run()));
+    const counts = new Map();
+
+    responses.forEach((response, index) => {
+      const request = requests[index];
+      if (response.status !== "fulfilled") {
+        candidates.forEach(paper => { paper._citationCountChecked = false; });
+        return;
+      }
+      const payload = response.value;
+      const rows = request.provider === "OpenAlex"
+        ? (Array.isArray(payload && payload.results) ? payload.results : [])
+        : (Array.isArray(payload) ? payload : (Array.isArray(payload && payload.results) ? payload.results : []));
+      rows.forEach(row => {
+        const doi = String(row && row.doi || "")
+          .replace(/^https?:\\/\\/(dx\\.)?doi\\.org\\//i, "")
+          .trim().toLowerCase();
+        const pmid = String(row && (row.pmid || row._id) || "").trim();
+        const rawCount = request.provider === "OpenAlex" ? row.cited_by_count : row.citedByPmidCount;
+        if (rawCount === null || rawCount === undefined || rawCount === "" ||
+            !Number.isFinite(Number(rawCount)) || Number(rawCount) < 0) return;
+        const count = Math.floor(Number(rawCount));
+        const key = request.provider === "OpenAlex" ? "doi:" + doi : "pmid:" + pmid;
+        if (key.endsWith(":")) return;
+        const previous = counts.get(key);
+        if (!previous || count > previous.count) counts.set(key, {count, source:request.provider});
+      });
+    });
+
+    let changed = false;
+    candidates.forEach(paper => {
+      const doi = String(paper.doi || "")
+        .replace(/^https?:\\/\\/(dx\\.)?doi\\.org\\//i, "")
+        .trim().toLowerCase();
+      const pmid = String(paper.pmid || "").trim();
+      const found = (doi && counts.get("doi:" + doi)) || (pmid && counts.get("pmid:" + pmid));
+      if (!found) return;
+      const existing = citationCountValue(paper);
+      if (existing === null || found.count > existing) {
+        paper.cited_by_count = found.count;
+        paper.citation_count_source = found.source;
+        changed = true;
+      }
+    });
+
+    if (!changed) return;
+    candidates.forEach(paper => {
+      const index = currentResults.indexOf(paper);
+      if (index < 0) return;
+      const card = document.querySelector('.paper[data-paper-index="' + index + '"]');
+      const topline = card && card.querySelector(".paper-topline");
+      if (topline) topline.innerHTML = getPaperToplineMarkup(paper);
+    });
+  }
+
+
   function renderCurrentResults() {
 
     const list =
@@ -5826,6 +5942,9 @@ function matchesAdvancedCriteria(
 
       }
     );
+
+    // Enrich only the cards currently on screen, using batched DOI/PMID lookups.
+    enrichVisibleCitationCounts(visible);
 
 
     if (counter) {

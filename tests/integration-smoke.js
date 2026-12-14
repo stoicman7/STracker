@@ -324,6 +324,28 @@ const getCitationCountMarkup = vm.runInNewContext("(" + app.slice(countStart,top
 assert.ok(getCitationCountMarkup({cited_by_count:1234,citation_count_source:"Crossref"}).includes("1,234 citations"));
 assert.ok(getCitationCountMarkup({cited_by_count:0}).includes("0 citations"));
 assert.equal(getCitationCountMarkup({}),"");
+const openAlexBatchStart = app.indexOf("  function openAlexCitationBatchUrl(papers) {");
+const iCiteBatchStart = app.indexOf("  function iCiteCitationBatchUrl(papers) {",openAlexBatchStart);
+const enrichStart = app.indexOf("  async function enrichVisibleCitationCounts(papers) {",iCiteBatchStart);
+assert.ok(openAlexBatchStart!==-1 && iCiteBatchStart>openAlexBatchStart && enrichStart>iCiteBatchStart);
+const openAlexCitationBatchUrl = vm.runInNewContext("(" + app.slice(openAlexBatchStart,iCiteBatchStart).trim() + ")",{URLSearchParams});
+const iCiteCitationBatchUrl = vm.runInNewContext("(" + app.slice(iCiteBatchStart,enrichStart).trim() + ")",{URLSearchParams});
+const openAlexBatchUrl = openAlexCitationBatchUrl([
+  {doi:"https://doi.org/10.1000/one"},
+  {doi:"10.1000/two"},
+  {doi:"10.1000/one"}
+]);
+assert.ok(openAlexBatchUrl.includes("filter=doi%3Ahttps%3A%2F%2Fdoi.org%2F10.1000%2Fone%7Chttps%3A%2F%2Fdoi.org%2F10.1000%2Ftwo"));
+assert.ok(openAlexBatchUrl.includes("select=doi%2Ccited_by_count"));
+assert.equal(openAlexCitationBatchUrl([{pmid:"12345"}]),"");
+const iciteBatchUrl = iCiteCitationBatchUrl([{pmid:"12345"},{pmid:"67890"},{pmid:"12345"}]);
+assert.ok(iciteBatchUrl.includes("pmids=12345%2C67890"));
+assert.ok(iciteBatchUrl.includes("legacy=false"));
+assert.equal(iCiteCitationBatchUrl([{doi:"10.1000/example"}]),"");
+assert.ok(app.includes("enrichVisibleCitationCounts(visible)"));
+assert.ok(app.includes("paper.citation_count_source = found.source"));
+assert.ok(app.includes("paper[data-paper-index="));
+
 assert.ok(app.includes("getPaperToplineMarkup(paper)"));
 assert.ok(html.includes(".paper-topline") && html.includes(".paper-citation-count"));
 assert.ok(html.includes("margin-left: auto;") && html.includes("background: var(--paper-sunken);"), "Citation count must remain a restrained, right-aligned metric.");
