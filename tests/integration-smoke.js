@@ -308,6 +308,11 @@ assert.equal(neutralPreview.isNewToTracker,undefined);
 
 assert.ok(app.includes('class="paper-status-date"'));
 assert.ok(html.includes(".paper-status-date"),"The seen badge and publication date must share one aligned row.");
+const globalBadgeRule = html.indexOf("    .badge {");
+const trackerBadgeMarginOverride = html.indexOf("    .paper-topline .paper-tracker-status {");
+assert.ok(globalBadgeRule !== -1 && trackerBadgeMarginOverride > globalBadgeRule,"Tracker badge margin reset must override the later global badge margins.");
+assert.ok(html.includes("flex-wrap: nowrap;"),"The tracker status and publication date must remain on one row.");
+assert.ok(html.includes("align-self: center;"),"The tracker badge and date must use the same vertical alignment.");
 assert.ok(workbench.includes('data-scroll="#trackedTopics"'),"The sidebar must navigate to tracked topics.");
 assert.ok(workbench.includes('data-count="tracked"'),"The sidebar must show the tracked-profile count.");
 assert.ok(workbench.includes('stracker:trackers-updated'),"Tracked-profile changes must refresh the sidebar count.");

@@ -890,10 +890,11 @@
     }
 
     .paper-status-date {
-      display: flex;
+      display: inline-flex;
       flex: 0 1 auto;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       align-items: center;
+      align-self: center;
       gap: 7px 9px;
       min-width: 0;
     }
@@ -903,13 +904,27 @@
       flex: 0 0 auto;
       align-items: center;
       justify-content: center;
+      align-self: center;
       min-height: 25px;
       box-sizing: border-box;
-      margin: 0;
       padding: 4px 9px;
       font-family: var(--font-body);
       font-size: 11px;
       line-height: 1;
+    }
+
+    /* The global .badge rule appears later in the stylesheet;
+       this more-specific rule removes its bottom/right margins
+       so tracker badges sit level with the publication date. */
+    .paper-topline .paper-tracker-status {
+      margin: 0;
+      transform: none;
+      vertical-align: middle;
+    }
+
+    .paper-status-date .paper-publication-dates {
+      align-self: center;
+      min-height: 25px;
     }
 
     .paper-publication-dates {
@@ -2062,8 +2077,8 @@
        JAVASCRIPT
        ======================================================= -->
 
-  <script src="app.js?v=tracker-status-alignment-first-view-sidebar-20261214"></script>
-  <script src="workbench.js?v=tracker-status-alignment-first-view-sidebar-20261214"></script>
+  <script src="app.js?v=tracker-badge-date-baseline-fix-20261214"></script>
+  <script src="workbench.js?v=tracker-badge-date-baseline-fix-20261214"></script>
 
 </body>
 
