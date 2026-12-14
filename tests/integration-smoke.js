@@ -423,7 +423,7 @@ const maxCitationRecord = mergePaperRecords(
 assert.equal(maxCitationRecord.cited_by_count,41);
 
 const countStart = app.indexOf("  function getCitationCountMarkup(paper) {");
-const toplineStart = app.indexOf("  function getPaperToplineMarkup(paper) {",countStart);
+const toplineStart = app.indexOf("  function getTrackerSeenMarkup(paper) {",countStart);
 const getCitationCountMarkup = vm.runInNewContext("(" + app.slice(countStart,toplineStart).trim() + ")", {
   escapeAttribute:value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),
   escapeHtml:value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))
