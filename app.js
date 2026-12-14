@@ -348,6 +348,9 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
 
+  let quickSearchRunId = 0;
+
+
   async function quickSearch() {
     const query = searchInput ? searchInput.value.trim() : "";
     const searchOptions = {
@@ -355,6 +358,11 @@ document.addEventListener("DOMContentLoaded", () => {
       exactPhrase: !!(quickSearchExactInput && quickSearchExactInput.checked)
     };
     const plan = createQuickSearchPlan(query, searchOptions);
+    const runId = ++quickSearchRunId;
+    const streamedResults = new Map();
+    let hasRenderedResults = false;
+    let receivedRecords = 0;
+    const resultTitle = `Search results for "${query}"`;
 
     window.STrackerCurrentSearch = {
       query,
@@ -377,29 +385,88 @@ document.addEventListener("DOMContentLoaded", () => {
 
     showSearchingMessage(
       "Searching…",
-      `Searching free research sources in <strong>${fieldLabel}${phraseLabel}</strong> for <strong>${escapeHtml(query)}</strong>`
+      `Searching free research sources in <strong>${fieldLabel}${phraseLabel}</strong> for <strong>${escapeHtml(query)}</strong><p class="hint">Results will appear as soon as a source returns its first page.</p>`
     );
 
-    try {
-      const papers = await searchFreeSources(query, plan);
+    const updateStreamedResults = () => {
+      if (runId !== quickSearchRunId) return;
+      let papers = mergeSimilarTitles(Array.from(streamedResults.values()));
+      papers = papers.filter(paper => quickSearchMatches(paper, plan));
+      papers.forEach(paper => {
+        paper.relevance_score = quickSearchRelevanceScore(paper, plan);
+      });
+      papers.sort((a, b) => (b.relevance_score || 0) - (a.relevance_score || 0));
 
       if (!papers.length) {
-        showMessage(`
-          <h2>No papers found</h2>
-          <p>No papers were found for <strong>${escapeHtml(query)}</strong> in the selected field.</p>
-          <p>Try searching both title and abstract, or use a broader phrase.</p>
-        `);
+        if (!hasRenderedResults) {
+          showSearchingMessage(
+            "Searching…",
+            `Received ${receivedRecords.toLocaleString()} records so far from research sources. Checking the selected title/abstract scope for matches…`
+          );
+        }
         return;
       }
 
-      displayResults(papers, `Search results for "${query}"`);
+      if (!hasRenderedResults) {
+        displayResults(papers, resultTitle);
+        hasRenderedResults = true;
+      } else {
+        window.dispatchEvent(new CustomEvent("stracker:results-stream", {
+          detail: { papers, query, sourceCount: streamedResults.size }
+        }));
+      }
+    };
+
+    const receiveBatch = (sourceName, records) => {
+      if (runId !== quickSearchRunId || !Array.isArray(records)) return;
+      receivedRecords += records.length;
+      records.forEach(paper => mergeIntoResultsMap(streamedResults, paper));
+      updateStreamedResults();
+    };
+
+    try {
+      const papers = await searchFreeSources(query, plan, receiveBatch);
+      if (runId !== quickSearchRunId) return;
+
+      if (!papers.length) {
+        if (!hasRenderedResults) {
+          showMessage(`
+            <h2>No papers found</h2>
+            <p>No papers were found for <strong>${escapeHtml(query)}</strong> in the selected field.</p>
+            <p>Try searching both title and abstract, or use a broader phrase.</p>
+          `);
+        }
+        return;
+      }
+
+      papers.forEach(paper => {
+        paper.relevance_score = quickSearchRelevanceScore(paper, plan);
+      });
+      papers.sort((a, b) => (b.relevance_score || 0) - (a.relevance_score || 0));
+
+      if (!hasRenderedResults) {
+        displayResults(papers, resultTitle);
+        hasRenderedResults = true;
+      } else {
+        window.dispatchEvent(new CustomEvent("stracker:results-stream", {
+          detail: { papers, query, completed: true }
+        }));
+      }
     } catch (error) {
+      if (runId !== quickSearchRunId) return;
       console.error("Free research search error:", error);
-      showMessage(`
-        <h2>Search failed</h2>
-        <p>${escapeHtml(error?.message || "Could not search the free research sources.")}</p>
-        <p>Please check your connection and try again.</p>
-      `);
+
+      if (hasRenderedResults) {
+        window.dispatchEvent(new CustomEvent("stracker:search-stream-error", {
+          detail: { message: error?.message || "Some research sources could not finish loading." }
+        }));
+      } else {
+        showMessage(`
+          <h2>Search failed</h2>
+          <p>${escapeHtml(error?.message || "Could not search the free research sources.")}</p>
+          <p>Please check your connection and try again.</p>
+        `);
+      }
     }
   }
 
@@ -2351,10 +2418,18 @@ function getCriteria() {
   ];
 
 
-  async function searchFreeSources(query, plan) {
+  async function searchFreeSources(query, plan, onPage) {
     const searchPlan = plan || createQuickSearchPlan(query);
     const settled = await Promise.allSettled(
-      SOURCE_FETCHERS.map(source => source.fn(query, searchPlan))
+      SOURCE_FETCHERS.map(source => source.fn(
+        query,
+        searchPlan,
+        (sourceName, records) => {
+          if (typeof onPage === "function" && Array.isArray(records) && records.length) {
+            onPage(sourceName, records);
+          }
+        }
+      ))
     );
 
     const sourceDiagnostics = settled.map((outcome, index) => {
@@ -2754,7 +2829,7 @@ function getCriteria() {
   // EUROPE PMC
   // ==========================================
 
-  async function searchEuropePMC(query, plan) {
+  async function searchEuropePMC(query, plan, onPage) {
     const searchPlan = plan || createQuickSearchPlan(query);
     const providerQuery = buildEuropePmcSearchQuery(searchPlan);
     const allResults = [];
@@ -2775,6 +2850,9 @@ function getCriteria() {
       const data = await response.json();
       const page = Array.isArray(data?.resultList?.result) ? data.resultList.result : [];
       allResults.push(...page);
+      if (typeof onPage === "function" && page.length) {
+        onPage("Europe PMC", page.map(mapEuropePMCRecord));
+      }
 
       const nextCursor = data?.nextCursorMark || "";
       if (!page.length || !nextCursor || nextCursor === cursor) break;
@@ -3032,7 +3110,7 @@ function getCriteria() {
   }
 
 
-  async function searchPubMed(query, plan) {
+  async function searchPubMed(query, plan, onPage) {
     const searchPlan = plan || createQuickSearchPlan(query);
     const providerQuery = buildPubMedSearchQuery(searchPlan);
     const search = await collectPubMedSearchIds(providerQuery);
@@ -3073,16 +3151,21 @@ function getCriteria() {
         console.warn("PubMed abstract retrieval failed for this batch:", error);
       }
 
+      const batchRecords = [];
       chunk.forEach(pmid => {
         const record = summaryData?.result?.[pmid];
         if (!record) return;
-        records.push(mapPubMedRecord(
+        batchRecords.push(mapPubMedRecord(
           record,
           pmid,
           abstracts.get(String(pmid)) || "",
           abstractFetchSucceeded
         ));
       });
+      records.push(...batchRecords);
+      if (typeof onPage === "function" && batchRecords.length) {
+        onPage("PubMed", batchRecords);
+      }
     }
 
     if (search.detail.partitioned || search.detail.unresolved) {
@@ -3415,7 +3498,7 @@ function getCriteria() {
   // SEMANTIC SCHOLAR
   // ==========================================
 
-  async function searchSemanticScholar(query, plan) {
+  async function searchSemanticScholar(query, plan, onPage) {
     const searchPlan = plan || createQuickSearchPlan(query);
     const allItems = [];
     const providerMaximum = 10000000;
@@ -3444,6 +3527,9 @@ function getCriteria() {
       const page = Array.isArray(data?.data) ? data.data : [];
       if (!page.length) break;
       allItems.push(...page);
+      if (typeof onPage === "function") {
+        onPage("Semantic Scholar", page.map(mapSemanticScholarRecord));
+      }
 
       const nextToken = data?.token || data?.nextToken || "";
       if (!nextToken || nextToken === token) break;
@@ -3583,7 +3669,7 @@ function getCriteria() {
   // CROSSREF
   // ==========================================
 
-  async function searchCrossref(query, plan) {
+  async function searchCrossref(query, plan, onPage) {
     const searchPlan = plan || createQuickSearchPlan(query);
     const allItems = [];
     let cursor = "*";
@@ -3602,6 +3688,9 @@ function getCriteria() {
       const message = data?.message || {};
       const page = Array.isArray(message.items) ? message.items : [];
       allItems.push(...page);
+      if (typeof onPage === "function" && page.length) {
+        onPage("Crossref", page.map(mapCrossrefRecord));
+      }
 
       const nextCursor = message["next-cursor"] || "";
       if (!page.length || !nextCursor || nextCursor === cursor) break;
@@ -3774,7 +3863,7 @@ function getCriteria() {
   // JSON APIs, and it returns Atom XML rather than JSON.
   // ==========================================
 
-  async function searchArxiv(query, plan) {
+  async function searchArxiv(query, plan, onPage) {
     const searchPlan = plan || createQuickSearchPlan(query);
     const searchQuery = buildArxivQuery(searchPlan.originalQuery, searchPlan);
     const pageSize = 2000;
@@ -3806,6 +3895,10 @@ function getCriteria() {
       const pageEntries = Array.from(doc.getElementsByTagName("entry"));
       if (!pageEntries.length) break;
       entries.push(...pageEntries);
+      if (typeof onPage === "function") {
+        const batchRecords = pageEntries.map(mapArxivEntry).filter(Boolean);
+        if (batchRecords.length) onPage("arXiv", batchRecords);
+      }
 
       if (pageEntries.length < pageSize) break;
       if (totalResults !== null && start + pageEntries.length >= totalResults) break;
@@ -4003,7 +4096,7 @@ function getCriteria() {
   // point of view.
   // ==========================================
 
-  async function searchBiorxivFamily(server, query, plan) {
+  async function searchBiorxivFamily(server, query, plan, onPage) {
     const fromStr = "2013-01-01";
     const toStr = new Date().toISOString().slice(0, 10);
     const apiHost = server === "medrxiv"
@@ -4032,7 +4125,11 @@ function getCriteria() {
 
       const collection = Array.isArray(data?.collection) ? data.collection : [];
       if (!collection.length) break;
-      collection.forEach(record => records.push(mapBiorxivFamilyRecord(record, server)));
+      const batchRecords = collection.map(record => mapBiorxivFamilyRecord(record, server));
+      records.push(...batchRecords);
+      if (typeof onPage === "function" && batchRecords.length) {
+        onPage(server === "medrxiv" ? "medRxiv" : "bioRxiv", batchRecords);
+      }
       cursor += collection.length;
 
       const total = Number(data?.messages?.[0]?.count);
@@ -4125,13 +4222,13 @@ function getCriteria() {
   }
 
 
-  async function searchBioRxiv(query, plan) {
-    return searchBiorxivFamily("biorxiv", query, plan);
+  async function searchBioRxiv(query, plan, onPage) {
+    return searchBiorxivFamily("biorxiv", query, plan, onPage);
   }
 
 
-  async function searchMedRxiv(query, plan) {
-    return searchBiorxivFamily("medrxiv", query, plan);
+  async function searchMedRxiv(query, plan, onPage) {
+    return searchBiorxivFamily("medrxiv", query, plan, onPage);
   }
 
 
@@ -4149,7 +4246,7 @@ function getCriteria() {
   const CORE_API_KEY = "";
 
 
-  async function searchCORE(query, plan) {
+  async function searchCORE(query, plan, onPage) {
     if (!CORE_API_KEY) return [];
 
     const searchPlan = plan || createQuickSearchPlan(query);
@@ -4171,6 +4268,9 @@ function getCriteria() {
       if (!page.length) break;
 
       allItems.push(...page);
+      if (typeof onPage === "function") {
+        onPage("CORE", page.map(mapCoreRecord));
+      }
       offset += page.length;
 
       const total = Number(data?.totalHits || data?.total);
@@ -4289,7 +4389,7 @@ function getCriteria() {
   // DOAJ
   // ==========================================
 
-  async function searchDOAJ(query, plan) {
+  async function searchDOAJ(query, plan, onPage) {
     const searchPlan = plan || createQuickSearchPlan(query);
     const allItems = [];
     const pageSize = 100;
@@ -4306,6 +4406,9 @@ function getCriteria() {
       if (!page.length) break;
 
       allItems.push(...page);
+      if (typeof onPage === "function") {
+        onPage("DOAJ", page.map(mapDoajRecord));
+      }
       pageFrom += page.length;
 
       const total = Number(data?.total);

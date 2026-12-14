@@ -663,3 +663,24 @@ assert.ok(quickHelpers.buildEuropePmcSearchQuery(abstractPlan).includes("ABSTRAC
 assert.ok(quickHelpers.buildEuropePmcSearchQuery(bothPlan).includes("TITLE_ABS:"));
 assert.ok(app.includes('"2013-01-01"'), "Preprint search must cover the available archive, not only recent months.");
 assert.ok(app.includes("providerMaximum = 10000000"), "Semantic Scholar's bulk-search hard ceiling must be disclosed.");
+
+
+// Progressive search must emit first-page records before all providers finish.
+for (const [name, expected] of [
+  ["searchEuropePMC", 'onPage("Europe PMC"'],
+  ["searchPubMed", 'onPage("PubMed"'],
+  ["searchSemanticScholar", 'onPage("Semantic Scholar"'],
+  ["searchCrossref", 'onPage("Crossref"'],
+  ["searchArxiv", 'onPage("arXiv"'],
+  ["searchBiorxivFamily", "onPage(server === \"medrxiv\" ? \"medRxiv\" : \"bioRxiv\""],
+  ["searchCORE", 'onPage("CORE"'],
+  ["searchDOAJ", 'onPage("DOAJ"']
+]) {
+  const functionStart = app.indexOf("async function " + name);
+  assert.ok(functionStart >= 0, "Missing search source " + name);
+  const nextFunction = app.indexOf("\n  async function ", functionStart + 10);
+  const sourceChunk = app.slice(functionStart, nextFunction > functionStart ? nextFunction : functionStart + 5000);
+  assert.ok(sourceChunk.includes(expected), name + " must emit each page as soon as it is retrieved.");
+}
+assert.ok(app.includes("stracker:results-stream"), "Quick Search must update the visible results as more provider pages arrive.");
+assert.ok(workbench.includes('addEventListener("stracker:results-stream",onResultsStream)'), "Workbench must preserve sort mode while streamed pages arrive.");
