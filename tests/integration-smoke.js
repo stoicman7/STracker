@@ -59,7 +59,7 @@ const parsePubMedAbstracts = vm.runInNewContext(
 const parsedAbstracts = parsePubMedAbstracts("<PubmedArticleSet />");
 assert.equal(
   parsedAbstracts.get("123456"),
-  "BACKGROUND: The study objective was to evaluate the intervention.\\n\\nMETHODS: Participants were followed for twelve weeks.\\n\\nRESULTS: The primary outcome improved.",
+  "BACKGROUND: The study objective was to evaluate the intervention.\n\nMETHODS: Participants were followed for twelve weeks.\n\nRESULTS: The primary outcome improved.",
   "Structured PubMed abstract sections must be preserved and joined in order."
 );
 
