@@ -2875,6 +2875,16 @@ function getCriteria() {
           ? `https://doi.org/${doi}`
           : "",
 
+      cited_by_count:
+        record.citedByCount !== null && record.citedByCount !== undefined && record.citedByCount !== ""
+          ? Number(record.citedByCount)
+          : undefined,
+
+      citation_count_source:
+        record.citedByCount !== null && record.citedByCount !== undefined && record.citedByCount !== ""
+          ? "Europe PMC"
+          : "",
+
       pmid
 
     };
@@ -3543,9 +3553,14 @@ function getCriteria() {
       pmid,
 
       cited_by_count:
-        typeof record.citationCount === "number"
-          ? record.citationCount
-          : undefined
+        Number.isFinite(Number(record.citationCount)) && record.citationCount !== null && record.citationCount !== ""
+          ? Number(record.citationCount)
+          : undefined,
+
+      citation_count_source:
+        record.citationCount !== null && record.citationCount !== undefined && record.citationCount !== ""
+          ? "Semantic Scholar"
+          : ""
 
     };
 
@@ -3726,9 +3741,14 @@ function getCriteria() {
       pmid: "",
 
       cited_by_count:
-        typeof record["is-referenced-by-count"] === "number"
-          ? record["is-referenced-by-count"]
-          : undefined
+        Number.isFinite(Number(record["is-referenced-by-count"])) && record["is-referenced-by-count"] !== null && record["is-referenced-by-count"] !== ""
+          ? Number(record["is-referenced-by-count"])
+          : undefined,
+
+      citation_count_source:
+        record["is-referenced-by-count"] !== null && record["is-referenced-by-count"] !== undefined && record["is-referenced-by-count"] !== ""
+          ? "Crossref"
+          : ""
 
     };
 
@@ -4352,9 +4372,14 @@ function getCriteria() {
       pmid: "",
 
       cited_by_count:
-        typeof record.citationCount === "number"
-          ? record.citationCount
-          : undefined
+        Number.isFinite(Number(record.citationCount)) && record.citationCount !== null && record.citationCount !== ""
+          ? Number(record.citationCount)
+          : undefined,
+
+      citation_count_source:
+        record.citationCount !== null && record.citationCount !== undefined && record.citationCount !== ""
+          ? "CORE"
+          : ""
 
     };
 
@@ -4620,6 +4645,28 @@ function getCriteria() {
         .concat(getPaperSourceNames(second))
         .map(name => [name.toLowerCase(), name])
     ).values());
+
+    const citationCandidates = [first, second].filter(paper =>
+      paper &&
+      paper.cited_by_count !== null &&
+      paper.cited_by_count !== undefined &&
+      paper.cited_by_count !== "" &&
+      Number.isFinite(Number(paper.cited_by_count)) &&
+      Number(paper.cited_by_count) >= 0
+    );
+    if (citationCandidates.length) {
+      const bestCitationRecord = citationCandidates.reduce((best, current) =>
+        Number(current.cited_by_count) > Number(best.cited_by_count) ? current : best
+      );
+      merged.cited_by_count = Math.floor(Number(bestCitationRecord.cited_by_count));
+      merged.citation_count_source =
+        bestCitationRecord.citation_count_source ||
+        bestCitationRecord.source_name ||
+        "Source index";
+    } else {
+      delete merged.cited_by_count;
+      delete merged.citation_count_source;
+    }
 
 
     if (
@@ -5974,6 +6021,28 @@ function matchesAdvancedCriteria(
   }
 
 
+  function getCitationCountMarkup(paper) {
+    const rawCount = paper && paper.cited_by_count;
+    if (rawCount === null || rawCount === undefined || rawCount === "") return "";
+    const count = Number(rawCount);
+    if (!Number.isFinite(count) || count < 0) return "";
+    const label = new Intl.NumberFormat().format(Math.floor(count)) + " citations";
+    const source = paper.citation_count_source || paper.source_name || "source index";
+    return '<span class="paper-citation-count" title="' +
+      escapeAttribute("Citation count reported by " + source) +
+      '" aria-label="' + escapeAttribute(label + " (" + source + ")") + '">' +
+      escapeHtml(label) + '</span>';
+  }
+
+
+  function getPaperToplineMarkup(paper) {
+    return '<div class="paper-topline">' +
+      getPublicationDateMarkup(paper) +
+      getCitationCountMarkup(paper) +
+      '</div>';
+  }
+
+
   // ==========================================
   // PAPER CARD
   // ==========================================
@@ -5999,7 +6068,7 @@ function matchesAdvancedCriteria(
         : "");
 
     card.innerHTML = `
-      ${getPublicationDateMarkup(paper)}
+      ${getPaperToplineMarkup(paper)}
       <h2>${escapeHtml(title)}</h2>
       <div class="paper-record-meta">
         <p><strong>Authors</strong><span>${escapeHtml(authors || "Author information not supplied by the source.")}</span></p>

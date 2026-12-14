@@ -6,9 +6,9 @@ const app = fs.readFileSync("app.js", "utf8");
 const workbench = fs.readFileSync("workbench.js", "utf8");
 const html = fs.readFileSync("index.html", "utf8");
 
-assert.ok(html.includes('<script src="app.js?v=future-issue-dates-20261214"></script>'));
+assert.ok(html.includes('<script src="app.js?v=citation-count-layout-20261214"></script>'));
 assert.ok(html.includes('<script src="workbench.js?v=paper-citation-graph-20261214"></script>'));
-assert.ok(html.indexOf('<script src="app.js?v=future-issue-dates-20261214"></script>') < html.indexOf('<script src="workbench.js?v=paper-citation-graph-20261214"></script>'));
+assert.ok(html.indexOf('<script src="app.js?v=citation-count-layout-20261214"></script>') < html.indexOf('<script src="workbench.js?v=paper-citation-graph-20261214"></script>'));
 
 assert.ok(app.includes("efetch.fcgi?"), "PubMed must retrieve full article XML through EFetch.");
 assert.ok(app.includes("await fetchText(abstractUrl)"), "PubMed EFetch must use the timeout-protected text fetcher.");
@@ -211,6 +211,37 @@ assert.ok(!workbench.includes("semanticscholar.org/search?q="), "Paper Details m
 assert.ok(app.includes("getPublicationDateMarkup(paper)"), "Search result cards must render the publication date labels.");
 
 
+
+const europeMapperStart = app.indexOf("  function mapEuropePMCRecord(record) {");
+const europeMapperEnd = app.indexOf("  // PUBMED",europeMapperStart);
+const mapEuropePMCRecord = vm.runInNewContext("(" + app.slice(europeMapperStart,europeMapperEnd).trim() + ")", {normalizeDocumentType:()=>"article"});
+const mappedEurope = mapEuropePMCRecord({pmid:"12345",doi:"10.1000/example",title:"Example",citedByCount:38});
+assert.equal(mappedEurope.cited_by_count,38);
+assert.equal(mappedEurope.citation_count_source,"Europe PMC");
+
+const mergedCitationRecord = mergePaperRecords(
+  {source_name:"Semantic Scholar",cited_by_count:undefined},
+  {source_name:"Crossref",cited_by_count:83}
+);
+assert.equal(mergedCitationRecord.cited_by_count,83);
+assert.equal(mergedCitationRecord.citation_count_source,"Crossref");
+const maxCitationRecord = mergePaperRecords(
+  {source_name:"Crossref",cited_by_count:27},
+  {source_name:"Semantic Scholar",cited_by_count:41}
+);
+assert.equal(maxCitationRecord.cited_by_count,41);
+
+const countStart = app.indexOf("  function getCitationCountMarkup(paper) {");
+const toplineStart = app.indexOf("  function getPaperToplineMarkup(paper) {",countStart);
+const getCitationCountMarkup = vm.runInNewContext("(" + app.slice(countStart,toplineStart).trim() + ")", {
+  escapeAttribute:value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),
+  escapeHtml:value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))
+});
+assert.ok(getCitationCountMarkup({cited_by_count:1234,citation_count_source:"Crossref"}).includes("1,234 citations"));
+assert.ok(getCitationCountMarkup({cited_by_count:0}).includes("0 citations"));
+assert.equal(getCitationCountMarkup({}),"");
+assert.ok(app.includes("getPaperToplineMarkup(paper)"));
+assert.ok(html.includes(".paper-topline") && html.includes(".paper-citation-count"));
 
 const parserStart = app.indexOf("  function parsePubMedAbstracts(xmlText) {");
 const parserEnd = app.indexOf("\n\n  // ==========================================", parserStart);
