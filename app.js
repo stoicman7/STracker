@@ -5789,11 +5789,17 @@ function matchesAdvancedCriteria(
   }
 
 
+  function normalizeCitationDoi(value) {
+    let doi = String(value || "").trim().toLowerCase();
+    const prefixes = ["https://doi.org/", "http://doi.org/", "https://dx.doi.org/", "http://dx.doi.org/", "doi:"];
+    const prefix = prefixes.find(item => doi.startsWith(item));
+    return prefix ? doi.slice(prefix.length) : doi;
+  }
+
+
   function openAlexCitationBatchUrl(papers) {
     const dois = Array.from(new Set((Array.isArray(papers) ? papers : [])
-      .map(paper => String(paper && paper.doi || "")
-        .replace(/^https?:\\/\\/(dx\\.)?doi\\.org\\//i, "")
-        .trim().toLowerCase())
+      .map(paper => normalizeCitationDoi(paper && paper.doi))
       .filter(Boolean)));
     if (!dois.length) return "";
     const filter = "doi:" + dois.map(doi => "https://doi.org/" + doi).join("|");
@@ -5809,7 +5815,7 @@ function matchesAdvancedCriteria(
   function iCiteCitationBatchUrl(papers) {
     const pmids = Array.from(new Set((Array.isArray(papers) ? papers : [])
       .map(paper => String(paper && paper.pmid || "").trim())
-      .filter(value => /^\\d+$/.test(value))));
+      .filter(value => value && Array.from(value).every(character => character >= "0" && character <= "9"))));
     if (!pmids.length) return "";
     const params = new URLSearchParams({
       pmids: pmids.slice(0, 200).join(","),
@@ -5830,12 +5836,10 @@ function matchesAdvancedCriteria(
     const requests = [];
     if (openAlexUrl) requests.push({
       provider: "OpenAlex",
-      url: openAlexUrl,
       run: () => fetchJson(openAlexUrl)
     });
     if (iCiteUrl) requests.push({
       provider: "NIH iCite",
-      url: iCiteUrl,
       run: () => fetchJson(iCiteUrl)
     });
     if (!requests.length) return;
@@ -5854,9 +5858,7 @@ function matchesAdvancedCriteria(
         ? (Array.isArray(payload && payload.results) ? payload.results : [])
         : (Array.isArray(payload) ? payload : (Array.isArray(payload && payload.results) ? payload.results : []));
       rows.forEach(row => {
-        const doi = String(row && row.doi || "")
-          .replace(/^https?:\\/\\/(dx\\.)?doi\\.org\\//i, "")
-          .trim().toLowerCase();
+        const doi = normalizeCitationDoi(row && row.doi);
         const pmid = String(row && (row.pmid || row._id) || "").trim();
         const rawCount = request.provider === "OpenAlex" ? row.cited_by_count : row.citedByPmidCount;
         if (rawCount === null || rawCount === undefined || rawCount === "" ||
@@ -5871,9 +5873,7 @@ function matchesAdvancedCriteria(
 
     let changed = false;
     candidates.forEach(paper => {
-      const doi = String(paper.doi || "")
-        .replace(/^https?:\\/\\/(dx\\.)?doi\\.org\\//i, "")
-        .trim().toLowerCase();
+      const doi = normalizeCitationDoi(paper.doi);
       const pmid = String(paper.pmid || "").trim();
       const found = (doi && counts.get("doi:" + doi)) || (pmid && counts.get("pmid:" + pmid));
       if (!found) return;

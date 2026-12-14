@@ -324,11 +324,15 @@ const getCitationCountMarkup = vm.runInNewContext("(" + app.slice(countStart,top
 assert.ok(getCitationCountMarkup({cited_by_count:1234,citation_count_source:"Crossref"}).includes("1,234 citations"));
 assert.ok(getCitationCountMarkup({cited_by_count:0}).includes("0 citations"));
 assert.equal(getCitationCountMarkup({}),"");
-const openAlexBatchStart = app.indexOf("  function openAlexCitationBatchUrl(papers) {");
+const doiNormalizerStart = app.indexOf("  function normalizeCitationDoi(value) {");
+const openAlexBatchStart = app.indexOf("  function openAlexCitationBatchUrl(papers) {",doiNormalizerStart);
 const iCiteBatchStart = app.indexOf("  function iCiteCitationBatchUrl(papers) {",openAlexBatchStart);
 const enrichStart = app.indexOf("  async function enrichVisibleCitationCounts(papers) {",iCiteBatchStart);
-assert.ok(openAlexBatchStart!==-1 && iCiteBatchStart>openAlexBatchStart && enrichStart>iCiteBatchStart);
-const openAlexCitationBatchUrl = vm.runInNewContext("(" + app.slice(openAlexBatchStart,iCiteBatchStart).trim() + ")",{URLSearchParams});
+assert.ok(doiNormalizerStart!==-1 && openAlexBatchStart>doiNormalizerStart && iCiteBatchStart>openAlexBatchStart && enrichStart>iCiteBatchStart);
+const normalizeCitationDoi = vm.runInNewContext("(" + app.slice(doiNormalizerStart,openAlexBatchStart).trim() + ")",{});
+assert.equal(normalizeCitationDoi("https://doi.org/10.1000/One"),"10.1000/one");
+assert.equal(normalizeCitationDoi("http://dx.doi.org/10.1000/Two"),"10.1000/two");
+const openAlexCitationBatchUrl = vm.runInNewContext("(" + app.slice(openAlexBatchStart,iCiteBatchStart).trim() + ")",{URLSearchParams,normalizeCitationDoi});
 const iCiteCitationBatchUrl = vm.runInNewContext("(" + app.slice(iCiteBatchStart,enrichStart).trim() + ")",{URLSearchParams});
 const openAlexBatchUrl = openAlexCitationBatchUrl([
   {doi:"https://doi.org/10.1000/one"},
