@@ -184,6 +184,17 @@ assert.ok(aliasesA.includes("title:rumen fermentation in growing cattle"));
 assert.ok(aliasesB.includes("doi:10.1000/example"), "DOI URL variants must normalise to the same identifier.");
 assert.ok(aliasesB.includes("title:rumen fermentation in growing cattle"), "Title fingerprints must survive provider ID changes.");
 
+// Tracker date helpers are initialized before updateTrackerAfterCheck is exercised.
+const trackerDateStart = app.indexOf("  function getTrackerPublicationDateInfo(paper) {");
+const trackerDateEnd = app.indexOf("  function getPaperDate(paper) {",trackerDateStart);
+assert.ok(trackerDateStart !== -1 && trackerDateEnd > trackerDateStart);
+const trackerDateHelpers = vm.runInNewContext(
+  "(function() { " + app.slice(trackerDateStart,trackerDateEnd) +
+  "; return {getTrackerPublicationDateInfo,getTrackerPublicationStatus}; })()",
+  {getToday:()=>"2026-12-14"}
+);
+const getTrackerPublicationStatus = trackerDateHelpers.getTrackerPublicationStatus;
+
 const updateTrackerStart = app.indexOf("  function updateTrackerAfterCheck(");
 const updateTrackerEnd = app.indexOf("  // REMOVE TRACKER STATE FROM PREVIEWS", updateTrackerStart);
 assert.ok(updateTrackerStart !== -1 && updateTrackerEnd > updateTrackerStart);
@@ -240,15 +251,7 @@ assert.equal(persistedTracker.lastCheckNewPapers,0);
 assert.equal(persistedTracker.totalNewPapers,3);
 
 // Publication-date precision and tracker recency rules.
-const trackerDateStart = app.indexOf("  function getTrackerPublicationDateInfo(paper) {");
-const trackerDateEnd = app.indexOf("  function getPaperDate(paper) {",trackerDateStart);
-assert.ok(trackerDateStart !== -1 && trackerDateEnd > trackerDateStart);
-const trackerDateHelpers = vm.runInNewContext(
-  "(function() { " + app.slice(trackerDateStart,trackerDateEnd) +
-  "; return {getTrackerPublicationDateInfo,getTrackerPublicationStatus}; })()",
-  {getToday:()=>"2026-12-14"}
-);
-const getTrackerPublicationStatus = trackerDateHelpers.getTrackerPublicationStatus;
+
 assert.equal(getTrackerPublicationStatus({publication_date:"2026-12-15"},"2026-12-14","2026-12-20"),"new");
 assert.equal(getTrackerPublicationStatus({publication_date:"2026-12-14"},"2026-12-14","2026-12-20"),"before","Same-day dates are not assumed to have appeared after the check.");
 assert.equal(getTrackerPublicationStatus({publication_date:"2020-05-04"},"2026-12-14","2026-12-20"),"before");
