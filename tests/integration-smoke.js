@@ -946,7 +946,7 @@ const corsFallbackStart = app.indexOf("async function fetchPublicJsonWithCorsFal
 const corsFallbackEnd = app.indexOf("async function fetchPublicTextViaCorsProxy", corsFallbackStart);
 assert.ok(corsFallbackStart >= 0 && corsFallbackEnd > corsFallbackStart);
 const corsFallbackSource = app.slice(corsFallbackStart, corsFallbackEnd);
-assert.ok(corsFallbackSource.includes("return await fetchJson(url, { credentials: \\"omit\\" }, Math.min(timeoutMs, 8000))"));
+assert.ok(corsFallbackSource.includes('return await fetchJson(url, { credentials: "omit" }, Math.min(timeoutMs, 8000))'));
 assert.ok(corsFallbackSource.includes("return await fetchPublicJsonViaCorsProxy(url, timeoutMs)"));
 assert.ok(app.includes("fetchPublicTextViaCorsProxy(url)"));
 assert.ok(!app.includes("fetch" + "Semantic" + "Scholar" + "Json"));
