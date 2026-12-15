@@ -2481,7 +2481,7 @@ function getCriteria() {
           : "");
 
       const sourceLimits = {
-        "Europe PMC": 500,
+        "Europe PMC": 100,
         "PubMed": 500,
         "Semantic Scholar": 100,
         "Crossref": 100,
@@ -2970,7 +2970,7 @@ function getCriteria() {
     params.set("query", buildEuropePmcSearchQuery(searchPlan));
     params.set("format", "json");
     params.set("resultType", "core");
-    params.set("pageSize", "500");
+    params.set("pageSize", "100");
 
     const url = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?" + params.toString();
     const response = await fetchResponseWithTimeout(url);
@@ -2985,10 +2985,10 @@ function getCriteria() {
     }
 
     const total = Number(data?.hitCount);
-    if (records.length >= 500 || (Number.isFinite(total) && total > records.length)) {
+    if (records.length >= 100 || (Number.isFinite(total) && total > records.length)) {
       records.sourceDetail = {
         status: "Limit reached",
-        message: "Europe PMC returned up to 500 records for this search. Additional matching records may exist."
+        message: "Europe PMC returned up to 100 records for this search. Additional matching records may exist."
       };
     }
 
