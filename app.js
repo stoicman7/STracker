@@ -2447,7 +2447,6 @@ function getCriteria() {
 
     { name: "Europe PMC", fn: searchEuropePMC },
     { name: "PubMed", fn: searchPubMed },
-    { name: "Semantic Scholar", fn: searchSemanticScholar },
     { name: "Crossref", fn: searchCrossref },
     { name: "arXiv", fn: searchArxiv },
     { name: "bioRxiv", fn: searchBioRxiv },
@@ -2483,7 +2482,6 @@ function getCriteria() {
       const sourceLimits = {
         "Europe PMC": 100,
         "PubMed": 500,
-        "Semantic Scholar": 100,
         "Crossref": 100,
         "arXiv": 100,
         "bioRxiv": 300,
@@ -2810,36 +2808,6 @@ function getCriteria() {
         );
       }
     }
-  }
-
-
-  async function fetchSemanticScholarJson(url) {
-    let directError;
-    try {
-      return await fetchJson(url, { credentials: "omit" }, 7000);
-    } catch (error) {
-      directError = error;
-    }
-
-    let relayError;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        return await fetchPublicJsonViaCorsProxy(url, 12000);
-      } catch (error) {
-        relayError = error;
-        const message = String(error?.message || error);
-        if (attempt === 0 && /429|502|503|504|upstream_unreachable/i.test(message)) {
-          await new Promise(resolve => setTimeout(resolve, 800));
-          continue;
-        }
-        break;
-      }
-    }
-
-    throw new Error(
-      "Direct API request failed (" + (directError?.message || directError) +
-      "); free CORS fallback failed (" + (relayError?.message || relayError) + ")."
-    );
   }
 
 
@@ -3571,155 +3539,6 @@ function getCriteria() {
 
 
     return "article";
-
-  }
-
-
-  // ==========================================
-  // SEMANTIC SCHOLAR
-  // ==========================================
-
-  async function searchSemanticScholar(query, plan, onPage) {
-    const searchPlan = plan || createQuickSearchPlan(query);
-    const params = new URLSearchParams();
-    params.set("query", searchPlan.originalQuery);
-    params.set("limit", "100");
-    params.set(
-      "fields",
-      "title,abstract,authors,year,venue,publicationDate," +
-      "externalIds,url,citationCount,publicationTypes,journal"
-    );
-
-    const url = "https://api.semanticscholar.org/graph/v1/paper/search?" + params.toString();
-    const data = await fetchSemanticScholarJson(url);
-    const items = Array.isArray(data?.data) ? data.data : [];
-    const records = items.map(mapSemanticScholarRecord);
-
-    if (typeof onPage === "function" && records.length) {
-      onPage("Semantic Scholar", records);
-    }
-
-    const total = Number(data?.total);
-    if (records.length >= 100 || (Number.isFinite(total) && total > records.length)) {
-      records.sourceDetail = {
-        status: "Limit reached",
-        message: "Semantic Scholar returned up to 100 records for this search. Additional matching records may exist."
-      };
-    }
-
-    return records;
-  }
-
-  function mapSemanticScholarRecord(record) {
-
-    const doi =
-      record.externalIds?.DOI ||
-      "";
-
-    const pmid =
-      record.externalIds?.PubMed ||
-      "";
-
-
-    const authors =
-      Array.isArray(record.authors)
-        ? record.authors
-            .map(author => author.name || "")
-            .filter(Boolean)
-            .join(", ")
-        : "";
-
-
-    const publicationDate =
-      record.publicationDate ||
-      (record.year ? String(record.year) : "");
-
-
-    const journal =
-      record.journal?.name ||
-      record.venue ||
-      "";
-
-
-    return {
-
-      id:
-        pmid
-          ? `pubmed:${pmid}`
-          : doi
-            ? `doi:${doi}`
-            : `semanticscholar:${record.paperId || Date.now()}`,
-
-      semantic_scholar_id:
-        record.paperId || "",
-
-      title:
-        record.title ||
-        "Untitled",
-
-      publication_date:
-        publicationDate,
-
-      authorship:
-        authors,
-
-      authorships:
-        authors
-          ? authors
-              .split(", ")
-              .map(
-                name => ({
-                  author: {
-                    display_name: name.trim()
-                  }
-                })
-              )
-          : [],
-
-      journal_name:
-        journal,
-
-      abstract_text:
-        record.abstract || "",
-
-      source_name:
-        "Semantic Scholar",
-
-      primary_location: {
-
-        landing_page_url:
-          record.url ||
-          (doi ? `https://doi.org/${doi}` : "#"),
-
-        source: {
-          display_name: journal
-        }
-
-      },
-
-      concepts: [],
-
-      type:
-        normalizeDocumentType(
-          record.publicationTypes
-        ),
-
-      doi:
-        doi ? `https://doi.org/${doi}` : "",
-
-      pmid,
-
-      cited_by_count:
-        Number.isFinite(Number(record.citationCount)) && record.citationCount !== null && record.citationCount !== ""
-          ? Number(record.citationCount)
-          : undefined,
-
-      citation_count_source:
-        record.citationCount !== null && record.citationCount !== undefined && record.citationCount !== ""
-          ? "Semantic Scholar"
-          : ""
-
-    };
 
   }
 
@@ -4717,12 +4536,6 @@ function getCriteria() {
         second.doi;
 
     }
-
-    merged.semantic_scholar_id =
-      first.semantic_scholar_id ||
-      second.semantic_scholar_id ||
-      "";
-
 
     merged.published_online_date =
       first.published_online_date ||
