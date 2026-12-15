@@ -1037,10 +1037,12 @@ async function testEuropePmcTimeoutFallback() {
   );
 
   const searchEuropePMC = vm.runInNewContext(
-    "(" + app.slice(europeSearchStart, europeSearchEnd).trim() + ")",
+    "(" + app.slice(europeSearchStart, europeSearchEnd).trim() + "\n)",
     {
       URL,
       URLSearchParams,
+      EUROPE_PMC_CORE_TIMEOUT_MS:45000,
+      EUROPE_PMC_LITE_TIMEOUT_MS:20000,
       buildEuropePmcSearchQuery:()=> "TITLE:example",
       fetchEuropePMCSearchJson:async(url, timeoutMs)=> {
         const request = new URL(url);
