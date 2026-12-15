@@ -6,7 +6,7 @@ The `feature/research-workbench` branch adds a browser-only research workspace w
 
 - Unified My Library for saved papers, reading status, notes and tags.
 - User-created collections and collection assignment.
-- Paper detail view with abstract, DOI/PMID metadata, external publication link and Semantic Scholar discovery link.
+- Paper detail view with abstract, DOI/PMID metadata, external publication link and direct citation relationships from OpenAlex, NIH iCite, Europe PMC and OpenCitations.
 - APA-like citation copying and RIS, BibTeX and CSV library exports.
 - Literature review projects with title/abstract screening, inclusion/exclusion/uncertain decisions, exclusion reasons, screening notes and structured study-data extraction.
 - Review screening CSV export and local selection counts, refreshed as screening decisions change. Counts are explicitly not represented as a complete PRISMA 2020 flow.
@@ -29,7 +29,7 @@ Existing Advanced Research Tracker profiles remain under the original `stracker_
 
 - Automatic checking works only while the STracker page is open and visible. Browser throttling, source rate limits and network failures can delay checks. No background jobs or push delivery are provided.
 - Search source limits are reported, but full pagination across all source APIs is not yet implemented.
-- Citation discovery opens external Semantic Scholar search results. It does not yet build a locally cached citation graph.
+- Citation graph results depend on exact identifiers and on the coverage of OpenAlex, NIH iCite, Europe PMC and OpenCitations. These indexes are queried independently; their citation counts are not added together.
 - Bibliographic exports depend on metadata supplied by the source and may need manual correction.
 - The review workspace supports screening and extraction, but it does not provide a complete systematic-review protocol manager or a formally validated PRISMA flow. Record search counts, duplicate handling and full-text exclusions separately before reporting a formal review.
 - Analytics describe only the retrieved result set or the user's local library, not the entire literature.
