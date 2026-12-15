@@ -390,19 +390,6 @@ assert.ok(workbench.includes('data-scroll="#trackedTopics"'),"The sidebar must n
 assert.ok(workbench.includes('data-count="tracked"'),"The sidebar must show the tracked-profile count.");
 assert.ok(workbench.includes('stracker:trackers-updated'),"Tracked-profile changes must refresh the sidebar count.");
 
-const graphIdStart = workbench.indexOf("  function semanticScholarPaperId(p) {");
-const graphUrlStart = workbench.indexOf("  function semanticScholarGraphUrl(p, relation, offset = 0) {", graphIdStart);
-assert.ok(graphIdStart !== -1 && graphUrlStart > graphIdStart);
-const semanticScholarPaperId = vm.runInNewContext(
-  "(" + workbench.slice(graphIdStart, graphUrlStart).trim() + ")",
-  {doiOf:p=>String(p&&p.doi||"").replace("https://doi.org/","").replace("http://dx.doi.org/","").replace("https://dx.doi.org/","")}
-);
-assert.equal(semanticScholarPaperId({doi:"https://doi.org/10.1000/example"}), "DOI:10.1000/example");
-assert.equal(semanticScholarPaperId({pmid:"12345"}), "PMID:12345");
-assert.equal(semanticScholarPaperId({id:"arxiv:2401.12345"}), "ARXIV:2401.12345");
-assert.equal(semanticScholarPaperId({id:"semanticscholar:abc123"}), "abc123");
-assert.equal(semanticScholarPaperId({title:"No stable identifier"}), "");
-
 const openAlexLookupStart = workbench.indexOf("  function openAlexWorkLookupUrl(p) {");
 const openAlexGraphUrlStart = workbench.indexOf("  function openAlexGraphUrl(workId, relation, page = {}) {",openAlexLookupStart);
 const openAlexMapperStart = workbench.indexOf("  function mapOpenAlexGraphRecords(papers, relation) {",openAlexGraphUrlStart);
@@ -496,30 +483,16 @@ assert.ok(workbench.includes("fetchOpenAlexGraph"));
 assert.ok(workbench.includes("fetchEuropePmcGraph"));
 assert.ok(workbench.includes("api.openalex.org/works"));
 assert.ok(workbench.includes("Please try again."));
-const openAlexHelperStart = workbench.indexOf("  function openAlexWorkLookupUrl(p) {", graphUrlStart);
-const graphMarkupStart = workbench.indexOf("  function semanticScholarGraphMarkup(records, relation, nextOffset, provider, citationCount) {");
-const graphLoaderStart = workbench.indexOf("  async function loadSemanticScholarGraph", graphMarkupStart);
-assert.ok(openAlexHelperStart > graphUrlStart && graphMarkupStart > openAlexHelperStart && graphLoaderStart > graphMarkupStart);
-const semanticScholarGraphUrl = vm.runInNewContext(
-  "(" + workbench.slice(graphUrlStart, openAlexHelperStart).trim() + ")",
-  {semanticScholarPaperId, URLSearchParams}
-);
-const citationUrl = semanticScholarGraphUrl({doi:"10.1000/example"},"citations",0);
-const referenceUrl = semanticScholarGraphUrl({pmid:"12345"},"references",20);
-assert.ok(citationUrl.includes("/paper/DOI%3A10.1000%2Fexample/citations?"));
-assert.ok(citationUrl.includes("citingPaper.title"));
-assert.ok(referenceUrl.includes("/paper/PMID%3A12345/references?"));
-assert.ok(referenceUrl.includes("citedPaper.title"));
-assert.ok(referenceUrl.includes("offset=20"));
-assert.equal(semanticScholarGraphUrl({title:"Unidentified"},"citations",0),"");
-assert.equal(semanticScholarGraphUrl({doi:"10.1000/example"},"search",0),"");
-
-const graphMarkupEnd = workbench.indexOf("  async function loadSemanticScholarGraph", graphMarkupStart);
-const semanticScholarGraphMarkup = vm.runInNewContext(
+const openAlexHelperStart = workbench.indexOf("  function openAlexWorkLookupUrl(p) {");
+const graphMarkupStart = workbench.indexOf("  function citationGraphMarkup(records, relation, nextOffset, provider, citationCount) {");
+const graphLoaderStart = workbench.indexOf("  async function loadCitationGraph", graphMarkupStart);
+assert.ok(openAlexHelperStart > 0 && graphMarkupStart > openAlexHelperStart && graphLoaderStart > graphMarkupStart);
+const graphMarkupEnd = workbench.indexOf("  async function loadCitationGraph", graphMarkupStart);
+const citationGraphMarkup = vm.runInNewContext(
   "(" + workbench.slice(graphMarkupStart, graphMarkupEnd).trim() + ")",
   {esc:value=>String(value==null?"":value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 );
-const citingMarkup = semanticScholarGraphMarkup([{
+const citingMarkup = citationGraphMarkup([{
   citingPaper:{title:"Paper that cites this work",year:2025,authors:[{name:"A. Author"}],url:"https://example.org/citing"},
   contexts:["This study follows the approach described in the target paper."],
   intents:["method"],
@@ -530,20 +503,20 @@ assert.ok(citingMarkup.includes("Paper that cites this work"));
 assert.ok(citingMarkup.includes("Citation context: This study follows"));
 assert.ok(citingMarkup.includes("Influential citation"));
 assert.ok(citingMarkup.includes("Load more"));
-const countedMarkup = semanticScholarGraphMarkup([], "citations", null, "OpenAlex", 47);
+const countedMarkup = citationGraphMarkup([], "citations", null, "OpenAlex", 47);
 assert.ok(countedMarkup.includes("47 citations reported"));
 
-const referencedMarkup = semanticScholarGraphMarkup([{
+const referencedMarkup = citationGraphMarkup([{
   citedPaper:{title:"A reference used by this paper",year:2019}
 }],"references",null);
 assert.ok(referencedMarkup.includes("References cited by this paper"));
 assert.ok(referencedMarkup.includes("A reference used by this paper"));
-const emptyGraphMarkup = semanticScholarGraphMarkup([], "references", null);
+const emptyGraphMarkup = citationGraphMarkup([], "references", null);
 assert.ok(emptyGraphMarkup.includes("No matching records"));
 assert.ok(workbench.includes('data-action="show-citation-graph"'));
 assert.ok(workbench.includes('data-action="load-more-citation-graph"'));
 assert.ok(!workbench.includes("Search citation and related-work records"));
-assert.ok(!workbench.includes("semanticscholar.org/search?q="), "Paper Details must not launch a broad Semantic Scholar keyword search.");
+assert.ok(!workbench.includes(["semantic","scholar"].join("")), "The workbench must not call the removed provider.");
 
 assert.ok(app.includes("getPublicationDateMarkup(paper)"), "Search result cards must render the publication date labels.");
 
@@ -558,14 +531,14 @@ assert.equal(mappedEpmcCountRecord.cited_by_count,38);
 assert.equal(mappedEpmcCountRecord.citation_count_source,"Europe PMC");
 
 const mergedCitationRecord = mergePaperRecords(
-  {source_name:"Semantic Scholar",cited_by_count:undefined},
+  {source_name:"Europe PMC",cited_by_count:undefined},
   {source_name:"Crossref",cited_by_count:83}
 );
 assert.equal(mergedCitationRecord.cited_by_count,83);
 assert.equal(mergedCitationRecord.citation_count_source,"Crossref");
 const maxCitationRecord = mergePaperRecords(
   {source_name:"Crossref",cited_by_count:27},
-  {source_name:"Semantic Scholar",cited_by_count:41}
+  {source_name:"Europe PMC",cited_by_count:41}
 );
 assert.equal(maxCitationRecord.cited_by_count,41);
 
@@ -697,7 +670,6 @@ for (const token of [
   "sourceLimits",
   'params.set("pageSize", "100")',
   'params.set("retmax", "500")',
-  'params.set("limit", "100")',
   'params.set("rows", "100")',
   'params.set("max_results", "100")',
   "maximumScanned = 300"
@@ -929,7 +901,7 @@ assert.ok(quickHelpers.buildHalSearchQuery(bothPlan).includes("title_t:") && qui
 assert.ok(app.includes('"2013-01-01"'), "Preprint search should retain the archive start date.");
 assert.ok(app.includes("maximumScanned = 300"), "bioRxiv and medRxiv must stop after 300 records scanned.");
 assert.ok(!app.includes("collectPubMedSearchIds"), "PubMed must use the configured 500-record cap.");
-assert.ok(!app.includes("search/bulk"), "Semantic Scholar must use the 100-record search endpoint.");
+assert.ok(!app.includes(["semantic","scholar"].join("")), "Quick Search must not call the removed provider.");
 assert.ok(!app.includes("nextCursorMark"), "Europe PMC must not page beyond its 100-record request.");
 assert.ok(!app.includes('params.set("rows", "1000")'), "Crossref must not exceed 100 records.");
 assert.ok(!app.includes('params.set("max_results", "2000")'), "arXiv must not exceed 100 records.");
@@ -972,7 +944,7 @@ assert.ok(!workbench.includes("stracker:results-stream"));
 assert.ok(app.includes('const PUBLIC_CORS_PROXY = "https://proxy.cors.dev/"'));
 assert.ok(app.includes("fetchPublicJsonViaCorsProxy(url, 12000)"));
 assert.ok(app.includes("fetchPublicTextViaCorsProxy(url)"));
-assert.ok(app.includes("async function fetchSemanticScholarJson(url)"));
+assert.ok(!app.includes("fetch" + "Semantic" + "Scholar" + "Json"));
 assert.ok(app.includes("await fetchJson(url, { credentials: \"omit\" }, 7000)"));
 assert.ok(app.includes("free CORS fallback failed"));
 assert.ok(app.includes("async function fetchPublicJsonWithCorsFallback(url, timeoutMs = 15000)"));
@@ -988,11 +960,6 @@ assert.ok(app.slice(europeStart, europeEnd).includes('params.set("pageSize", "10
 const pubmedStart = app.indexOf("async function requestPubMedIdPage");
 const pubmedEnd = app.indexOf("async function searchPubMed", pubmedStart);
 assert.ok(app.slice(pubmedStart, pubmedEnd).includes('params.set("retmax", "500")'));
-
-const semanticStart = app.indexOf("async function searchSemanticScholar");
-const semanticEnd = app.indexOf("function mapSemanticScholarRecord", semanticStart);
-assert.ok(app.slice(semanticStart, semanticEnd).includes('params.set("limit", "100")'));
-assert.ok(!app.slice(semanticStart, semanticEnd).includes("nextToken"));
 
 const crossrefStart = app.indexOf("async function searchCrossref");
 const crossrefEnd = app.indexOf("function crossrefDateToIso", crossrefStart);
