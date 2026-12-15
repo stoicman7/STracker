@@ -998,11 +998,11 @@ assert.ok(europeSearchSource.includes("EUROPE_PMC_CORE_TIMEOUT_MS"));
 assert.ok(europeSearchSource.includes("EUROPE_PMC_LITE_TIMEOUT_MS"));
 assert.ok(europeSearchSource.includes("usedLiteFallback"));
 
-const europeMapperStart = app.indexOf("function mapEuropePMCRecord(record)");
-const europeMapperMarker = app.indexOf("  // PUBMED", europeMapperStart);
-const europeMapperEnd = app.lastIndexOf("  // ==========================================", europeMapperMarker);
+const europeRecordMapperStart = app.indexOf("function mapEuropePMCRecord(record)");
+const europeRecordMapperMarker = app.indexOf("  // PUBMED", europeRecordMapperStart);
+const europeRecordMapperEnd = app.lastIndexOf("  // ==========================================", europeRecordMapperMarker);
 const mapEuropePMCRecord = vm.runInNewContext(
-  "(" + app.slice(europeMapperStart, europeMapperEnd).trim() + ")",
+  "(" + app.slice(europeRecordMapperStart, europeRecordMapperEnd).trim() + ")",
   {normalizeDocumentType:()=> "article"}
 );
 const mappedLiteEuropeRecord = mapEuropePMCRecord({
