@@ -695,7 +695,7 @@ for (const token of [
   "fetchResponseWithTimeout",
   "retrySource: async",
   "sourceLimits",
-  'params.set("pageSize", "500")',
+  'params.set("pageSize", "100")',
   'params.set("retmax", "500")',
   'params.set("limit", "100")',
   'params.set("rows", "100")',
@@ -930,7 +930,7 @@ assert.ok(app.includes('"2013-01-01"'), "Preprint search should retain the archi
 assert.ok(app.includes("maximumScanned = 300"), "bioRxiv and medRxiv must stop after 300 records scanned.");
 assert.ok(!app.includes("collectPubMedSearchIds"), "PubMed must use the configured 500-record cap.");
 assert.ok(!app.includes("search/bulk"), "Semantic Scholar must use the 100-record search endpoint.");
-assert.ok(!app.includes("nextCursorMark"), "Europe PMC must not page beyond its 500-record request.");
+assert.ok(!app.includes("nextCursorMark"), "Europe PMC must not page beyond its 100-record request.");
 assert.ok(!app.includes('params.set("rows", "1000")'), "Crossref must not exceed 100 records.");
 assert.ok(!app.includes('params.set("max_results", "2000")'), "arXiv must not exceed 100 records.");
 
@@ -983,7 +983,7 @@ assert.ok(app.includes("async function fetchPublicJsonWithCorsFallback(url, time
 // Quick Search provider retrieval ceilings.
 const europeStart = app.indexOf("async function searchEuropePMC");
 const europeEnd = app.indexOf("function mapEuropePMCRecord", europeStart);
-assert.ok(app.slice(europeStart, europeEnd).includes('params.set("pageSize", "500")'));
+assert.ok(app.slice(europeStart, europeEnd).includes('params.set("pageSize", "100")'));
 
 const pubmedStart = app.indexOf("async function requestPubMedIdPage");
 const pubmedEnd = app.indexOf("async function searchPubMed", pubmedStart);
