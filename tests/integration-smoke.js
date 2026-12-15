@@ -984,3 +984,95 @@ const doajStart = app.indexOf("async function searchDOAJ");
 const doajEnd = app.indexOf("function mapDoajRecord", doajStart);
 assert.ok(app.slice(doajStart, doajEnd).includes('params.set("pageSize", "100")'));
 assert.ok(!app.slice(doajStart, doajEnd).includes("pageFrom"));
+
+
+// Europe PMC has a provider-specific timeout and falls back to lighter metadata.
+const europeSearchStart = app.indexOf("async function searchEuropePMC");
+const europeSearchEnd = app.indexOf("function mapEuropePMCRecord", europeSearchStart);
+assert.ok(europeSearchStart >= 0 && europeSearchEnd > europeSearchStart);
+const europeSearchSource = app.slice(europeSearchStart, europeSearchEnd);
+assert.ok(europeSearchSource.includes('params.set("pageSize", "100")'));
+assert.ok(europeSearchSource.includes('params.set("resultType", "core")'));
+assert.ok(europeSearchSource.includes('params.set("resultType", "lite")'));
+assert.ok(europeSearchSource.includes("EUROPE_PMC_CORE_TIMEOUT_MS"));
+assert.ok(europeSearchSource.includes("EUROPE_PMC_LITE_TIMEOUT_MS"));
+assert.ok(europeSearchSource.includes("usedLiteFallback"));
+
+const europeMapperStart = app.indexOf("function mapEuropePMCRecord(record)");
+const europeMapperMarker = app.indexOf("  // PUBMED", europeMapperStart);
+const europeMapperEnd = app.lastIndexOf("  // ==========================================", europeMapperMarker);
+const mapEuropePMCRecord = vm.runInNewContext(
+  "(" + app.slice(europeMapperStart, europeMapperEnd).trim() + ")",
+  {normalizeDocumentType:()=> "article"}
+);
+const mappedLiteEuropeRecord = mapEuropePMCRecord({
+  id:"PMC12345",
+  title:"Lite metadata article",
+  authorString:"A. Author, B. Researcher",
+  journalTitle:"Example Journal",
+  pubYear:"2025",
+  pmcid:"PMC12345",
+  citedByCount:12
+});
+assert.equal(mappedLiteEuropeRecord.authorship,"A. Author, B. Researcher");
+assert.equal(mappedLiteEuropeRecord.journal_name,"Example Journal");
+assert.equal(mappedLiteEuropeRecord.cited_by_count,12);
+
+async function testEuropePmcTimeoutFallback() {
+  const helperStart = app.indexOf("async function fetchEuropePMCSearchJson");
+  const helperEnd = app.indexOf("async function searchEuropePMC", helperStart);
+  const fetchEuropePMCSearchJson = vm.runInNewContext(
+    "(" + app.slice(helperStart, helperEnd).trim() + ")",
+    {
+      fetchJson:async()=> {
+        const error = new Error("signal is aborted without reason");
+        error.name = "AbortError";
+        throw error;
+      }
+    }
+  );
+  await assert.rejects(
+    fetchEuropePMCSearchJson("https://example.org", 45000),
+    error => error.name === "TimeoutError" && error.message.includes("45 seconds")
+  );
+
+  const searchEuropePMC = vm.runInNewContext(
+    "(" + app.slice(europeSearchStart, europeSearchEnd).trim() + ")",
+    {
+      URL,
+      URLSearchParams,
+      buildEuropePmcSearchQuery:()=> "TITLE:example",
+      fetchEuropePMCSearchJson:async(url, timeoutMs)=> {
+        const request = new URL(url);
+        const resultType = request.searchParams.get("resultType");
+        if (resultType === "core") {
+          assert.equal(timeoutMs, 45000);
+          const error = new Error("Europe PMC search timed out after 45 seconds.");
+          error.name = "TimeoutError";
+          throw error;
+        }
+        assert.equal(resultType, "lite");
+        assert.equal(timeoutMs, 20000);
+        return {
+          hitCount:1,
+          resultList:{result:[{
+            id:"PMC12345",
+            title:"Lite metadata article",
+            authorString:"A. Author",
+            journalTitle:"Example Journal",
+            pubYear:"2025"
+          }]}
+        };
+      },
+      mapEuropePMCRecord:record=>({title:record.title,authorship:record.authorString})
+    }
+  );
+  const records = await searchEuropePMC("example",{field:"title"});
+  assert.equal(records.length,1);
+  assert.equal(records[0].title,"Lite metadata article");
+  assert.equal(records.sourceDetail.status,"Partial metadata");
+  assert.ok(records.sourceDetail.message.includes("Abstracts"));
+}
+testEuropePmcTimeoutFallback()
+  .then(()=>console.log("Europe PMC timeout fallback checks passed."))
+  .catch(error=>{console.error(error);process.exitCode=1;});
