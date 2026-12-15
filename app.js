@@ -2932,6 +2932,27 @@ function getCriteria() {
   // EUROPE PMC
   // ==========================================
 
+  const EUROPE_PMC_CORE_TIMEOUT_MS = 45000;
+  const EUROPE_PMC_LITE_TIMEOUT_MS = 20000;
+
+
+  async function fetchEuropePMCSearchJson(url, timeoutMs) {
+    try {
+      return await fetchJson(url, { credentials: "omit" }, timeoutMs);
+    } catch (error) {
+      const message = String(error && error.message || error || "");
+      if (error?.name === "AbortError" || /abort/i.test(message)) {
+        const timeoutError = new Error(
+          "Europe PMC search timed out after " + Math.round(timeoutMs / 1000) + " seconds."
+        );
+        timeoutError.name = "TimeoutError";
+        throw timeoutError;
+      }
+      throw error;
+    }
+  }
+
+
   async function searchEuropePMC(query, plan, onPage) {
     const searchPlan = plan || createQuickSearchPlan(query);
     const params = new URLSearchParams();
@@ -2940,11 +2961,35 @@ function getCriteria() {
     params.set("resultType", "core");
     params.set("pageSize", "100");
 
-    const url = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?" + params.toString();
-    const response = await fetchResponseWithTimeout(url);
-    if (!response.ok) throw new Error(`Europe PMC request failed (${response.status}).`);
+    const endpoint = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?";
+    let data;
+    let usedLiteFallback = false;
 
-    const data = await response.json();
+    try {
+      data = await fetchEuropePMCSearchJson(
+        endpoint + params.toString(),
+        EUROPE_PMC_CORE_TIMEOUT_MS
+      );
+    } catch (coreError) {
+      if (coreError?.name !== "TimeoutError") throw coreError;
+
+      // A full 100-record core response can be slow. Retry with lighter
+      // metadata rather than marking Europe PMC as failed after one timeout.
+      params.set("resultType", "lite");
+      try {
+        data = await fetchEuropePMCSearchJson(
+          endpoint + params.toString(),
+          EUROPE_PMC_LITE_TIMEOUT_MS
+        );
+        usedLiteFallback = true;
+      } catch (liteError) {
+        throw new Error(
+          "Europe PMC full metadata timed out; the lighter metadata retry also failed: " +
+          String(liteError && liteError.message || liteError || "Unknown request error")
+        );
+      }
+    }
+
     const page = Array.isArray(data?.resultList?.result) ? data.resultList.result : [];
     const records = page.map(mapEuropePMCRecord);
 
@@ -2953,10 +2998,23 @@ function getCriteria() {
     }
 
     const total = Number(data?.hitCount);
-    if (records.length >= 100 || (Number.isFinite(total) && total > records.length)) {
+    const hitLimit = records.length >= 100 || (Number.isFinite(total) && total > records.length);
+    const detailMessages = [];
+
+    if (usedLiteFallback) {
+      detailMessages.push(
+        "Full metadata timed out; lighter metadata was returned. Abstracts and some detailed fields may be unavailable for these records."
+      );
+    }
+    if (hitLimit) {
+      detailMessages.push(
+        "Europe PMC returned up to 100 records for this search. Additional matching records may exist."
+      );
+    }
+    if (detailMessages.length) {
       records.sourceDetail = {
-        status: "Limit reached",
-        message: "Europe PMC returned up to 100 records for this search. Additional matching records may exist."
+        status: usedLiteFallback ? "Partial metadata" : "Limit reached",
+        message: detailMessages.join(" ")
       };
     }
 
@@ -3001,7 +3059,7 @@ function getCriteria() {
             )
             .filter(Boolean)
             .join(", ")
-        : "";
+        : (record.authorString || "");
 
 
     let abstract =
