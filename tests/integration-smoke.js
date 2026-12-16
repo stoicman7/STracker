@@ -1082,7 +1082,7 @@ testEuropePmcTimeoutFallback()
 
 // Library tags must be normalized once and shown on both Library and search-result cards.
 const libraryTagStart = workbench.indexOf("  function normalizeLibraryTags(tags) {");
-const libraryTagEnd = workbench.indexOf("  function paperTagChips(tags) {", libraryTagStart);
+const libraryTagEnd = workbench.indexOf("  function getLibraryStatus(entry) {", libraryTagStart);
 assert.ok(libraryTagStart >= 0 && libraryTagEnd > libraryTagStart, "Could not isolate Library tag normalization.");
 const normalizeLibraryTags = vm.runInNewContext("(" + workbench.slice(libraryTagStart, libraryTagEnd).trim() + ")", {});
 assert.deepEqual(
