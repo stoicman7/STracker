@@ -293,7 +293,7 @@
     const sidebar=document.createElement("aside");
     sidebar.id="swaSidebar";
     sidebar.setAttribute("aria-label","Main navigation");
-    sidebar.innerHTML='<div class="swa-side-brand"><span class="swa-brand-mark">S</span><div><strong>STracker</strong><small>RESEARCH DESK</small></div></div><nav class="swa-side-nav" aria-label="Sections"><div class="swa-side-label">Discovery</div><button class="swa-side-link" type="button" data-scroll="#searchInput">Search papers</button><button class="swa-side-link" type="button" data-scroll="#advancedTrackButton">Track a topic</button><button class="swa-side-link" type="button" data-scroll="#results">Search results</button><div class="swa-side-divider"></div><div class="swa-side-label">Your workspace</div><button class="swa-side-link" type="button" data-scroll="#trackedTopics">Tracked topics <span class="swa-side-count" data-count="tracked">0</span></button><button class="swa-side-link" type="button" data-tab="favorites">Favorites <span class="swa-side-count" data-count="favorites">0</span></button><button class="swa-side-link" type="button" data-tab="library">My Library <span class="swa-side-count" data-count="library">0</span></button><button class="swa-side-link" type="button" data-tab="reviews">Literature Reviews <span class="swa-side-count" data-count="reviews">0</span></button><button class="swa-side-link" type="button" data-tab="history">Search History <span class="swa-side-count" data-count="history">0</span></button><div class="swa-side-divider"></div><div class="swa-side-label">Analysis & settings</div><button class="swa-side-link" type="button" data-tab="analytics">Analytics</button><button class="swa-side-link" type="button" data-tab="sources">Source Diagnostics</button></nav><div class="swa-side-footer"><button class="swa-side-link" type="button" data-tab="settings">Settings & Backup</button></div>';
+    sidebar.innerHTML='<div class="swa-side-brand"><span class="swa-brand-mark">S</span><div><strong>STracker</strong><small>RESEARCH DESK</small></div></div><nav class="swa-side-nav" aria-label="Sections"><div class="swa-side-label">Discovery</div><button class="swa-side-link" type="button" data-scroll="#searchInput">Search papers</button><button class="swa-side-link" type="button" data-scroll="#advancedTrackButton">Track a topic</button><button class="swa-side-link" type="button" data-scroll="#results">Search results</button><div class="swa-side-divider"></div><div class="swa-side-label">Your workspace</div><button class="swa-side-link" type="button" data-scroll="#trackedTopics">Tracked topics <span class="swa-side-count" data-count="tracked">0</span></button><button class="swa-side-link" type="button" data-tab="favorites">Favorites <span class="swa-side-count" data-count="favorites">0</span></button><button class="swa-side-link" type="button" data-tab="library">My Library <span class="swa-side-count" data-count="library">0</span></button><button class="swa-side-link" type="button" data-tab="projects">Projects <span class="swa-side-count" data-count="projects">0</span></button><div id="swaProjectLinks" class="swa-project-side-list"></div><button class="swa-side-link" type="button" data-action="new-project">+ New project</button><button class="swa-side-link" type="button" data-tab="reviews">Literature Reviews <span class="swa-side-count" data-count="reviews">0</span></button><button class="swa-side-link" type="button" data-tab="history">Search History <span class="swa-side-count" data-count="history">0</span></button><div class="swa-side-divider"></div><div class="swa-side-label">Analysis & settings</div><button class="swa-side-link" type="button" data-tab="analytics">Analytics</button><button class="swa-side-link" type="button" data-tab="sources">Source Diagnostics</button></nav><div class="swa-side-footer"><button class="swa-side-link" type="button" data-tab="settings">Settings & Backup</button></div>';
     document.body.appendChild(sidebar);
     const backdrop=document.createElement("div"); backdrop.id="swaSidebarBackdrop"; backdrop.className="swa-sidebar-backdrop"; document.body.appendChild(backdrop);
     const menu=document.createElement("button"); menu.type="button"; menu.className="swa-menu-toggle"; menu.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Menu</span>'; menu.setAttribute("aria-label","Open navigation"); menu.setAttribute("aria-expanded","false"); const header=$("header"); if(header)header.insertAdjacentElement("afterbegin",menu); else document.body.appendChild(menu);
@@ -320,11 +320,13 @@
     const menu=$(".swa-menu-toggle"); if(menu)menu.setAttribute("aria-expanded","false");
   }
   function updateSidebarCounts() {
-    const counts={tracked:document.querySelectorAll("#trackedTopics .tracker-card").length,favorites:data.library.filter(e=>e.favorite).length,library:data.library.length,reviews:data.reviews.length,history:data.history.length};
+    const counts={tracked:document.querySelectorAll("#trackedTopics .tracker-card").length,favorites:data.library.filter(e=>e.favorite).length,library:data.library.length,projects:data.projects.length,reviews:data.reviews.length,history:data.history.length};
     Object.keys(counts).forEach(key=>{const el=$('[data-count="'+key+'"]');if(el)el.textContent=String(counts[key]);});
+    renderSidebarProjects();
+    $$("#swaSidebar [data-tab]").forEach(button=>button.classList.toggle("active",button.dataset.tab===activeTab&&activeTab!=="project"));
   }
   function setTab(t) {
-    activeTab=t; activeReview=null;
+    activeTab=t; activeReview=null; activeProject=null;
     render();
     closeMobileSidebar();
     const section=$("#researchWorkbench");
@@ -337,9 +339,10 @@
     $$("#swaSidebar [data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===activeTab));
     if(!activeTab){section.hidden=true;return;}
     section.hidden=false;
-    const titles={favorites:"Favorites",library:"My Library",reviews:"Literature Reviews",history:"Search History",analytics:"Analytics",sources:"Source Diagnostics",settings:"Settings & Backup"};
-    const title=$("#swaTitle"); if(title)title.textContent=titles[activeTab]||"Workspace";
-    const views={favorites:p=>renderLibrary(p,true),library:p=>renderLibrary(p,false),reviews:renderReviews,history:renderHistory,analytics:renderAnalytics,sources:renderSources,settings:renderSettings};
+    const project=activeTab==="project"?projectById(activeProject):null;
+    const titles={favorites:"Favorites",library:"My Library",projects:"Projects",reviews:"Literature Reviews",history:"Search History",analytics:"Analytics",sources:"Source Diagnostics",settings:"Settings & Backup"};
+    const title=$("#swaTitle");if(title)title.textContent=project?project.name:(titles[activeTab]||"Workspace");
+    const views={favorites:p=>renderLibrary(p,true),library:p=>renderLibrary(p,false),projects:renderProjects,project:p=>project?renderProject(p,project):renderProjects(p),reviews:renderReviews,history:renderHistory,analytics:renderAnalytics,sources:renderSources,settings:renderSettings};
     (views[activeTab]||views.favorites)(p);
   }
   function renderLibrary(panel, favoritesOnly) {
