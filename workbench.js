@@ -105,34 +105,28 @@
       ? status
       : (entry && entry.important ? "important" : "unread");
   }
-  function paperTagChips(tags) {
-    return normalizeLibraryTags(tags).map(tag =>
-      '<span class="swa-tag-pill">' + esc(tag) + '</span>'
-    ).join("");
+  function levenshteinDistance(a,b) {
+    const left=String(a||""),right=String(b||""),prev=Array.from({length:right.length+1},(_,i)=>i);
+    for(let i=1;i<=left.length;i++){let diagonal=prev[0];prev[0]=i;for(let j=1;j<=right.length;j++){const above=prev[j];prev[j]=Math.min(prev[j]+1,prev[j-1]+1,diagonal+(left[i-1]===right[j-1]?0:1));diagonal=above;}}
+    return prev[right.length];
   }
-  function paperTagsMarkup(tags) {
-    const chips = paperTagChips(tags);
-    return chips ? '<div class="swa-paper-tags" aria-label="Paper tags">' + chips + '</div>' : "";
+  function rankTagSuggestions(names,value) {
+    const token=String(value||"").split(",").pop().trim().toLocaleLowerCase();if(!token)return [];
+    return names.map(label=>{const lower=String(label||"").toLocaleLowerCase();if(!lower||lower===token)return null;const index=lower.indexOf(token),distance=levenshteinDistance(token,lower);const score=lower.startsWith(token)?0:index>=0?10+index:distance<=Math.max(1,Math.floor(token.length*.35))?20+distance:99;return score<99?{label,score}:null;}).filter(Boolean).sort((a,b)=>a.score-b.score||a.label.localeCompare(b.label,undefined,{sensitivity:"base"})).slice(0,5).map(x=>x.label);
   }
-  function syncPaperCardTags(card, entry) {
-    if (!card) return;
-    const chips = paperTagChips(entry && entry.tags);
-    let row = $(".swa-paper-tags", card);
-    if (!chips) {
-      if (row) row.remove();
-      return;
-    }
-    if (!row) {
-      row = document.createElement("div");
-      row.className = "swa-paper-tags";
-      row.setAttribute("aria-label", "Paper tags");
-      const meta = $(".paper-record-meta", card);
-      const actions = $(".swa-result-actions", card);
-      if (meta) meta.insertAdjacentElement("afterend", row);
-      else if (actions) card.insertBefore(row, actions);
-      else card.appendChild(row);
-    }
-    if (row.innerHTML !== chips) row.innerHTML = chips;
+  function knownTagNames() {
+    return Array.from(new Map(data.library.flatMap(entry=>normalizeLibraryTags(entry.tags)).map(tag=>[tag.toLocaleLowerCase(),tag])).values()).sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}));
+  }
+  function tagSuggestions(value){return rankTagSuggestions(knownTagNames(),value);}
+  function tagColorIndex(tag){let hash=2166136261;const value=String(tag||"").toLocaleLowerCase();for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);return (hash>>>0)%8;}
+  function paperTagChips(tags){return normalizeLibraryTags(tags).map(tag=>'<span class="swa-tag-pill swa-tag-color-'+tagColorIndex(tag)+'">'+esc(tag)+'</span>').join("");}
+  function paperTagsMarkup(tags){return paperTagChips(tags);}
+  function paperLabelsMarkup(status,tags){const badge=status?'<span class="swa-status-pill swa-status-'+esc(status)+'">'+esc(status)+'</span>':"";const chips=paperTagsMarkup(tags);return badge||chips?'<div class="swa-paper-labels">'+badge+chips+'</div>':"";}
+  function syncPaperCardTags(card,entry){
+    if(!card)return;const markup=paperLabelsMarkup(entry?getLibraryStatus(entry):"",entry&&entry.tags);let row=$(".swa-paper-labels",card);
+    if(!markup){if(row)row.remove();return;}
+    if(!row){row=document.createElement("div");row.className="swa-paper-labels";card.insertBefore(row,card.firstChild);}
+    const inner=markup.replace(/^<div class="swa-paper-labels">|<\/div>$/g,"");if(row.innerHTML!==inner)row.innerHTML=inner;
   }
   function savePaper(p) {
     if (!p || !p.title) return;
