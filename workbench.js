@@ -161,6 +161,7 @@
     data.projects.unshift(project);
     if(paper)attachPaperToProject(paper,project);
     save();activeProject=project.id;activeTab="project";render();closeMobileSidebar();
+    const modal=$("#swaModal");if(modal)modal.hidden=true;
     const section=$("#researchWorkbench");if(section)section.scrollIntoView({behavior:"smooth",block:"start"});
     toast(paper?"Project created and paper added.":"Project created.");
     return project;
@@ -1225,7 +1226,13 @@
       else if(a==="add-paper-to-project"){
         let paper=null;try{paper=JSON.parse($("#swaModal").dataset.paper||"null");}catch(_){}
         const project=projectById(id);
-        if(paper&&project&&attachPaperToProject(paper,project)){save();updateSidebarCounts();$("#swaModal").hidden=true;toast("Paper added to "+project.name+".");if(activeTab==="project"&&activeProject===project.id)render();}
+        if(paper&&project){
+          const added=attachPaperToProject(paper,project);
+          if(added){save();updateSidebarCounts();toast("Paper added to "+project.name+".");}
+          else toast("This paper is already in "+project.name+".");
+          $("#swaModal").hidden=true;
+          if(activeTab==="project"&&activeProject===project.id)render();
+        }
       }
       else if(a==="add-project-library-paper"){
         const project=projectById(id),select=$("#swaProjectAddPaper"),entry=select&&libraryEntry(select.value);
