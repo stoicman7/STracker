@@ -1209,6 +1209,7 @@
   function bind() {
     const root=$("#researchWorkbench");if(!root)return;
     document.addEventListener("click",ev=>{
+      const projectLink=ev.target.closest("[data-project-id]");if(projectLink){openProject(projectLink.dataset.projectId);return;}
       const tab=ev.target.closest("[data-tab]");if(tab){setTab(tab.dataset.tab);return;}
       const b=ev.target.closest("[data-action]");if(!b)return;
       const a=b.dataset.action,id=b.dataset.id,key=b.dataset.key,idx=Number(b.dataset.index);
@@ -1216,6 +1217,29 @@
       const p=b.dataset.index!==undefined?live[idx]:(key?findPaper(key):null);
       if(a==="backup")backup();
       else if(a==="import")$("#swaImport").click();
+      else if(a==="new-project")createProject();
+      else if(a==="new-project-from-paper"){let paper=null;try{paper=JSON.parse($("#swaModal").dataset.paper||"null");}catch(_){}createProject(paper);}
+      else if(a==="toggle-library-filters"){libraryFiltersOpen=!libraryFiltersOpen;if(activeTab==="favorites"||activeTab==="library")renderLibrary($("#swaPanel"),activeTab==="favorites");}
+      else if(a==="add-to-project"&&p)openProjectPicker(p);
+      else if(a==="add-paper-to-project"){
+        let paper=null;try{paper=JSON.parse($("#swaModal").dataset.paper||"null");}catch(_){}
+        const project=projectById(id);
+        if(paper&&project&&attachPaperToProject(paper,project)){save();updateSidebarCounts();$("#swaModal").hidden=true;toast("Paper added to "+project.name+".");if(activeTab==="project"&&activeProject===project.id)render();}
+      }
+      else if(a==="add-project-library-paper"){
+        const project=projectById(id),select=$("#swaProjectAddPaper"),entry=select&&libraryEntry(select.value);
+        if(project&&entry&&attachPaperToProject(entry.paper,project)){save();updateSidebarCounts();render();toast("Paper added to "+project.name+".");}
+      }
+      else if(a==="add-current-to-project")addCurrentResultsToProject(projectById(id));
+      else if(a==="remove-project-paper"){
+        const project=projectById(id);if(project){project.paperKeys=(project.paperKeys||[]).filter(paperKey=>paperKey!==key);save();updateSidebarCounts();render();toast("Paper removed from project. It remains in My Library.");}
+      }
+      else if(a==="rename-project"){
+        const project=projectById(id);if(project){const name=prompt("Project name:",project.name);if(name&&name.trim()){project.name=name.trim();save();render();toast("Project renamed.");}}
+      }
+      else if(a==="delete-project"){
+        const project=projectById(id);if(project&&confirm("Delete the project \""+project.name+"\"? Its papers will remain in My Library.")){data.projects=data.projects.filter(item=>item.id!==id);activeProject=null;activeTab="projects";save();render();toast("Project deleted.");}
+      }
       else if(a==="new-review")createReview();
       else if(a==="open-review"){activeReview=id;render();}
       else if(a==="review-back"){activeReview=null;render();}
@@ -1265,7 +1289,7 @@
       }
       else if(a==="storage-info"){const kb=(new Blob([JSON.stringify(data)]).size/1024).toFixed(1);alert("Approximate workspace size: "+kb+" KB\nPapers: "+data.library.length+"\nReviews: "+data.reviews.length+"\nSearches: "+data.history.length);}
       else if(a==="close")$("#swaModal").hidden=true;
-      else if(a==="close-workspace"){activeTab=null;const section=$("#researchWorkbench");if(section)section.hidden=true;$("#swaSidebar [data-tab]").forEach(x=>x.classList.remove("active"));}
+      else if(a==="close-workspace"){activeTab=null;activeProject=null;const section=$("#researchWorkbench");if(section)section.hidden=true;$("#swaSidebar [data-tab]").forEach(x=>x.classList.remove("active"));renderSidebarProjects();}
     });
     root.addEventListener("input",ev=>{
       if(ev.target.id==="swaLibSearch"){window.swaLibraryQuery=ev.target.value;const pos=ev.target.selectionStart;renderLibrary($("#swaPanel"),activeTab==="favorites");const f=$("#swaLibSearch");f.focus();f.setSelectionRange(pos,pos);}
