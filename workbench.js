@@ -24,6 +24,7 @@
   const keyOf = p => doiOf(p) ? "doi:" + doiOf(p).toLowerCase() : p && p.pmid ? "pmid:" + p.pmid : p && p.id || "title:" + norm(p && p.title) + "|" + String(dateOf(p)).slice(0,4);
   const fresh = () => ({schemaVersion:VERSION,library:[],collections:[{id:"inbox",name:"Inbox"}],reviews:[],history:[],preferences:{autoCheckMinutes:0,lastAutoCheck:0,nextTracker:0,notifications:false}});
   let data = fresh(), activeTab = null, activeReview = null, searchResults = [], searchOrder = [], diagnostics = [];
+  const libraryView = {status:"all",tag:"all",sort:"published-newest"};
 
   function toast(msg) {
     let el = $("#swaToast");
@@ -43,6 +44,12 @@
       data = Object.assign(fresh(), parsed);
       ["library","collections","reviews","history"].forEach(k => { if (!Array.isArray(data[k])) data[k] = []; });
       data.preferences = Object.assign(fresh().preferences, data.preferences || {});
+      data.library.forEach(entry => {
+        if (!entry || typeof entry !== "object") return;
+        entry.tags = normalizeLibraryTags(entry.tags);
+        entry.status = getLibraryStatus(entry);
+        entry.important = entry.status === "important";
+      });
       if (!data.collections.length) data.collections.push({id:"inbox",name:"Inbox"});
       data.schemaVersion = VERSION;
     } catch (e) {
@@ -80,6 +87,53 @@
     return (authorsOf(p) || "Unknown authors") + " (" + y + "). " + (p.title || "Untitled") + ". " + journalOf(p) + (doiOf(p) ? ". https://doi.org/" + doiOf(p) : "");
   }
   function libraryEntry(key) { return data.library.find(e => e.key === key); }
+  function normalizeLibraryTags(tags) {
+    const values = Array.isArray(tags) ? tags : String(tags || "").split(",");
+    const seen = new Set(), normalized = [];
+    values.forEach(value => {
+      const tag = String(value == null ? "" : value).trim().replace(/\s+/g, " ");
+      const identity = tag.toLocaleLowerCase();
+      if (!tag || seen.has(identity)) return;
+      seen.add(identity);
+      normalized.push(tag);
+    });
+    return normalized;
+  }
+  function getLibraryStatus(entry) {
+    const status = String(entry && entry.status || "").toLowerCase();
+    return ["unread","reading","read","important"].includes(status)
+      ? status
+      : (entry && entry.important ? "important" : "unread");
+  }
+  function paperTagChips(tags) {
+    return normalizeLibraryTags(tags).map(tag =>
+      '<span class="swa-tag-pill">' + esc(tag) + '</span>'
+    ).join("");
+  }
+  function paperTagsMarkup(tags) {
+    const chips = paperTagChips(tags);
+    return chips ? '<div class="swa-paper-tags" aria-label="Paper tags">' + chips + '</div>' : "";
+  }
+  function syncPaperCardTags(card, entry) {
+    if (!card) return;
+    const chips = paperTagChips(entry && entry.tags);
+    let row = $(".swa-paper-tags", card);
+    if (!chips) {
+      if (row) row.remove();
+      return;
+    }
+    if (!row) {
+      row = document.createElement("div");
+      row.className = "swa-paper-tags";
+      row.setAttribute("aria-label", "Paper tags");
+      const meta = $(".paper-record-meta", card);
+      const actions = $(".swa-result-actions", card);
+      if (meta) meta.insertAdjacentElement("afterend", row);
+      else if (actions) card.insertBefore(row, actions);
+      else card.appendChild(row);
+    }
+    if (row.innerHTML !== chips) row.innerHTML = chips;
+  }
   function savePaper(p) {
     if (!p || !p.title) return;
     const key = keyOf(p), found = libraryEntry(key);
@@ -152,11 +206,11 @@
       ".swa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.swa-stat,.swa-item{background:var(--paper-raised);border:1px solid var(--line);border-radius:8px;padding:12px;margin:9px 0}.swa-stat{background:var(--paper-sunken)}.swa-stat strong{font-size:22px;display:block}.swa-stat span,.swa-label{font-size:11px;color:var(--ink-muted)}",
       ".swa-item h3{font-size:14px;line-height:1.4;margin:4px 0}.swa-item p{font-size:12px;color:var(--ink-muted);line-height:1.5;margin:5px 0}.swa-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.swa-field{display:grid;gap:5px;margin:9px 0}.swa-field label{font-size:11px;color:var(--ink-muted)}.swa-input,.swa-select,.swa-textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line-strong);border-radius:6px;background:var(--paper-raised);color:var(--ink);font:inherit;font-size:13px}.swa-textarea{min-height:75px;resize:vertical}",
       ".swa-empty{border:1px dashed var(--line-strong);border-radius:8px;padding:20px;text-align:center;color:var(--ink-muted);font-size:12px}.swa-pill{font-size:10px;border:1px solid var(--line);border-radius:20px;padding:3px 7px;margin:2px;display:inline-block;color:var(--ink-muted)}.swa-table{width:100%;border-collapse:collapse;font-size:12px}.swa-table td,.swa-table th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}.swa-table th{color:var(--ink-muted)}",
-      ".swa-analytics-source{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:2px 0 14px;color:var(--ink-muted);font-size:12px}.swa-analytics-source strong{color:var(--ink-soft);font-family:var(--font-mono);font-weight:500}.swa-analytics-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}.swa-analytics-stat{background:var(--paper-raised);border:1px solid var(--line);border-radius:8px;padding:13px 14px;min-width:0}.swa-analytics-stat strong{display:block;color:var(--ink);font-size:23px;font-weight:600;font-variant-numeric:tabular-nums}.swa-analytics-stat span{display:block;margin-top:3px;color:var(--ink-muted);font-size:11px;line-height:1.35}.swa-analytics-panel{min-width:0;background:var(--paper-raised);border:1px solid var(--line);border-radius:9px;padding:16px 18px;margin:0 0 14px}.swa-analytics-panel h3{font-size:16px;font-weight:600;margin:0 0 12px;color:var(--ink)}.swa-analytics-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:15px}.swa-analytics-panel-head h3{margin:0 0 3px}.swa-analytics-panel-head p{margin:0;color:var(--ink-muted);font-size:11px}.swa-analytics-panel-head>span{white-space:nowrap;color:var(--ink-muted);font:10px var(--font-mono);padding-top:4px}.swa-year-chart{display:grid;gap:11px}.swa-year-row{display:grid;grid-template-columns:48px minmax(0,1fr) 30px;align-items:center;gap:11px;min-height:14px}.swa-year-label,.swa-year-count{font:11px var(--font-mono);font-variant-numeric:tabular-nums;color:var(--ink-muted)}.swa-year-count{text-align:right;color:var(--ink-soft)}.swa-year-track{height:10px;background:var(--paper-sunken);border-radius:2px;overflow:hidden;width:100%}.swa-year-bar{display:block;height:100%;min-width:2px;background:var(--accent);border-radius:2px;transition:width .25s ease}.swa-analytics-breakdowns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.swa-analytics-breakdowns .swa-analytics-panel{margin:0}.swa-rank-table tr:last-child td{border-bottom:0}.swa-rank-table td{padding:8px 5px}.swa-rank{width:24px;color:var(--ink-faint);font:10px var(--font-mono)}.swa-rank-count{text-align:right!important;color:var(--ink-soft);font:11px var(--font-mono);font-variant-numeric:tabular-nums}.swa-analytics-note{margin:12px 2px;color:var(--ink-muted);font-size:11px;line-height:1.5}.swa-library-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}.swa-library-entry .swa-actions{align-items:center}.swa-library-entry .swa-status-select{max-width:128px}",
+      ".swa-analytics-source{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:2px 0 14px;color:var(--ink-muted);font-size:12px}.swa-analytics-source strong{color:var(--ink-soft);font-family:var(--font-mono);font-weight:500}.swa-analytics-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}.swa-analytics-stat{background:var(--paper-raised);border:1px solid var(--line);border-radius:8px;padding:13px 14px;min-width:0}.swa-analytics-stat strong{display:block;color:var(--ink);font-size:23px;font-weight:600;font-variant-numeric:tabular-nums}.swa-analytics-stat span{display:block;margin-top:3px;color:var(--ink-muted);font-size:11px;line-height:1.35}.swa-analytics-panel{min-width:0;background:var(--paper-raised);border:1px solid var(--line);border-radius:9px;padding:16px 18px;margin:0 0 14px}.swa-analytics-panel h3{font-size:16px;font-weight:600;margin:0 0 12px;color:var(--ink)}.swa-analytics-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:15px}.swa-analytics-panel-head h3{margin:0 0 3px}.swa-analytics-panel-head p{margin:0;color:var(--ink-muted);font-size:11px}.swa-analytics-panel-head>span{white-space:nowrap;color:var(--ink-muted);font:10px var(--font-mono);padding-top:4px}.swa-year-chart{display:grid;gap:11px}.swa-year-row{display:grid;grid-template-columns:48px minmax(0,1fr) 30px;align-items:center;gap:11px;min-height:14px}.swa-year-label,.swa-year-count{font:11px var(--font-mono);font-variant-numeric:tabular-nums;color:var(--ink-muted)}.swa-year-count{text-align:right;color:var(--ink-soft)}.swa-year-track{height:10px;background:var(--paper-sunken);border-radius:2px;overflow:hidden;width:100%}.swa-year-bar{display:block;height:100%;min-width:2px;background:var(--accent);border-radius:2px;transition:width .25s ease}.swa-analytics-breakdowns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.swa-analytics-breakdowns .swa-analytics-panel{margin:0}.swa-rank-table tr:last-child td{border-bottom:0}.swa-rank-table td{padding:8px 5px}.swa-rank{width:24px;color:var(--ink-faint);font:10px var(--font-mono)}.swa-rank-count{text-align:right!important;color:var(--ink-soft);font:11px var(--font-mono);font-variant-numeric:tabular-nums}.swa-analytics-note{margin:12px 2px;color:var(--ink-muted);font-size:11px;line-height:1.5}.swa-library-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}.swa-library-controls{display:grid;gap:9px;margin:8px 0 16px}.swa-library-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.swa-library-filters .swa-field{margin:0;min-width:0}.swa-paper-tags{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 2px}.swa-tag-pill{display:inline-flex;align-items:center;border:1px solid var(--line-strong);background:var(--paper-sunken);border-radius:12px;padding:3px 8px;font-size:10px;line-height:1.35;color:var(--ink-soft)}.swa-library-entry .swa-paper-tags{margin:8px 0}.swa-library-entry .swa-actions{align-items:center}.swa-library-entry .swa-status-select{max-width:128px}",
       ".swa-modal{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.58);display:flex;align-items:center;justify-content:center;padding:12px}.swa-modal[hidden]{display:none}.swa-dialog{background:var(--paper-raised);color:var(--ink);border:1px solid var(--line-strong);border-radius:11px;padding:20px;max-width:740px;width:100%;max-height:90vh;overflow:auto}.swa-dialog h2{font-size:18px;line-height:1.4}.swa-abstract{white-space:pre-wrap;font-size:13px;line-height:1.65;max-height:300px;overflow:auto;color:var(--ink-soft)}.swa-toast{position:fixed;z-index:11000;bottom:18px;left:50%;transform:translate(-50%,12px);opacity:0;pointer-events:none;background:var(--ink);color:var(--paper);padding:10px 14px;border-radius:7px;font-size:12px;max-width:90vw;transition:.2s}.swa-toast.show{opacity:1;transform:translate(-50%,0)}.swa-result-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.swa-progress{height:7px;background:var(--paper-sunken);border-radius:9px;overflow:hidden}.swa-progress span{display:block;height:100%;background:var(--accent)}",
       "@media(max-width:850px){body.swa-app-shell{padding-left:0}#swaSidebar{transform:translateX(-105%);transition:transform .22s ease;box-shadow:12px 0 35px rgba(0,0,0,.2)}body.swa-sidebar-open #swaSidebar{transform:translateX(0)}.swa-sidebar-backdrop{position:fixed;z-index:1199;inset:0;background:rgba(20,14,11,.48)}body.swa-sidebar-open .swa-sidebar-backdrop{display:block}.swa-menu-toggle{display:inline-flex}header{padding-top:60px!important}main{padding:30px 14px 44px}.swa-result-actions .swa-btn{flex:1}.swa-analytics-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.swa-analytics-breakdowns{grid-template-columns:1fr}.swa-analytics-panel{padding:14px}}",
       "@media(min-width:851px){.swa-menu-toggle{display:none}}",
-      "@media(max-width:650px){.swa-grid{grid-template-columns:1fr}.swa-dialog{padding:14px;max-height:94vh}.swa-result-actions .swa-btn{flex:1}.swa-workspace-head h2{font-size:20px}}"
+      "@media(max-width:650px){.swa-grid{grid-template-columns:1fr}.swa-library-filters{grid-template-columns:1fr}.swa-dialog{padding:14px;max-height:94vh}.swa-result-actions .swa-btn{flex:1}.swa-workspace-head h2{font-size:20px}}"
     ].join(""); document.head.appendChild(s);
   }
   function mount() {
@@ -218,36 +272,89 @@
   function renderLibrary(panel, favoritesOnly) {
     const q = window.swaLibraryQuery || "";
     const base = favoritesOnly ? data.library.filter(e => e.favorite) : data.library;
-    const items = base.filter(e =>
-      !q || [e.paper.title, authorsOf(e.paper), e.notes, (e.tags || []).join(" ")]
-        .join(" ").toLowerCase().includes(q.toLowerCase())
-    );
+    const tagNames = Array.from(new Map(data.library
+      .flatMap(entry => normalizeLibraryTags(entry.tags))
+      .map(tag => [tag.toLocaleLowerCase(), tag])).values())
+      .sort((a,b) => a.localeCompare(b, undefined, {sensitivity:"base"}));
+
+    if (libraryView.tag !== "all" && libraryView.tag !== "__no_tags__" &&
+        !tagNames.some(tag => tag.toLocaleLowerCase() === libraryView.tag.toLocaleLowerCase())) {
+      libraryView.tag = "all";
+    }
+
+    const items = base.filter(entry => {
+      const tags = normalizeLibraryTags(entry.tags);
+      const status = getLibraryStatus(entry);
+      const statusMatches = libraryView.status === "all" || status === libraryView.status;
+      const tagMatches = libraryView.tag === "all" ||
+        (libraryView.tag === "__no_tags__" ? tags.length === 0 :
+          tags.some(tag => tag.toLocaleLowerCase() === libraryView.tag.toLocaleLowerCase()));
+      const searchText = [
+        entry.paper && entry.paper.title, authorsOf(entry.paper), journalOf(entry.paper),
+        entry.notes, tags.join(" ")
+      ].join(" ").toLowerCase();
+      return statusMatches && tagMatches && (!q || searchText.includes(q.toLowerCase()));
+    });
+    sortLibraryItems(items, libraryView.sort);
+
     panel.innerHTML =
-      '<div class="swa-library-toolbar"><strong>' + items.length + (favoritesOnly ? " favorite papers" : " saved papers") + '</strong>' +
+      '<div class="swa-library-toolbar"><strong>' + items.length +
+      (items.length !== base.length ? ' of ' + base.length : '') +
+      (favoritesOnly ? ' favorite papers' : ' saved papers') + '</strong>' +
       (favoritesOnly ? '' : '<button class="swa-btn" data-action="lib-csv">Export CSV</button>') +
       '</div>' +
-      '<div class="swa-field"><label>Search ' + (favoritesOnly ? "favorites" : "your library") + '</label>' +
-      '<input class="swa-input" id="swaLibSearch" placeholder="Title or author" value="' + esc(q) + '"></div>' +
+      '<div class="swa-library-controls">' +
+        '<div class="swa-field"><label>Search ' + (favoritesOnly ? "favorites" : "your library") + '</label>' +
+        '<input class="swa-input" id="swaLibSearch" placeholder="Title, author, journal, note or tag" value="' + esc(q) + '"></div>' +
+        '<div class="swa-library-filters">' +
+          '<div class="swa-field"><label for="swaLibStatusFilter">Reading status</label>' +
+            '<select class="swa-select" id="swaLibStatusFilter">' +
+              '<option value="all">All statuses</option><option value="unread">Unread</option>' +
+              '<option value="reading">Reading</option><option value="read">Read</option>' +
+              '<option value="important">Important</option></select></div>' +
+          '<div class="swa-field"><label for="swaLibTagFilter">Tag</label>' +
+            '<select class="swa-select" id="swaLibTagFilter">' +
+              '<option value="all">All tags</option><option value="__no_tags__">Untagged</option>' +
+              tagNames.map(tag => '<option value="' + esc(tag) + '">' + esc(tag) + '</option>').join("") +
+            '</select></div>' +
+          '<div class="swa-field"><label for="swaLibSort">Sort papers</label>' +
+            '<select class="swa-select" id="swaLibSort">' +
+              '<option value="published-newest">Publication date · Newest first</option>' +
+              '<option value="published-oldest">Publication date · Oldest first</option>' +
+              '<option value="added-newest">Added to library · Newest first</option>' +
+              '<option value="added-oldest">Added to library · Oldest first</option>' +
+              '<option value="status">Reading status</option><option value="tag">Tag A–Z</option>' +
+              '<option value="title">Title A–Z</option></select></div>' +
+        '</div></div>' +
       (items.length ? items.map(e =>
         '<article class="swa-item swa-library-entry">' +
-          '<div class="swa-line"><span class="swa-pill">' + esc(e.status || "unread") + '</span>' +
-          '<span class="swa-muted">' + esc(String(dateOf(e.paper)).slice(0,4) || "Date unavailable") + '</span></div>' +
+          '<div class="swa-line"><span class="swa-pill">' + esc(getLibraryStatus(e)) + '</span>' +
+          '<span class="swa-muted">' + esc(formatPublicationDate(dateOf(e.paper)) || "Date unavailable") + '</span></div>' +
           '<h3>' + esc(e.paper.title) + '</h3>' +
           '<p>' + esc(authorsOf(e.paper)) + (journalOf(e.paper) ? ' · ' + esc(journalOf(e.paper)) : '') + '</p>' +
+          paperTagsMarkup(e.tags) +
           '<div class="swa-actions">' +
             '<button class="swa-btn" data-action="detail-key" data-key="' + esc(e.key) + '">Details & notes</button>' +
+            '<button class="swa-btn" data-action="tag" data-key="' + esc(e.key) + '">Edit tags</button>' +
             '<button class="swa-btn swa-fav-btn' + (e.favorite ? ' is-favorite' : '') + '" data-action="toggle-favorite" data-key="' + esc(e.key) + '" aria-pressed="' + (e.favorite ? 'true' : 'false') + '">' + (e.favorite ? '★ Favorited' : '☆ Favorite') + '</button>' +
             '<select class="swa-select swa-status-select" data-status="' + esc(e.key) + '">' +
               '<option value="unread">Unread</option><option value="reading">Reading</option><option value="read">Read</option><option value="important">Important</option>' +
-            '</select>' +
-          '</div>' +
-        '</article>'
-      ).join("") : '<div class="swa-empty">' + (favoritesOnly
-        ? 'No favorites yet. Select ☆ Favorite on a search result to save it here.'
-        : 'Your library is empty. Save a paper from its details or add it to Favorites.') + '</div>');
+            '</select></div></article>'
+      ).join("") : '<div class="swa-empty">' +
+        (base.length ? 'No papers match this search and these filters.' :
+          (favoritesOnly ? 'No favorites yet. Select ☆ Favorite on a search result to save it here.' :
+            'Your library is empty. Save a paper from its details or add it to Favorites.')) +
+      '</div>');
+
+    const statusFilter = $("#swaLibStatusFilter", panel);
+    const tagFilter = $("#swaLibTagFilter", panel);
+    const sortFilter = $("#swaLibSort", panel);
+    if (statusFilter) statusFilter.value = libraryView.status;
+    if (tagFilter) tagFilter.value = libraryView.tag;
+    if (sortFilter) sortFilter.value = libraryView.sort;
     items.forEach(e => {
       const status = $('[data-status="' + CSS.escape(e.key) + '"]', panel);
-      if (status) status.value = e.status || "unread";
+      if (status) status.value = getLibraryStatus(e);
     });
   }
   function renderReviews(panel) {
@@ -901,6 +1008,42 @@
     const value = Date.parse(dateOf(p));
     return Number.isFinite(value) ? value : null;
   }
+  function sortLibraryItems(items, mode) {
+    const statusOrder = {unread:0,reading:1,read:2,important:3};
+    const titleOfEntry = entry => String(entry && entry.paper && entry.paper.title || "");
+    const firstTag = entry => normalizeLibraryTags(entry && entry.tags)
+      .sort((a,b) => a.localeCompare(b, undefined, {sensitivity:"base"}))[0] || "";
+    return items.sort((a,b) => {
+      if (mode === "status") {
+        const difference = statusOrder[getLibraryStatus(a)] - statusOrder[getLibraryStatus(b)];
+        if (difference) return difference;
+      } else if (mode === "tag") {
+        const aTag = firstTag(a), bTag = firstTag(b);
+        if (!aTag && bTag) return 1;
+        if (!bTag && aTag) return -1;
+        const difference = aTag.localeCompare(bTag, undefined, {sensitivity:"base"});
+        if (difference) return difference;
+      } else if (mode === "title") {
+        const difference = titleOfEntry(a).localeCompare(titleOfEntry(b), undefined, {sensitivity:"base"});
+        if (difference) return difference;
+      } else {
+        const addedDate = mode === "added-newest" || mode === "added-oldest";
+        const direction = mode.endsWith("oldest") ? 1 : -1;
+        const aRaw = addedDate ? (a.savedAt || a.updatedAt || "") : "";
+        const bRaw = addedDate ? (b.savedAt || b.updatedAt || "") : "";
+        const aDate = addedDate
+          ? (Number.isFinite(Date.parse(aRaw)) ? Date.parse(aRaw) : null)
+          : publicationTimestamp(a.paper);
+        const bDate = addedDate
+          ? (Number.isFinite(Date.parse(bRaw)) ? Date.parse(bRaw) : null)
+          : publicationTimestamp(b.paper);
+        if (aDate === null && bDate !== null) return 1;
+        if (bDate === null && aDate !== null) return -1;
+        if (aDate !== null && bDate !== null && aDate !== bDate) return direction * (aDate - bDate);
+      }
+      return titleOfEntry(a).localeCompare(titleOfEntry(b), undefined, {sensitivity:"base"});
+    });
+  }
   function sortResults(mode) {
     const papers = (searchOrder.length ? searchOrder : searchResults).slice();
     const ranked = papers.map((paper, sourceIndex) => ({ paper, sourceIndex }));
@@ -950,11 +1093,13 @@
     const list=$("#paperList");if(!list)return;
     const papers=(window.STrackerApp&&window.STrackerApp.getCurrentResults&&window.STrackerApp.getCurrentResults())||searchResults;
     $$(".paper",list).forEach((card,i)=>{
-      if(card.dataset.swaDone)return;
       const index=Number(card.dataset.paperIndex),p=papers[Number.isInteger(index)&&papers[index]?index:i];if(!p)return;
+      const entry=libraryEntry(keyOf(p));
+      syncPaperCardTags(card, entry);
+      if(card.dataset.swaDone)return;
       card.dataset.swaDone="1";
       const actions=document.createElement("div");actions.className="swa-result-actions";
-      const entry=libraryEntry(keyOf(p)),isFavorite=Boolean(entry&&entry.favorite),paperIndex=papers.indexOf(p),paperKey=keyOf(p);
+      const isFavorite=Boolean(entry&&entry.favorite),paperIndex=papers.indexOf(p),paperKey=keyOf(p);
       actions.innerHTML='<button class="swa-btn swa-fav-btn'+(isFavorite?" is-favorite":"")+'" data-action="toggle-favorite" data-index="'+paperIndex+'" data-key="'+esc(paperKey)+'" aria-pressed="'+(isFavorite?"true":"false")+'">'+(isFavorite?"★ Favorited":"☆ Favorite")+'</button><button class="swa-btn" data-action="details" data-index="'+paperIndex+'">Paper details</button><button class="swa-btn" data-action="review-paper" data-index="'+paperIndex+'">Add to review</button>';
       card.appendChild(actions);
     });
@@ -1035,7 +1180,7 @@
       else if(a==="toggle-favorite"&&p)toggleFavorite(p);
       else if(a==="details"&&p)details(p);
       else if(a==="detail-key")details(findPaper(key));
-      else if(a==="tag"){const e=libraryEntry(key);if(e){const value=prompt("Tags separated by commas:",(e.tags||[]).join(", "));if(value!==null){e.tags=value.split(",").map(x=>x.trim()).filter(Boolean);save();render();}}}
+      else if(a==="tag"){const e=libraryEntry(key);if(e){const value=prompt("Tags separated by commas:",(e.tags||[]).join(", "));if(value!==null){e.tags=normalizeLibraryTags(value.split(","));save();render();decorate();}}}
       else if(a==="remove-lib"){data.library=data.library.filter(x=>x.key!==key);save();render();}
       else if(a==="collection"){const name=prompt("Collection name:");if(name&&name.trim()){data.collections.push({id:uid("collection"),name:name.trim()});save();toast("Collection created.");}}
       else if(a==="lib-ris"||a==="lib-bib"||a==="lib-csv"){
@@ -1079,7 +1224,10 @@
     });
     root.addEventListener("change",ev=>{
       const el=ev.target;
-      if(el.matches("[data-status]")){const e=libraryEntry(el.dataset.status);if(e){e.status=el.value;e.important=el.value==="important";save();}}
+      if(el.matches("[data-status]")){const e=libraryEntry(el.dataset.status);if(e){e.status=el.value;e.important=el.value==="important";save();render();}}
+      if(el.id==="swaLibStatusFilter"){libraryView.status=el.value;renderLibrary($("#swaPanel"),activeTab==="favorites");}
+      if(el.id==="swaLibTagFilter"){libraryView.tag=el.value;renderLibrary($("#swaPanel"),activeTab==="favorites");}
+      if(el.id==="swaLibSort"){libraryView.sort=el.value;renderLibrary($("#swaPanel"),activeTab==="favorites");}
       if(el.matches("[data-collection]")){const e=libraryEntry(el.dataset.collection);if(e&&el.value){e.collectionIds=[el.value];save();toast("Collection updated.");}}
       if(el.id==="swaAuto"){data.preferences.autoCheckMinutes=Number(el.value)||0;data.preferences.lastAutoCheck=Date.now();save();toast(el.value==="0"?"Automatic checking off.":"Checks enabled while page is visible.");}
       if(el.matches("[data-review],[data-extract]")){
@@ -1102,7 +1250,7 @@
       });
       if(a==="save-note"){
         if(!libraryEntry(key)&&p)savePaper(p);
-        const e=libraryEntry(key);if(e){e.notes=$("#swaNote").value;e.tags=$("#swaTags").value.split(",").map(x=>x.trim()).filter(Boolean);save();toast("Notes and tags saved.");}
+        const e=libraryEntry(key);if(e){e.notes=$("#swaNote").value;e.tags=normalizeLibraryTags($("#swaTags").value.split(","));save();toast("Notes and tags saved.");decorate();if(activeTab==="favorites"||activeTab==="library")render();}
       }
       if(a==="close")$("#swaModal").hidden=true;
     });
