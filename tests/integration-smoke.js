@@ -1153,8 +1153,8 @@ assert.deepEqual(
 
 
 // Stable tag colors and suggestions should be consistent for the same tag.
-const tagColorStart = workbench.indexOf("  function tagColorIndex(tag) {");
-const tagColorEnd = workbench.indexOf("  function paperTagChips(tags) {", tagColorStart);
+const tagColorStart = workbench.indexOf("  function tagColorIndex(tag){");
+const tagColorEnd = workbench.indexOf("  function paperTagChips(tags){", tagColorStart);
 assert.ok(tagColorStart >= 0 && tagColorEnd > tagColorStart, "Could not isolate stable tag color helper.");
 const tagColorIndex = vm.runInNewContext("(" + workbench.slice(tagColorStart, tagColorEnd).trim() + ")", {});
 assert.equal(tagColorIndex("Sepsis"), tagColorIndex("sepsis"), "Tag color must not depend on letter case.");
