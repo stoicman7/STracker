@@ -1177,9 +1177,17 @@ assert.ok(workbench.includes("repeat(4,minmax(145px,1fr))") && workbench.include
   "All four Library filters should remain on one horizontal row, with scrolling on narrow screens.");
 assert.ok(workbench.includes('for="swaLibSort">Order by</label>'),
   "The sorting control should use the more appropriate Order by label.");
-assert.ok(workbench.includes('data-tab="projects"') && workbench.includes('id="swaProjectLinks"') &&
-  workbench.includes("function createProject(paper)") && workbench.includes("function renderProject(panel,project)"),
-  "Named Projects should be available from the sidebar and support their own paper lists.");
+const projectSidebarStart = workbench.indexOf("sidebar.innerHTML='");
+const projectSidebarEnd = workbench.indexOf("';\n    document.body.appendChild(sidebar);", projectSidebarStart);
+const projectSidebarMarkup = workbench.slice(projectSidebarStart, projectSidebarEnd);
+assert.ok(projectSidebarMarkup.includes('data-tab="projects"') &&
+  !projectSidebarMarkup.includes("swaProjectLinks") &&
+  !projectSidebarMarkup.includes('data-action="new-project"') &&
+  workbench.includes("function createProject(paper)") &&
+  workbench.includes("function renderProjects(panel)") &&
+  workbench.includes("function renderProject(panel,project)") &&
+  workbench.includes('data-action="new-project">New project</button>'),
+  "The sidebar should show only the Projects entry; project names, contents and creation controls should live inside the Projects workspace.");
 assert.ok(workbench.includes('data-action="add-to-project"') && workbench.includes('data-action="remove-project-paper"'),
   "Papers should be addable to and removable from named projects.");
 assert.ok(workbench.includes('data.projects=merge(data.projects,incoming.projects||[],"id")') &&
