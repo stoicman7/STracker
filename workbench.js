@@ -130,12 +130,88 @@
     if(!row){row=document.createElement("div");row.className="swa-paper-labels";card.insertBefore(row,card.firstChild);}
     const inner=markup.replace(/^<div class="swa-paper-labels">|<\/div>$/g,"");if(row.innerHTML!==inner)row.innerHTML=inner;
   }
+  function ensureLibraryEntry(p) {
+    if (!p || !p.title) return null;
+    const key=keyOf(p);
+    let entry=libraryEntry(key);
+    if(entry){entry.paper=p;entry.updatedAt=new Date().toISOString();}
+    else {entry={key,paper:p,savedAt:new Date().toISOString(),status:"unread",tags:[],collectionIds:["inbox"],notes:"",important:false};data.library.unshift(entry);}
+    return entry;
+  }
   function savePaper(p) {
-    if (!p || !p.title) return;
-    const key = keyOf(p), found = libraryEntry(key);
-    if (found) { found.paper = p; found.updatedAt = new Date().toISOString(); }
-    else data.library.unshift({key,paper:p,savedAt:new Date().toISOString(),status:"unread",tags:[],collectionIds:["inbox"],notes:"",important:false});
-    save(); toast("Saved to My Library."); render();
+    const entry=ensureLibraryEntry(p);
+    if(!entry)return;
+    save();toast("Saved to My Library.");render();decorate();
+    return entry;
+  }
+  function projectById(id){return data.projects.find(project=>project.id===id)||null;}
+  function attachPaperToProject(p,project){
+    if(!p||!project)return false;
+    const entry=ensureLibraryEntry(p);
+    if(!entry)return false;
+    if(!Array.isArray(project.paperKeys))project.paperKeys=[];
+    if(project.paperKeys.includes(entry.key))return false;
+    project.paperKeys.push(entry.key);
+    return true;
+  }
+  function createProject(paper){
+    const name=prompt("Project name:");
+    if(!name||!name.trim())return null;
+    const project={id:uid("project"),name:name.trim(),createdAt:new Date().toISOString(),paperKeys:[]};
+    data.projects.unshift(project);
+    if(paper)attachPaperToProject(paper,project);
+    save();activeProject=project.id;activeTab="project";render();closeMobileSidebar();
+    const section=$("#researchWorkbench");if(section)section.scrollIntoView({behavior:"smooth",block:"start"});
+    toast(paper?"Project created and paper added.":"Project created.");
+    return project;
+  }
+  function openProject(id){
+    if(!projectById(id))return;
+    activeProject=id;activeTab="project";render();closeMobileSidebar();
+    const section=$("#researchWorkbench");if(section)section.scrollIntoView({behavior:"smooth",block:"start"});
+  }
+  function openProjectPicker(paper){
+    if(!paper)return;
+    if(!data.projects.length)return createProject(paper);
+    const modal=$("#swaModal");if(!modal)return;
+    modal.dataset.paper=JSON.stringify(paper);modal.dataset.key=keyOf(paper);
+    $("#swaModalContent").innerHTML='<h2>Add paper to a project</h2><p class="swa-muted">Choose a project for this paper.</p>'+
+      data.projects.map(project=>'<button class="swa-project-picker-option" type="button" data-action="add-paper-to-project" data-id="'+esc(project.id)+'"><strong>'+esc(project.name)+'</strong><span>'+(project.paperKeys||[]).length+' papers</span></button>').join("")+
+      '<button class="swa-btn" type="button" data-action="new-project-from-paper">Create a new project</button>';
+    modal.hidden=false;
+  }
+  function renderSidebarProjects(){
+    const host=$("#swaProjectLinks");if(!host)return;
+    host.innerHTML=data.projects.length?data.projects.map(project=>
+      '<button class="swa-side-link swa-side-project-link'+(activeTab==="project"&&activeProject===project.id?' active':'')+'" type="button" data-project-id="'+esc(project.id)+'"><span class="swa-project-name">'+esc(project.name)+'</span><span class="swa-side-count">'+(project.paperKeys||[]).length+'</span></button>'
+    ).join(""):'<div class="swa-side-empty">No projects yet</div>';
+  }
+  function renderProjects(panel){
+    panel.innerHTML='<div class="swa-line"><strong>'+data.projects.length+' projects</strong><button class="swa-btn primary" data-action="new-project">New project</button></div>'+
+      (data.projects.length?data.projects.map(project=>'<article class="swa-item"><div class="swa-line"><div><h3>'+esc(project.name)+'</h3><p>'+(project.paperKeys||[]).length+' papers · Created '+esc(new Date(project.createdAt||Date.now()).toLocaleDateString())+'</p></div><span class="swa-pill">Project</span></div><div class="swa-actions"><button class="swa-btn primary" data-project-id="'+esc(project.id)+'">Open project</button></div></article>').join(""):'<div class="swa-empty">Create a project to group papers around a topic, question or research task.</div>');
+  }
+  function renderProject(panel,project){
+    const keys=Array.isArray(project.paperKeys)?project.paperKeys:[];
+    const entries=keys.map(libraryEntry).filter(Boolean);
+    const available=data.library.filter(entry=>!keys.includes(entry.key));
+    const live=(window.STrackerApp&&window.STrackerApp.getCurrentResults&&window.STrackerApp.getCurrentResults())||searchResults;
+    panel.innerHTML='<div class="swa-line"><div><strong>'+entries.length+' papers in this project</strong><p class="swa-muted">Papers are also saved in My Library.</p></div>'+
+      '<div class="swa-actions"><button class="swa-btn" data-action="rename-project" data-id="'+esc(project.id)+'">Rename</button><button class="swa-btn" data-action="delete-project" data-id="'+esc(project.id)+'">Delete project</button></div></div>'+
+      '<div class="swa-project-add"><div class="swa-field"><label for="swaProjectAddPaper">Add a paper from My Library</label><select class="swa-select" id="swaProjectAddPaper"><option value="">Choose a paper</option>'+
+      available.map(entry=>'<option value="'+esc(entry.key)+'">'+esc(String(entry.paper.title||"Untitled").slice(0,120))+'</option>').join("")+'</select></div>'+
+      '<button class="swa-btn primary" data-action="add-project-library-paper" data-id="'+esc(project.id)+'"'+(available.length?'':' disabled')+'>Add selected paper</button>'+
+      '<button class="swa-btn" data-action="add-current-to-project" data-id="'+esc(project.id)+'"'+(live.length?'':' disabled')+'>Add current search results ('+live.length+')</button></div>'+
+      (entries.length?entries.map(entry=>'<article class="swa-item swa-library-entry"><div class="swa-library-card-top"><div>'+paperLabelsMarkup(getLibraryStatus(entry),entry.tags)+'</div><span class="swa-muted">'+esc(formatPublicationDate(dateOf(entry.paper))||"Date unavailable")+'</span></div>'+
+        '<h3>'+esc(entry.paper.title)+'</h3><p>'+esc(authorsOf(entry.paper))+(journalOf(entry.paper)?' · '+esc(journalOf(entry.paper)):'')+'</p>'+
+        '<div class="swa-actions"><button class="swa-btn" data-action="detail-key" data-key="'+esc(entry.key)+'">Details & notes</button><button class="swa-btn" data-action="remove-project-paper" data-id="'+esc(project.id)+'" data-key="'+esc(entry.key)+'">Remove from project</button></div></article>'
+      ).join(""):'<div class="swa-empty">No papers in this project yet. Add papers from My Library or the current search results.</div>');
+  }
+  function addCurrentResultsToProject(project){
+    if(!project)return;
+    const live=(window.STrackerApp&&window.STrackerApp.getCurrentResults&&window.STrackerApp.getCurrentResults())||searchResults;
+    let added=0;live.forEach(paper=>{if(attachPaperToProject(paper,project))added++;});
+    save();updateSidebarCounts();if(activeTab==="project"&&activeProject===project.id)render();
+    toast(added?added+" paper"+(added===1?"":"s")+" added to "+project.name+".":"No new papers to add.");
   }
   function toggleFavorite(p) {
     if (!p || !p.title) return;
