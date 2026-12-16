@@ -956,7 +956,7 @@
       (urlOf(p)?'<a class="swa-btn" href="'+esc(urlOf(p))+'" target="_blank" rel="noopener noreferrer">Open publication</a>':'')+
       '</div>'+
       '<div class="swa-field"><label>Personal note</label><textarea id="swaNote" class="swa-textarea">'+esc(e&&e.notes||"")+'</textarea></div>'+
-      '<div class="swa-field"><label>Tags (comma separated)</label><input id="swaTags" class="swa-input" value="'+esc(e&&(e.tags||[]).join(", ")||"")+'"></div>'+
+      '<div class="swa-field"><label>Tags</label><input id="swaTags" class="swa-input" autocomplete="off" placeholder="e.g. sepsis, inflammation" value="'+esc(e&&(e.tags||[]).join(", ")||"")+'"><div id="swaTagSuggestions" class="swa-tag-suggestions" role="listbox" hidden></div></div>'+
       '<button class="swa-btn primary" data-action="save-note">Save note and tags</button>';
     $("#swaModal").dataset.key=key;
     $("#swaModal").dataset.paper=JSON.stringify(p);
@@ -1149,7 +1149,7 @@
       else if(a==="toggle-favorite"&&p)toggleFavorite(p);
       else if(a==="details"&&p)details(p);
       else if(a==="detail-key")details(findPaper(key));
-      else if(a==="tag"){const e=libraryEntry(key);if(e){const value=prompt("Tags separated by commas:",(e.tags||[]).join(", "));if(value!==null){e.tags=normalizeLibraryTags(value.split(","));save();render();decorate();}}}
+      else if(a==="tag"){details(findPaper(key));}
       else if(a==="remove-lib"){data.library=data.library.filter(x=>x.key!==key);save();render();}
       else if(a==="collection"){const name=prompt("Collection name:");if(name&&name.trim()){data.collections.push({id:uid("collection"),name:name.trim()});save();toast("Collection created.");}}
       else if(a==="lib-ris"||a==="lib-bib"||a==="lib-csv"){
@@ -1205,10 +1205,16 @@
       }
     });
     $("#swaImport").addEventListener("change",ev=>{if(ev.target.files&&ev.target.files[0])importFile(ev.target.files[0]);ev.target.value="";});
+    $("#swaModal").addEventListener("input",ev=>{if(ev.target.id==="swaTags")renderTagSuggestions();});
     $("#swaModal").addEventListener("click",ev=>{
       if(ev.target.id==="swaModal"){$("#swaModal").hidden=true;return;}
       const b=ev.target.closest("[data-action]");if(!b)return;
       const a=b.dataset.action,key=$("#swaModal").dataset.key;let p=null;try{p=JSON.parse($("#swaModal").dataset.paper||"null");}catch(_){}
+      if(a==="tag-suggestion"){
+        const input=$("#swaTags");
+        if(input){const value=input.value,comma=value.lastIndexOf(","),prefix=comma>=0?value.slice(0,comma+1)+" ":"";input.value=prefix+b.dataset.tag+", ";renderTagSuggestions();input.focus();}
+        return;
+      }
       if(a==="save-detail"&&p)savePaper(p);
       if(a==="copy-cite"&&p)copyText(citation(p));
       if(a==="show-citation-graph"&&p)loadCitationGraph(p,b.dataset.relation,{type:"start"});
@@ -1233,6 +1239,12 @@
     if(el.dataset.extract)x.extraction[el.dataset.extract]=el.value;
     if(el.dataset.review==="decision"){const pill=$(".swa-pill",row);if(pill)pill.textContent=el.value;}
     save();
+  }
+  function renderTagSuggestions() {
+    const input=$("#swaTags"),list=$("#swaTagSuggestions");if(!input||!list)return;
+    const suggestions=tagSuggestions(input.value);
+    list.innerHTML=suggestions.map(tag=>'<button type="button" class="swa-tag-suggestion" data-action="tag-suggestion" data-tag="'+esc(tag)+'">'+esc(tag)+'</button>').join("");
+    list.hidden=!suggestions.length;
   }
   function boot() {
     load();addStyles();mount();bind();
