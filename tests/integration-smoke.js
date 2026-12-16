@@ -1100,7 +1100,7 @@ assert.ok(workbench.includes("syncPaperCardTags(card, entry)"), "Search result c
 assert.ok(workbench.includes('id="swaLibStatusFilter"') && workbench.includes('id="swaLibTagFilter"'), "The Library must filter by reading status and paper tag.");
 assert.ok(workbench.includes('option value="published-newest"') && workbench.includes('option value="published-oldest"'), "The Library must sort publication dates in both directions.");
 assert.ok(workbench.includes('option value="added-newest"') && workbench.includes('option value="added-oldest"'), "The Library must also sort by when a paper was saved.");
-assert.ok(workbench.includes('option value="status"') && workbench.includes('option value="tag"'), "The Library must offer status and tag ordering.");
+assert.ok(workbench.includes('option value="status-az"') && workbench.includes('option value="status-za"') && workbench.includes('option value="tag"'), "The Library must offer reading-status ordering in both alphabetical directions.");
 assert.ok(workbench.includes('e.tags=normalizeLibraryTags($("#swaTags").value.split(","))') && workbench.includes("decorate();if(activeTab==="), "Saving tags in Paper Details must refresh tagged cards immediately.");
 
 // Exercise Library sorting with date, status and tag fixtures.
@@ -1136,6 +1136,16 @@ assert.deepEqual(
   "Status ordering must group unread, reading and read papers consistently."
 );
 assert.deepEqual(
+  Array.from(sortLibraryItems(libraryFixtures.slice(),"status-az"), entry => entry.status),
+  ["read","reading","unread"],
+  "Reading statuses must sort alphabetically from A to Z."
+);
+assert.deepEqual(
+  Array.from(sortLibraryItems(libraryFixtures.slice(),"status-za"), entry => entry.status),
+  ["unread","reading","read"],
+  "Reading statuses must sort alphabetically from Z to A."
+);
+assert.deepEqual(
   Array.from(sortLibraryItems(libraryFixtures.slice(),"tag"), entry => entry.paper.title),
   ["Newer paper","Older paper","Undated paper"],
   "Tag ordering must sort labels alphabetically and keep untagged papers last."
@@ -1157,10 +1167,12 @@ const tagHelpers = vm.runInNewContext(
 );
 assert.equal(tagHelpers(["sepsis", "septic arthritis", "serum"], "sep")[0], "sepsis",
   "Typing a tag prefix such as sep should suggest the existing sepsis tag first.");
-assert.ok(workbench.includes('data-action="toggle-library-filters"') && workbench.includes('id="swaLibFavoriteFilter"'),
-  "Library filters should be hidden behind one control and include favorite state.");
-assert.ok(workbench.includes('else if(a==="toggle-library-filters")') && workbench.includes('if(el.id==="swaLibFavoriteFilter")'),
-  "The filter menu and favorite-state selector must both update the Library view.");
+assert.ok(!workbench.includes('data-action="toggle-library-filters"') && workbench.includes('id="swaLibFavoriteFilter"'),
+  "The four Library filters should be directly visible without an extra Filter & sort button.");
+assert.ok(!workbench.includes("libraryFiltersOpen") && workbench.includes('if(el.id==="swaLibFavoriteFilter")'),
+  "Library filters should always be visible and the favorite-state selector must update the view.");
+assert.ok(!workbench.includes('data-tab="favorites"'),
+  "Favorites should no longer occupy a separate sidebar tab.");
 assert.ok(workbench.includes("repeat(4,minmax(145px,1fr))") && workbench.includes("swa-library-filter-scroll"),
   "All four Library filters should remain on one horizontal row, with scrolling on narrow screens.");
 assert.ok(workbench.includes('for="swaLibSort">Order by</label>'),
