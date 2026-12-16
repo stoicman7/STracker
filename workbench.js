@@ -1149,7 +1149,7 @@
       card.dataset.swaDone="1";
       const actions=document.createElement("div");actions.className="swa-result-actions";
       const isFavorite=Boolean(entry&&entry.favorite),paperIndex=papers.indexOf(p),paperKey=keyOf(p);
-      actions.innerHTML='<button class="swa-btn swa-fav-btn'+(isFavorite?" is-favorite":"")+'" data-action="toggle-favorite" data-index="'+paperIndex+'" data-key="'+esc(paperKey)+'" aria-pressed="'+(isFavorite?"true":"false")+'">'+(isFavorite?"★ Favorited":"☆ Favorite")+'</button><button class="swa-btn" data-action="details" data-index="'+paperIndex+'">Paper details</button><button class="swa-btn" data-action="review-paper" data-index="'+paperIndex+'">Add to review</button>';
+      actions.innerHTML='<button class="swa-btn swa-fav-btn'+(isFavorite?" is-favorite":"")+'" data-action="toggle-favorite" data-index="'+paperIndex+'" data-key="'+esc(paperKey)+'" aria-pressed="'+(isFavorite?"true":"false")+'">'+(isFavorite?"★ Favorited":"☆ Favorite")+'</button><button class="swa-btn" data-action="details" data-index="'+paperIndex+'">Paper details</button><button class="swa-btn" data-action="review-paper" data-index="'+paperIndex+'">Add to review</button><button class="swa-btn" data-action="add-to-project" data-index="'+paperIndex+'">Add to project</button>';
       card.appendChild(actions);
     });
     const head=$("#results .card:first-child");
@@ -1182,10 +1182,11 @@
         if(!Array.isArray(incoming.library)||!Array.isArray(incoming.reviews))throw new Error("Not a valid STracker workspace backup.");
         if(confirm("Press OK to merge the backup. Press Cancel to replace the current workspace.")){
           const merge=(a,b,k)=>Array.from(new Map(a.map(x=>[x[k],x]).concat(b.filter(x=>x&&x[k]).map(x=>[x[k],x]))).values());
-          data.library=merge(data.library,incoming.library,"key");data.reviews=merge(data.reviews,incoming.reviews,"id");data.collections=merge(data.collections,incoming.collections||[],"id");data.history=(incoming.history||[]).concat(data.history).slice(0,35);
+          data.library=merge(data.library,incoming.library,"key");data.reviews=merge(data.reviews,incoming.reviews,"id");data.collections=merge(data.collections,incoming.collections||[],"id");data.projects=merge(data.projects,incoming.projects||[],"id");data.history=(incoming.history||[]).concat(data.history).slice(0,35);
         } else {
           data=Object.assign(fresh(),incoming);
-          ["library","collections","reviews","history"].forEach(k=>{if(!Array.isArray(data[k]))data[k]=[];});
+          ["library","collections","projects","reviews","history"].forEach(k=>{if(!Array.isArray(data[k]))data[k]=[];});
+          data.projects.forEach(project=>{if(!Array.isArray(project.paperKeys))project.paperKeys=[];});
           data.preferences=Object.assign(fresh().preferences,data.preferences||{});
           if(!data.collections.length)data.collections.push({id:"inbox",name:"Inbox"});
           data.schemaVersion=VERSION;
@@ -1287,7 +1288,7 @@
         if(!("Notification"in window))return toast("Notifications not supported.");
         Notification.requestPermission().then(x=>{data.preferences.notifications=x==="granted";save();toast(x==="granted"?"Notifications enabled.":"Permission not granted.");});
       }
-      else if(a==="storage-info"){const kb=(new Blob([JSON.stringify(data)]).size/1024).toFixed(1);alert("Approximate workspace size: "+kb+" KB\nPapers: "+data.library.length+"\nReviews: "+data.reviews.length+"\nSearches: "+data.history.length);}
+      else if(a==="storage-info"){const kb=(new Blob([JSON.stringify(data)]).size/1024).toFixed(1);alert("Approximate workspace size: "+kb+" KB\nPapers: "+data.library.length+"\nProjects: "+data.projects.length+"\nReviews: "+data.reviews.length+"\nSearches: "+data.history.length);}
       else if(a==="close")$("#swaModal").hidden=true;
       else if(a==="close-workspace"){activeTab=null;activeProject=null;const section=$("#researchWorkbench");if(section)section.hidden=true;$("#swaSidebar [data-tab]").forEach(x=>x.classList.remove("active"));renderSidebarProjects();}
     });
@@ -1301,6 +1302,7 @@
       if(el.id==="swaLibStatusFilter"){libraryView.status=el.value;renderLibrary($("#swaPanel"),activeTab==="favorites");}
       if(el.id==="swaLibTagFilter"){libraryView.tag=el.value;renderLibrary($("#swaPanel"),activeTab==="favorites");}
       if(el.id==="swaLibSort"){libraryView.sort=el.value;renderLibrary($("#swaPanel"),activeTab==="favorites");}
+      if(el.id==="swaLibFavoriteFilter"){libraryView.favorite=el.value;renderLibrary($("#swaPanel"),activeTab==="favorites");}
       if(el.matches("[data-collection]")){const e=libraryEntry(el.dataset.collection);if(e&&el.value){e.collectionIds=[el.value];save();toast("Collection updated.");}}
       if(el.id==="swaAuto"){data.preferences.autoCheckMinutes=Number(el.value)||0;data.preferences.lastAutoCheck=Date.now();save();toast(el.value==="0"?"Automatic checking off.":"Checks enabled while page is visible.");}
       if(el.matches("[data-review],[data-extract]")){
