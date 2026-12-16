@@ -1159,6 +1159,10 @@ assert.equal(tagHelpers(["sepsis", "septic arthritis", "serum"], "sep")[0], "sep
   "Typing a tag prefix such as sep should suggest the existing sepsis tag first.");
 assert.ok(workbench.includes('data-action="toggle-library-filters"') && workbench.includes('id="swaLibFavoriteFilter"'),
   "Library filters should be hidden behind one control and include favorite state.");
+assert.ok(workbench.includes('else if(a==="toggle-library-filters")') && workbench.includes('if(el.id==="swaLibFavoriteFilter")'),
+  "The filter menu and favorite-state selector must both update the Library view.");
+assert.ok(workbench.includes("repeat(4,minmax(145px,1fr))") && workbench.includes("swa-library-filter-scroll"),
+  "All four Library filters should remain on one horizontal row, with scrolling on narrow screens.");
 assert.ok(workbench.includes('for="swaLibSort">Order by</label>'),
   "The sorting control should use the more appropriate Order by label.");
 assert.ok(workbench.includes('data-tab="projects"') && workbench.includes('id="swaProjectLinks"') &&
