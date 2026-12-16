@@ -1091,7 +1091,7 @@ assert.deepEqual(
   "Paper tags should be trimmed, whitespace-normalized and deduplicated without changing the first label."
 );
 const statusStart = workbench.indexOf("  function getLibraryStatus(entry) {");
-const statusEnd = workbench.indexOf("  function paperTagChips(tags) {", statusStart);
+const statusEnd = workbench.indexOf("  function levenshteinDistance(a,b) {", statusStart);
 const getLibraryStatus = vm.runInNewContext("(" + workbench.slice(statusStart, statusEnd).trim() + ")", {});
 assert.equal(getLibraryStatus({important:true}), "important", "Older Library records with the important flag must retain that status.");
 assert.equal(getLibraryStatus({status:"read"}), "read");
