@@ -22,8 +22,8 @@
   const doiOf = p => String(p && p.doi || "").replace(/^https?:\/\/(dx\.)?doi\.org\//i,"");
   const urlOf = p => p && (p.primary_location && p.primary_location.landing_page_url || p.url || (doiOf(p) ? "https://doi.org/" + doiOf(p) : "")) || "";
   const keyOf = p => doiOf(p) ? "doi:" + doiOf(p).toLowerCase() : p && p.pmid ? "pmid:" + p.pmid : p && p.id || "title:" + norm(p && p.title) + "|" + String(dateOf(p)).slice(0,4);
-  const fresh = () => ({schemaVersion:VERSION,library:[],collections:[{id:"inbox",name:"Inbox"}],reviews:[],history:[],preferences:{autoCheckMinutes:0,lastAutoCheck:0,nextTracker:0,notifications:false}});
-  let data = fresh(), activeTab = null, activeReview = null, searchResults = [], searchOrder = [], diagnostics = [];
+  const fresh = () => ({schemaVersion:VERSION,library:[],collections:[{id:"inbox",name:"Inbox"}],projects:[],reviews:[],history:[],preferences:{autoCheckMinutes:0,lastAutoCheck:0,nextTracker:0,notifications:false}});
+  let data = fresh(), activeTab = null, activeReview = null, activeProject = null, searchResults = [], searchOrder = [], diagnostics = [];
   const libraryView = {status:"all",tag:"all",sort:"published-newest",favorite:"all"};
   let libraryFiltersOpen = false;
 
@@ -43,7 +43,8 @@
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== "object") throw new Error("Invalid workspace data");
       data = Object.assign(fresh(), parsed);
-      ["library","collections","reviews","history"].forEach(k => { if (!Array.isArray(data[k])) data[k] = []; });
+      ["library","collections","projects","reviews","history"].forEach(k => { if (!Array.isArray(data[k])) data[k] = []; });
+      data.projects.forEach(project => { if (!Array.isArray(project.paperKeys)) project.paperKeys = []; });
       data.preferences = Object.assign(fresh().preferences, data.preferences || {});
       data.library.forEach(entry => {
         if (!entry || typeof entry !== "object") return;
