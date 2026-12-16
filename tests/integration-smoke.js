@@ -700,7 +700,7 @@ for (const token of [
   "lib-bib",
   "lib-ris",
   "lib-csv",
-  "data-tab=\"favorites\"",
+  "id=\"swaLibFavoriteFilter\"",
   "toggle-favorite",
   "updateFavoriteButtons",
   "swaSidebar",
