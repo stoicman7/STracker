@@ -266,87 +266,60 @@
   }
   function renderLibrary(panel, favoritesOnly) {
     const q = window.swaLibraryQuery || "";
-    const base = favoritesOnly ? data.library.filter(e => e.favorite) : data.library;
-    const tagNames = Array.from(new Map(data.library
-      .flatMap(entry => normalizeLibraryTags(entry.tags))
-      .map(tag => [tag.toLocaleLowerCase(), tag])).values())
-      .sort((a,b) => a.localeCompare(b, undefined, {sensitivity:"base"}));
-
+    const base = favoritesOnly ? data.library.filter(entry => entry.favorite) : data.library;
+    const tagNames = knownTagNames();
     if (libraryView.tag !== "all" && libraryView.tag !== "__no_tags__" &&
-        !tagNames.some(tag => tag.toLocaleLowerCase() === libraryView.tag.toLocaleLowerCase())) {
-      libraryView.tag = "all";
-    }
-
+        !tagNames.some(tag => tag.toLocaleLowerCase() === libraryView.tag.toLocaleLowerCase())) libraryView.tag = "all";
     const items = base.filter(entry => {
-      const tags = normalizeLibraryTags(entry.tags);
-      const status = getLibraryStatus(entry);
+      const tags = normalizeLibraryTags(entry.tags), status = getLibraryStatus(entry);
       const statusMatches = libraryView.status === "all" || status === libraryView.status;
       const tagMatches = libraryView.tag === "all" ||
-        (libraryView.tag === "__no_tags__" ? tags.length === 0 :
-          tags.some(tag => tag.toLocaleLowerCase() === libraryView.tag.toLocaleLowerCase()));
-      const searchText = [
-        entry.paper && entry.paper.title, authorsOf(entry.paper), journalOf(entry.paper),
-        entry.notes, tags.join(" ")
-      ].join(" ").toLowerCase();
-      return statusMatches && tagMatches && (!q || searchText.includes(q.toLowerCase()));
+        (libraryView.tag === "__no_tags__" ? tags.length === 0 : tags.some(tag => tag.toLocaleLowerCase() === libraryView.tag.toLocaleLowerCase()));
+      const favoriteMatches = favoritesOnly || libraryView.favorite === "all" ||
+        (libraryView.favorite === "favorite" && Boolean(entry.favorite)) ||
+        (libraryView.favorite === "unfavorite" && !entry.favorite);
+      const searchText = [entry.paper && entry.paper.title, authorsOf(entry.paper), journalOf(entry.paper), entry.notes, tags.join(" ")].join(" ").toLowerCase();
+      return statusMatches && tagMatches && favoriteMatches && (!q || searchText.includes(q.toLowerCase()));
     });
     sortLibraryItems(items, libraryView.sort);
-
     panel.innerHTML =
-      '<div class="swa-library-toolbar"><strong>' + items.length +
-      (items.length !== base.length ? ' of ' + base.length : '') +
+      '<div class="swa-library-toolbar"><strong>' + items.length + (items.length !== base.length ? ' of ' + base.length : '') +
       (favoritesOnly ? ' favorite papers' : ' saved papers') + '</strong>' +
-      (favoritesOnly ? '' : '<button class="swa-btn" data-action="lib-csv">Export CSV</button>') +
+      '<button class="swa-btn" type="button" data-action="toggle-library-filters" aria-controls="swaLibraryControls" aria-expanded="' + (libraryFiltersOpen ? 'true' : 'false') + '">Filter &amp; sort</button></div>' +
+      '<div class="swa-field"><label>Search ' + (favoritesOnly ? "favorites" : "your library") + '</label>' +
+      '<input class="swa-input" id="swaLibSearch" placeholder="Title, author, journal, note or tag" value="' + esc(q) + '"></div>' +
+      '<div class="swa-library-controls" id="swaLibraryControls"' + (libraryFiltersOpen ? '' : ' hidden') + '>' +
+        '<div class="swa-library-filter-scroll"><div class="swa-library-filters">' +
+          '<div class="swa-field"><label for="swaLibTagFilter">Tag</label><select class="swa-select" id="swaLibTagFilter">' +
+            '<option value="all">All tags</option><option value="__no_tags__">Untagged</option>' +
+            tagNames.map(tag => '<option value="' + esc(tag) + '">' + esc(tag) + '</option>').join("") + '</select></div>' +
+          '<div class="swa-field"><label for="swaLibStatusFilter">Reading status</label><select class="swa-select" id="swaLibStatusFilter">' +
+            '<option value="all">All statuses</option><option value="unread">Unread</option><option value="reading">Reading</option><option value="read">Read</option><option value="important">Important</option></select></div>' +
+          '<div class="swa-field"><label for="swaLibSort">Order by</label><select class="swa-select" id="swaLibSort">' +
+            '<option value="published-newest">Publication date · Newest first</option><option value="published-oldest">Publication date · Oldest first</option>' +
+            '<option value="added-newest">Added to Library · Newest first</option><option value="added-oldest">Added to Library · Oldest first</option>' +
+            '<option value="status">Reading status</option><option value="tag">Tag A–Z</option><option value="title">Title A–Z</option></select></div>' +
+          '<div class="swa-field"><label for="swaLibFavoriteFilter">Favorite</label><select class="swa-select" id="swaLibFavoriteFilter"' + (favoritesOnly ? ' disabled' : '') + '>' +
+            '<option value="all">All papers</option><option value="favorite">Favorites</option><option value="unfavorite">Unfavorited</option></select></div>' +
+        '</div></div>' + (favoritesOnly ? '' : '<div class="swa-library-export-row"><button class="swa-btn" data-action="lib-csv">Export CSV</button></div>') +
       '</div>' +
-      '<div class="swa-library-controls">' +
-        '<div class="swa-field"><label>Search ' + (favoritesOnly ? "favorites" : "your library") + '</label>' +
-        '<input class="swa-input" id="swaLibSearch" placeholder="Title, author, journal, note or tag" value="' + esc(q) + '"></div>' +
-        '<div class="swa-library-filters">' +
-          '<div class="swa-field"><label for="swaLibStatusFilter">Reading status</label>' +
-            '<select class="swa-select" id="swaLibStatusFilter">' +
-              '<option value="all">All statuses</option><option value="unread">Unread</option>' +
-              '<option value="reading">Reading</option><option value="read">Read</option>' +
-              '<option value="important">Important</option></select></div>' +
-          '<div class="swa-field"><label for="swaLibTagFilter">Tag</label>' +
-            '<select class="swa-select" id="swaLibTagFilter">' +
-              '<option value="all">All tags</option><option value="__no_tags__">Untagged</option>' +
-              tagNames.map(tag => '<option value="' + esc(tag) + '">' + esc(tag) + '</option>').join("") +
-            '</select></div>' +
-          '<div class="swa-field"><label for="swaLibSort">Sort papers</label>' +
-            '<select class="swa-select" id="swaLibSort">' +
-              '<option value="published-newest">Publication date · Newest first</option>' +
-              '<option value="published-oldest">Publication date · Oldest first</option>' +
-              '<option value="added-newest">Added to library · Newest first</option>' +
-              '<option value="added-oldest">Added to library · Oldest first</option>' +
-              '<option value="status">Reading status</option><option value="tag">Tag A–Z</option>' +
-              '<option value="title">Title A–Z</option></select></div>' +
-        '</div></div>' +
       (items.length ? items.map(e =>
-        '<article class="swa-item swa-library-entry">' +
-          '<div class="swa-line"><span class="swa-pill">' + esc(getLibraryStatus(e)) + '</span>' +
-          '<span class="swa-muted">' + esc(formatPublicationDate(dateOf(e.paper)) || "Date unavailable") + '</span></div>' +
-          '<h3>' + esc(e.paper.title) + '</h3>' +
-          '<p>' + esc(authorsOf(e.paper)) + (journalOf(e.paper) ? ' · ' + esc(journalOf(e.paper)) : '') + '</p>' +
-          paperTagsMarkup(e.tags) +
-          '<div class="swa-actions">' +
-            '<button class="swa-btn" data-action="detail-key" data-key="' + esc(e.key) + '">Details & notes</button>' +
-            '<button class="swa-btn" data-action="tag" data-key="' + esc(e.key) + '">Edit tags</button>' +
-            '<button class="swa-btn swa-fav-btn' + (e.favorite ? ' is-favorite' : '') + '" data-action="toggle-favorite" data-key="' + esc(e.key) + '" aria-pressed="' + (e.favorite ? 'true' : 'false') + '">' + (e.favorite ? '★ Favorited' : '☆ Favorite') + '</button>' +
-            '<select class="swa-select swa-status-select" data-status="' + esc(e.key) + '">' +
-              '<option value="unread">Unread</option><option value="reading">Reading</option><option value="read">Read</option><option value="important">Important</option>' +
-            '</select></div></article>'
-      ).join("") : '<div class="swa-empty">' +
-        (base.length ? 'No papers match this search and these filters.' :
-          (favoritesOnly ? 'No favorites yet. Select ☆ Favorite on a search result to save it here.' :
-            'Your library is empty. Save a paper from its details or add it to Favorites.')) +
-      '</div>');
-
-    const statusFilter = $("#swaLibStatusFilter", panel);
-    const tagFilter = $("#swaLibTagFilter", panel);
-    const sortFilter = $("#swaLibSort", panel);
+        '<article class="swa-item swa-library-entry"><div class="swa-library-card-top"><div>' + paperLabelsMarkup(getLibraryStatus(e), e.tags) + '</div>' +
+        '<span class="swa-muted">' + esc(formatPublicationDate(dateOf(e.paper)) || "Date unavailable") + '</span></div>' +
+        '<h3>' + esc(e.paper.title) + '</h3><p>' + esc(authorsOf(e.paper)) + (journalOf(e.paper) ? ' · ' + esc(journalOf(e.paper)) : '') + '</p>' +
+        '<div class="swa-actions"><button class="swa-btn" data-action="detail-key" data-key="' + esc(e.key) + '">Details & notes</button>' +
+        '<button class="swa-btn" data-action="tag" data-key="' + esc(e.key) + '">Edit tags</button>' +
+        '<button class="swa-btn swa-fav-btn' + (e.favorite ? ' is-favorite' : '') + '" data-action="toggle-favorite" data-key="' + esc(e.key) + '" aria-pressed="' + (e.favorite ? 'true' : 'false') + '">' + (e.favorite ? '★ Favorited' : '☆ Favorite') + '</button>' +
+        '<select class="swa-select swa-status-select" data-status="' + esc(e.key) + '"><option value="unread">Unread</option><option value="reading">Reading</option><option value="read">Read</option><option value="important">Important</option></select></div></article>'
+      ).join("") : '<div class="swa-empty">' + (base.length ? 'No papers match this search and these filters.' :
+        (favoritesOnly ? 'No favorites yet. Select ☆ Favorite on a search result to save it here.' :
+          'Your library is empty. Save a paper from its details or add it to Favorites.')) + '</div>');
+    const statusFilter = $("#swaLibStatusFilter", panel), tagFilter = $("#swaLibTagFilter", panel);
+    const sortFilter = $("#swaLibSort", panel), favoriteFilter = $("#swaLibFavoriteFilter", panel);
     if (statusFilter) statusFilter.value = libraryView.status;
     if (tagFilter) tagFilter.value = libraryView.tag;
     if (sortFilter) sortFilter.value = libraryView.sort;
+    if (favoriteFilter) favoriteFilter.value = favoritesOnly ? "all" : libraryView.favorite;
     items.forEach(e => {
       const status = $('[data-status="' + CSS.escape(e.key) + '"]', panel);
       if (status) status.value = getLibraryStatus(e);
