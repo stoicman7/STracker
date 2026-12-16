@@ -24,7 +24,8 @@
   const keyOf = p => doiOf(p) ? "doi:" + doiOf(p).toLowerCase() : p && p.pmid ? "pmid:" + p.pmid : p && p.id || "title:" + norm(p && p.title) + "|" + String(dateOf(p)).slice(0,4);
   const fresh = () => ({schemaVersion:VERSION,library:[],collections:[{id:"inbox",name:"Inbox"}],reviews:[],history:[],preferences:{autoCheckMinutes:0,lastAutoCheck:0,nextTracker:0,notifications:false}});
   let data = fresh(), activeTab = null, activeReview = null, searchResults = [], searchOrder = [], diagnostics = [];
-  const libraryView = {status:"all",tag:"all",sort:"published-newest"};
+  const libraryView = {status:"all",tag:"all",sort:"published-newest",favorite:"all"};
+  let libraryFiltersOpen = false;
 
   function toast(msg) {
     let el = $("#swaToast");
