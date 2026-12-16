@@ -180,12 +180,6 @@
       '<button class="swa-btn" type="button" data-action="new-project-from-paper">Create a new project</button>';
     modal.hidden=false;
   }
-  function renderSidebarProjects(){
-    const host=$("#swaProjectLinks");if(!host)return;
-    host.innerHTML=data.projects.length?data.projects.map(project=>
-      '<button class="swa-side-link swa-side-project-link'+(activeTab==="project"&&activeProject===project.id?' active':'')+'" type="button" data-project-id="'+esc(project.id)+'"><span class="swa-project-name">'+esc(project.name)+'</span><span class="swa-side-count">'+(project.paperKeys||[]).length+'</span></button>'
-    ).join(""):'<div class="swa-side-empty">No projects yet</div>';
-  }
   function renderProjects(panel){
     panel.innerHTML='<div class="swa-line"><strong>'+data.projects.length+' projects</strong><button class="swa-btn primary" data-action="new-project">New project</button></div>'+
       (data.projects.length?data.projects.map(project=>'<article class="swa-item"><div class="swa-line"><div><h3>'+esc(project.name)+'</h3><p>'+(project.paperKeys||[]).length+' papers · Created '+esc(new Date(project.createdAt||Date.now()).toLocaleDateString())+'</p></div><span class="swa-pill">Project</span></div><div class="swa-actions"><button class="swa-btn primary" data-project-id="'+esc(project.id)+'">Open project</button></div></article>').join(""):'<div class="swa-empty">Create a project to group papers around a topic, question or research task.</div>');
@@ -293,7 +287,7 @@
     const sidebar=document.createElement("aside");
     sidebar.id="swaSidebar";
     sidebar.setAttribute("aria-label","Main navigation");
-    sidebar.innerHTML='<div class="swa-side-brand"><span class="swa-brand-mark">S</span><div><strong>STracker</strong><small>RESEARCH DESK</small></div></div><nav class="swa-side-nav" aria-label="Sections"><div class="swa-side-label">Discovery</div><button class="swa-side-link" type="button" data-scroll="#searchInput">Search papers</button><button class="swa-side-link" type="button" data-scroll="#advancedTrackButton">Track a topic</button><button class="swa-side-link" type="button" data-scroll="#results">Search results</button><div class="swa-side-divider"></div><div class="swa-side-label">Your workspace</div><button class="swa-side-link" type="button" data-scroll="#trackedTopics">Tracked topics <span class="swa-side-count" data-count="tracked">0</span></button><button class="swa-side-link" type="button" data-tab="library">My Library <span class="swa-side-count" data-count="library">0</span></button><button class="swa-side-link" type="button" data-tab="projects">Projects <span class="swa-side-count" data-count="projects">0</span></button><div id="swaProjectLinks" class="swa-project-side-list"></div><button class="swa-side-link" type="button" data-action="new-project">+ New project</button><button class="swa-side-link" type="button" data-tab="reviews">Literature Reviews <span class="swa-side-count" data-count="reviews">0</span></button><button class="swa-side-link" type="button" data-tab="history">Search History <span class="swa-side-count" data-count="history">0</span></button><div class="swa-side-divider"></div><div class="swa-side-label">Analysis & settings</div><button class="swa-side-link" type="button" data-tab="analytics">Analytics</button><button class="swa-side-link" type="button" data-tab="sources">Source Diagnostics</button></nav><div class="swa-side-footer"><button class="swa-side-link" type="button" data-tab="settings">Settings & Backup</button></div>';
+    sidebar.innerHTML='<div class="swa-side-brand"><span class="swa-brand-mark">S</span><div><strong>STracker</strong><small>RESEARCH DESK</small></div></div><nav class="swa-side-nav" aria-label="Sections"><div class="swa-side-label">Discovery</div><button class="swa-side-link" type="button" data-scroll="#searchInput">Search papers</button><button class="swa-side-link" type="button" data-scroll="#advancedTrackButton">Track a topic</button><button class="swa-side-link" type="button" data-scroll="#results">Search results</button><div class="swa-side-divider"></div><div class="swa-side-label">Your workspace</div><button class="swa-side-link" type="button" data-scroll="#trackedTopics">Tracked topics <span class="swa-side-count" data-count="tracked">0</span></button><button class="swa-side-link" type="button" data-tab="library">My Library <span class="swa-side-count" data-count="library">0</span></button><button class="swa-side-link" type="button" data-tab="projects">Projects <span class="swa-side-count" data-count="projects">0</span></button><button class="swa-side-link" type="button" data-tab="reviews">Literature Reviews <span class="swa-side-count" data-count="reviews">0</span></button><button class="swa-side-link" type="button" data-tab="history">Search History <span class="swa-side-count" data-count="history">0</span></button><div class="swa-side-divider"></div><div class="swa-side-label">Analysis & settings</div><button class="swa-side-link" type="button" data-tab="analytics">Analytics</button><button class="swa-side-link" type="button" data-tab="sources">Source Diagnostics</button></nav><div class="swa-side-footer"><button class="swa-side-link" type="button" data-tab="settings">Settings & Backup</button></div>';
     document.body.appendChild(sidebar);
     const backdrop=document.createElement("div"); backdrop.id="swaSidebarBackdrop"; backdrop.className="swa-sidebar-backdrop"; document.body.appendChild(backdrop);
     const menu=document.createElement("button"); menu.type="button"; menu.className="swa-menu-toggle"; menu.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Menu</span>'; menu.setAttribute("aria-label","Open navigation"); menu.setAttribute("aria-expanded","false"); const header=$("header"); if(header)header.insertAdjacentElement("afterbegin",menu); else document.body.appendChild(menu);
@@ -322,8 +316,7 @@
   function updateSidebarCounts() {
     const counts={tracked:document.querySelectorAll("#trackedTopics .tracker-card").length,library:data.library.length,projects:data.projects.length,reviews:data.reviews.length,history:data.history.length};
     Object.keys(counts).forEach(key=>{const el=$('[data-count="'+key+'"]');if(el)el.textContent=String(counts[key]);});
-    renderSidebarProjects();
-    $$("#swaSidebar [data-tab]").forEach(button=>button.classList.toggle("active",button.dataset.tab===activeTab&&activeTab!=="project"));
+    $("#swaSidebar [data-tab]").forEach(button=>button.classList.toggle("active",button.dataset.tab===activeTab||(activeTab==="project"&&button.dataset.tab==="projects")));
   }
   function setTab(t) {
     activeTab=t; activeReview=null; activeProject=null;
@@ -1300,7 +1293,7 @@
       }
       else if(a==="storage-info"){const kb=(new Blob([JSON.stringify(data)]).size/1024).toFixed(1);alert("Approximate workspace size: "+kb+" KB\nPapers: "+data.library.length+"\nProjects: "+data.projects.length+"\nReviews: "+data.reviews.length+"\nSearches: "+data.history.length);}
       else if(a==="close")$("#swaModal").hidden=true;
-      else if(a==="close-workspace"){activeTab=null;activeProject=null;const section=$("#researchWorkbench");if(section)section.hidden=true;$("#swaSidebar [data-tab]").forEach(x=>x.classList.remove("active"));renderSidebarProjects();}
+      else if(a==="close-workspace"){activeTab=null;activeProject=null;const section=$("#researchWorkbench");if(section)section.hidden=true;$("#swaSidebar [data-tab]").forEach(x=>x.classList.remove("active"));}
     });
     root.addEventListener("input",ev=>{
       if(ev.target.id==="swaLibSearch"){window.swaLibraryQuery=ev.target.value;const pos=ev.target.selectionStart;renderLibrary($("#swaPanel"),activeTab==="favorites");const f=$("#swaLibSearch");f.focus();f.setSelectionRange(pos,pos);}
