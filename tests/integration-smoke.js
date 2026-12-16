@@ -1095,7 +1095,7 @@ const statusEnd = workbench.indexOf("  function paperTagChips(tags) {", statusSt
 const getLibraryStatus = vm.runInNewContext("(" + workbench.slice(statusStart, statusEnd).trim() + ")", {});
 assert.equal(getLibraryStatus({important:true}), "important", "Older Library records with the important flag must retain that status.");
 assert.equal(getLibraryStatus({status:"read"}), "read");
-assert.ok(workbench.includes("paperTagsMarkup(e.tags)"), "Library and Favorites cards must display saved tag chips.");
+assert.ok(workbench.includes("paperLabelsMarkup(getLibraryStatus(e), e.tags)"), "Library and Favorites cards must show tags beside reading status.");
 assert.ok(workbench.includes("syncPaperCardTags(card, entry)"), "Search result cards must display the matching saved paper tags.");
 assert.ok(workbench.includes('id="swaLibStatusFilter"') && workbench.includes('id="swaLibTagFilter"'), "The Library must filter by reading status and paper tag.");
 assert.ok(workbench.includes('option value="published-newest"') && workbench.includes('option value="published-oldest"'), "The Library must sort publication dates in both directions.");
@@ -1140,3 +1140,32 @@ assert.deepEqual(
   ["Newer paper","Older paper","Undated paper"],
   "Tag ordering must sort labels alphabetically and keep untagged papers last."
 );
+
+
+// Stable tag colors and suggestions should be consistent for the same tag.
+const tagColorStart = workbench.indexOf("  function tagColorIndex(tag) {");
+const tagColorEnd = workbench.indexOf("  function paperTagChips(tags) {", tagColorStart);
+assert.ok(tagColorStart >= 0 && tagColorEnd > tagColorStart, "Could not isolate stable tag color helper.");
+const tagColorIndex = vm.runInNewContext("(" + workbench.slice(tagColorStart, tagColorEnd).trim() + ")", {});
+assert.equal(tagColorIndex("Sepsis"), tagColorIndex("sepsis"), "Tag color must not depend on letter case.");
+const suggestionStart = workbench.indexOf("  function levenshteinDistance(a,b) {");
+const suggestionEnd = workbench.indexOf("  function knownTagNames()", suggestionStart);
+assert.ok(suggestionStart >= 0 && suggestionEnd > suggestionStart, "Could not isolate tag suggestion helpers.");
+const tagHelpers = vm.runInNewContext(
+  "(function(){" + workbench.slice(suggestionStart, suggestionEnd) + ";return rankTagSuggestions;})()",
+  {}
+);
+assert.equal(tagHelpers(["sepsis", "septic arthritis", "serum"], "sep")[0], "sepsis",
+  "Typing a tag prefix such as sep should suggest the existing sepsis tag first.");
+assert.ok(workbench.includes('data-action="toggle-library-filters"') && workbench.includes('id="swaLibFavoriteFilter"'),
+  "Library filters should be hidden behind one control and include favorite state.");
+assert.ok(workbench.includes('for="swaLibSort">Order by</label>'),
+  "The sorting control should use the more appropriate Order by label.");
+assert.ok(workbench.includes('data-tab="projects"') && workbench.includes('id="swaProjectLinks"') &&
+  workbench.includes("function createProject(paper)") && workbench.includes("function renderProject(panel,project)"),
+  "Named Projects should be available from the sidebar and support their own paper lists.");
+assert.ok(workbench.includes('data-action="add-to-project"') && workbench.includes('data-action="remove-project-paper"'),
+  "Papers should be addable to and removable from named projects.");
+assert.ok(workbench.includes('data.projects=merge(data.projects,incoming.projects||[],"id")') &&
+  workbench.includes('["library","collections","projects","reviews","history"]'),
+  "Project data should survive backup merge and restore.");
