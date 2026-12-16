@@ -1078,3 +1078,65 @@ async function testEuropePmcTimeoutFallback() {
 testEuropePmcTimeoutFallback()
   .then(()=>console.log("Europe PMC timeout fallback checks passed."))
   .catch(error=>{console.error(error);process.exitCode=1;});
+
+
+// Library tags must be normalized once and shown on both Library and search-result cards.
+const libraryTagStart = workbench.indexOf("  function normalizeLibraryTags(tags) {");
+const libraryTagEnd = workbench.indexOf("  function paperTagChips(tags) {", libraryTagStart);
+assert.ok(libraryTagStart >= 0 && libraryTagEnd > libraryTagStart, "Could not isolate Library tag normalization.");
+const normalizeLibraryTags = vm.runInNewContext("(" + workbench.slice(libraryTagStart, libraryTagEnd).trim() + ")", {});
+assert.deepEqual(
+  Array.from(normalizeLibraryTags(["  RCT  ", "rct", "Dose   response", "", null])),
+  ["RCT", "Dose response"],
+  "Paper tags should be trimmed, whitespace-normalized and deduplicated without changing the first label."
+);
+const statusStart = workbench.indexOf("  function getLibraryStatus(entry) {");
+const statusEnd = workbench.indexOf("  function paperTagChips(tags) {", statusStart);
+const getLibraryStatus = vm.runInNewContext("(" + workbench.slice(statusStart, statusEnd).trim() + ")", {});
+assert.equal(getLibraryStatus({important:true}), "important", "Older Library records with the important flag must retain that status.");
+assert.equal(getLibraryStatus({status:"read"}), "read");
+assert.ok(workbench.includes("paperTagsMarkup(e.tags)"), "Library and Favorites cards must display saved tag chips.");
+assert.ok(workbench.includes("syncPaperCardTags(card, entry)"), "Search result cards must display the matching saved paper tags.");
+assert.ok(workbench.includes('id="swaLibStatusFilter"') && workbench.includes('id="swaLibTagFilter"'), "The Library must filter by reading status and paper tag.");
+assert.ok(workbench.includes('option value="published-newest"') && workbench.includes('option value="published-oldest"'), "The Library must sort publication dates in both directions.");
+assert.ok(workbench.includes('option value="added-newest"') && workbench.includes('option value="added-oldest"'), "The Library must also sort by when a paper was saved.");
+assert.ok(workbench.includes('option value="status"') && workbench.includes('option value="tag"'), "The Library must offer status and tag ordering.");
+assert.ok(workbench.includes('e.tags=normalizeLibraryTags($("#swaTags").value.split(","))') && workbench.includes("decorate();if(activeTab==="), "Saving tags in Paper Details must refresh tagged cards immediately.");
+
+// Exercise Library sorting with date, status and tag fixtures.
+const librarySortStart = workbench.indexOf("  function publicationTimestamp(p) {");
+const librarySortEnd = workbench.indexOf("  function sortResults(mode)", librarySortStart);
+assert.ok(librarySortStart >= 0 && librarySortEnd > librarySortStart, "Could not isolate Library sorting helpers.");
+const sortLibraryItems = vm.runInNewContext(
+  "(function(){" + workbench.slice(librarySortStart, librarySortEnd) + ";return sortLibraryItems;})()",
+  {
+    dateOf: paper => paper && paper.publication_date || "",
+    normalizeLibraryTags,
+    getLibraryStatus
+  }
+);
+const libraryFixtures = [
+  {paper:{title:"Older paper",publication_date:"2020-02-01"},status:"read",tags:["B"],savedAt:"2026-01-01T00:00:00Z"},
+  {paper:{title:"Newer paper",publication_date:"2025-02-01"},status:"unread",tags:["A"],savedAt:"2026-02-01T00:00:00Z"},
+  {paper:{title:"Undated paper"},status:"reading",tags:[],savedAt:"2026-03-01T00:00:00Z"}
+];
+assert.deepEqual(
+  Array.from(sortLibraryItems(libraryFixtures.slice(),"published-newest"), entry => entry.paper.title),
+  ["Newer paper","Older paper","Undated paper"],
+  "Newest publication dates must come first and undated records must remain visible at the end."
+);
+assert.deepEqual(
+  Array.from(sortLibraryItems(libraryFixtures.slice(),"published-oldest"), entry => entry.paper.title),
+  ["Older paper","Newer paper","Undated paper"],
+  "Oldest publication dates must come first without dropping undated records."
+);
+assert.deepEqual(
+  Array.from(sortLibraryItems(libraryFixtures.slice(),"status"), entry => entry.status),
+  ["unread","reading","read"],
+  "Status ordering must group unread, reading and read papers consistently."
+);
+assert.deepEqual(
+  Array.from(sortLibraryItems(libraryFixtures.slice(),"tag"), entry => entry.paper.title),
+  ["Newer paper","Older paper","Undated paper"],
+  "Tag ordering must sort labels alphabetically and keep untagged papers last."
+);
