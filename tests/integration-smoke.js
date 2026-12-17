@@ -1301,8 +1301,9 @@ assert.equal(sidebarButtons[0].active,true,
   "The Projects sidebar entry must become active when the Projects workspace opens.");
 assert.equal(sidebarButtons[1].active,false,
   "Opening Projects must not activate the Library entry.");
-assert.ok(workbench.includes('data-action="add-to-project"') && workbench.includes('data-action="remove-project-paper"'),
-  "Papers should be addable to and removable from named projects.");
+assert.ok(workbench.includes('paperActionIcon("add-to-project"') &&
+  workbench.includes('savedPaperActionsMarkup(entry,"remove-project-paper",project.id)'),
+  "Project paper rows must expose Add to Project and scoped Remove icon actions.");
 
 const projectViewStart = workbench.indexOf("  function renderProject(panel,project){");
 const projectViewEnd = workbench.indexOf("  function addCurrentResultsToProject", projectViewStart);
@@ -1528,7 +1529,7 @@ const reviewSource=workbench.slice(reviewStart,reviewEnd);
 assert.ok(reviewSource.includes('savedPaperActionsMarkup(libraryEntry(x.key)') &&
   !reviewSource.includes("Paper details</button>"),
   "Literature Review paper rows must use compact icon actions.");
-assert.ok(workbench.includes('data-action="search-notes"') &&
+assert.ok(workbench.includes('paperActionIcon("search-notes"') &&
   workbench.includes('notesAndTags(paper)'),
   "Notes & Tags must be available from Search as well as saved paper views.");
 
