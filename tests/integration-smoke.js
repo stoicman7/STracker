@@ -694,8 +694,8 @@ for (const token of [
 for (const token of ["paper-abstract", "paper-identifiers", "Indexed in", "Cited by", "relatedTitleGroup"]) {
   assert.ok(!resultCard.includes(token), "Search-result cards must not display " + token + ".");
 }
-for (const token of ['data-action="toggle-favorite"', 'data-action="details"', 'data-action="review-paper"']) {
-  assert.ok(workbench.includes(token), "Search results must retain the action " + token + ".");
+for (const token of ['paperActionIcon("toggle-favorite"', 'paperActionIcon("details"', 'paperActionIcon("review-paper"']) {
+  assert.ok(workbench.includes(token), "Search results must retain the icon action " + token + ".");
 }
 
 const displayStart = app.indexOf("  function displayResults(");
