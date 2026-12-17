@@ -1261,6 +1261,26 @@ assert.equal(sidebarButtons[1].active,false,
   "Opening Projects must not activate the Library entry.");
 assert.ok(workbench.includes('data-action="add-to-project"') && workbench.includes('data-action="remove-project-paper"'),
   "Papers should be addable to and removable from named projects.");
+
+const projectViewStart = workbench.indexOf("  function renderProject(panel,project){");
+const projectViewEnd = workbench.indexOf("  function addCurrentResultsToProject", projectViewStart);
+assert.ok(projectViewStart >= 0 && projectViewEnd > projectViewStart,
+  "Could not isolate the individual project view.");
+const projectViewSource = workbench.slice(projectViewStart, projectViewEnd);
+assert.ok(projectViewSource.includes('data-action="back-to-projects">← Back to Projects</button>'),
+  "An opened project must provide a visible way back to the Projects overview.");
+
+const projectBackAction = workbench.indexOf('else if(a==="back-to-projects")');
+const projectBackActionEnd = workbench.indexOf("else if(a===", projectBackAction + 1);
+assert.ok(projectBackAction >= 0 && projectBackActionEnd > projectBackAction,
+  "The Back to Projects action must be handled by the workbench click delegate.");
+const projectBackHandler = workbench.slice(projectBackAction, projectBackActionEnd);
+assert.ok(projectBackHandler.includes('activeProject=null') &&
+  projectBackHandler.includes('activeTab="projects"') &&
+  projectBackHandler.includes("render()") &&
+  projectBackHandler.includes('$("#researchWorkbench")'),
+  "Back to Projects must clear the selected project and restore the Projects overview in the same workspace.");
+
 assert.ok(workbench.includes('data.projects=merge(data.projects,incoming.projects||[],"id")') &&
   workbench.includes('["library","collections","projects","reviews","history"]'),
   "Project data should survive backup merge and restore.");
