@@ -10,7 +10,7 @@ assert.ok(html.includes('<script src="app.js?v='), "The app script must use a ca
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
 assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="workbench.js?v='), "The app must load before the workbench.");
 
-assert.ok(html.includes('workbench.js?v=library-card-controls-refine-20261217'),
+assert.ok(html.includes('workbench.js?v=library-details-notes-status-icons-20261217'),
   "The workbench script URL must change after the Library card redesign so browsers do not reuse a cached script.");
 
 const navAuditMarkupStart = workbench.indexOf("sidebar.innerHTML='");
@@ -1141,13 +1141,57 @@ const statusEnd = workbench.indexOf("  function levenshteinDistance(a,b) {", sta
 const getLibraryStatus = vm.runInNewContext("(" + workbench.slice(statusStart, statusEnd).trim() + ")", {});
 assert.equal(getLibraryStatus({important:true}), "important", "Older Library records with the important flag must retain that status.");
 assert.equal(getLibraryStatus({status:"read"}), "read");
-assert.ok(workbench.includes("libraryCardTagsMarkup(e.tags)") && workbench.includes("swa-library-card-tags"), "Library and Favorites cards must show a compact tag summary beneath the paper citation.");
+assert.ok(workbench.includes("libraryCardTagsMarkup(e.tags, !favoritesOnly)") && workbench.includes("swa-library-card-tags--families"), "My Library cards must show family-colored tags in a separate top row.");
 assert.ok(workbench.includes("syncPaperCardTags(card, entry)"), "Search result cards must display the matching saved paper tags.");
 assert.ok(workbench.includes('id="swaLibStatusFilter"') && workbench.includes('id="swaLibTagFilter"'), "The Library must filter by reading status and paper tag.");
 assert.ok(workbench.includes('option value="published-newest"') && workbench.includes('option value="published-oldest"'), "The Library must sort publication dates in both directions.");
 assert.ok(workbench.includes('option value="added-newest"') && workbench.includes('option value="added-oldest"'), "The Library must also sort by when a paper was saved.");
 assert.ok(workbench.includes('option value="status-az"') && workbench.includes('option value="status-za"') && workbench.includes('option value="tag"'), "The Library must offer reading-status ordering in both alphabetical directions.");
-assert.ok(workbench.includes('e.tags=normalizeLibraryTags($("#swaTags").value.split(","))') && workbench.includes("decorate();if(activeTab==="), "Saving tags in Paper Details must refresh tagged cards immediately.");
+assert.ok(workbench.includes('e.tags=normalizeLibraryTags($("#swaTags").value.split(","))') && workbench.includes("function notesAndTags(p)") && workbench.includes("data-action=\"save-note\""), "Notes and tags must have a dedicated editor and remain saveable.");
+
+
+// My Library has separate publication, Details and Notes & Tags entry points.
+const myLibraryStart = workbench.indexOf("  function renderLibrary(panel, favoritesOnly) {");
+const myLibraryEnd = workbench.indexOf("  function renderReviews(panel) {", myLibraryStart);
+assert.ok(myLibraryStart >= 0 && myLibraryEnd > myLibraryStart, "Could not isolate Library rendering.");
+const myLibraryMarkup = workbench.slice(myLibraryStart, myLibraryEnd);
+assert.ok(myLibraryMarkup.includes("swa-library-publication-link") && myLibraryMarkup.includes("publicationUrlOf(e.paper)"), "My Library cards must expose the publication link.");
+assert.ok(myLibraryMarkup.includes("data-tooltip=\\"Details\\"") && myLibraryMarkup.includes("data-action=\\"detail-key\\""), "My Library must use an icon-only Details action.");
+assert.ok(myLibraryMarkup.includes("libraryStatusControlMarkup(e)") && !myLibraryMarkup.includes("data-status=\\"' + esc(e.key)"), "My Library reading status must use an icon control, not the visible select.");
+assert.ok(myLibraryMarkup.includes("data-action=\\"tag\\"") && myLibraryMarkup.includes("Notes &amp; Tags"), "The tag icon must open the independent Notes & Tags view.");
+assert.ok(myLibraryMarkup.indexOf("libraryCardTagsMarkup(e.tags, !favoritesOnly)") < myLibraryMarkup.indexOf("title + citationMeta"), "Tags must render before the title and citation in My Library.");
+
+const detailsStart = workbench.indexOf("  function details(p) {");
+const notesStart = workbench.indexOf("  function notesAndTags(p) {", detailsStart);
+const findPaperStart = workbench.indexOf("  function findPaper(key) {", notesStart);
+assert.ok(detailsStart >= 0 && notesStart > detailsStart && findPaperStart > notesStart, "Details and Notes & Tags must be separate functions.");
+const detailsViewSource = workbench.slice(detailsStart, notesStart);
+const notesViewSource = workbench.slice(notesStart, findPaperStart);
+for (const action of ['data-tooltip="Citations"', 'data-tooltip="References"', 'data-tooltip="Copy citation"']) {
+  assert.ok(detailsViewSource.includes(action), "Details must contain the three icon actions: " + action);
+}
+assert.ok(!detailsViewSource.includes("swaNote") && !detailsViewSource.includes("swaTags") && !detailsViewSource.includes("save-detail") && !detailsViewSource.includes("Open publication"), "The Details view must not contain notes, tags, Save to Library or Open publication.");
+assert.ok(notesViewSource.includes('id="swaNote"') && notesViewSource.includes('id="swaTags"') && notesViewSource.includes('data-action="save-note"'), "Notes & Tags must own the personal note and tag editor.");
+assert.ok(!notesViewSource.includes("swaCitationGraph") && !notesViewSource.includes("show-citation-graph"), "Notes & Tags must not contain scientific citation controls.");
+assert.ok(workbench.includes('else if(a==="tag")notesAndTags(findPaper(key))'), "The tag icon must route to Notes & Tags.");
+assert.ok(workbench.includes('else if(a==="detail-key")details(findPaper(key))'), "The Details icon must route to scientific details.");
+assert.ok(app.includes("View publication"), "Search-result cards must retain their existing View publication link.");
+
+const familyInfoStart = workbench.indexOf("  function tagFamilyInfo(tag) {");
+const familyColorStart = workbench.indexOf("  function tagFamilyColorIndex(family) {", familyInfoStart);
+const familyInfoEnd = workbench.indexOf("  function libraryCardTagsMarkup(tags,familyColors) {", familyColorStart);
+assert.ok(familyInfoStart >= 0 && familyColorStart > familyInfoStart && familyInfoEnd > familyColorStart, "Could not isolate tag-family helpers.");
+const tagFamilyInfo = vm.runInNewContext("(" + workbench.slice(familyInfoStart, familyColorStart).trim() + ")", {});
+const tagFamilyColorIndex = vm.runInNewContext("(" + workbench.slice(familyColorStart, familyInfoEnd).trim() + ")", {});
+assert.equal(tagFamilyInfo("Topic: dairy").family, "topic");
+assert.equal(tagFamilyInfo("Topic: nutrition").family, "topic");
+assert.equal(tagFamilyInfo("dairy"), null, "Tags without an explicit family must remain unclassified.");
+assert.equal(tagFamilyColorIndex(tagFamilyInfo("Topic: dairy").family), tagFamilyColorIndex(tagFamilyInfo("Topic: nutrition").family), "Tags sharing a family prefix must share the same color.");
+
+for (const status of ["unread","reading","read","important"]) {
+  assert.ok(workbench.includes('data-status-value="'+status+'"'), "The icon status menu must preserve the " + status + " option.");
+}
+assert.ok(workbench.includes('data-action="set-status"') && workbench.includes("entry.important=nextStatus==="), "Selecting a status icon-menu item must persist the correct reading status.");
 
 // Exercise Library sorting with date, status and tag fixtures.
 const librarySortStart = workbench.indexOf("  function publicationTimestamp(p) {");
