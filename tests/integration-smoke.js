@@ -10,7 +10,7 @@ assert.ok(html.includes('<script src="app.js?v='), "The app script must use a ca
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
 assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="workbench.js?v='), "The app must load before the workbench.");
 
-assert.ok(html.includes('workbench.js?v=reading-glasses-lucide-tag-status-label-icons-20261217-r3'),
+assert.ok(html.includes('workbench.js?v=reading-glasses-rounded-outline-tag-status-label-icons-20261217-r4'),
   "The workbench script URL must change after the reading-status and paper-icon refinement.");
 
 const navAuditMarkupStart = workbench.indexOf("sidebar.innerHTML='");
@@ -1165,7 +1165,7 @@ assert.ok(myLibraryMarkup.includes("libraryStatusControlMarkup(e)"), "My Library
 assert.ok(myLibraryMarkup.includes('data-action="tag"') &&
   myLibraryMarkup.includes('data-tooltip="Notes & Tags"') &&
   myLibraryMarkup.includes('uiIconMarkup("tag")'),
-  "The Lucide tag icon must open the independent Notes & Tags view.");
+  "The outlined Font Awesome-style tag icon must open the independent Notes & Tags view.");
 assert.ok(myLibraryMarkup.indexOf("libraryCardTagsMarkup(e.tags, !favoritesOnly)") < myLibraryMarkup.indexOf("title + citationMeta"), "Tags must render before the title and citation in My Library.");
 
 const detailsStart = workbench.indexOf("  function details(p) {");
@@ -1205,11 +1205,12 @@ assert.ok(statusIconSource.includes('reading:\'<circle cx="6.3"') &&
 const sharedIconStart=workbench.indexOf("  function uiIconMarkup(name){");
 const sharedIconEnd=workbench.indexOf("  function paperActionIcon",sharedIconStart);
 const sharedIconSource=workbench.slice(sharedIconStart,sharedIconEnd);
-assert.ok(sharedIconSource.includes('tag:\'<path d="M12.586 2.586a2 2 0 0 0-2.828 0L2.586 9.757a2 2 0 0 0 0 2.828l8.829 8.829a2 2 0 0 0 2.828 0l7.172-7.172a2 2 0 0 0 0-2.828z"/><circle cx="7.5" cy="7.5" r=".5"/>'),
-  "The Notes & Tags icon must use the Lucide tag outline with a circular hole.");
+assert.ok(sharedIconSource.includes('tag:\'<path d="M0 3C0 1.343 1.343 0 3 0h7.847') &&
+  sharedIconSource.includes('fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" transform="translate(1 1) scale(.9167)"'),
+  "The Notes & Tags icon must use a tilted, hollow, softly rounded price-tag outline.");
 assert.ok(workbench.includes('paperActionIcon("tag","Notes & Tags","tag"') &&
   workbench.includes('paperActionIcon("search-notes","Notes & Tags","tag"'),
-  "All Notes & Tags entry points must use the Lucide tag icon.");
+  "All Notes & Tags entry points must use the outlined price-tag icon.");
 assert.ok(workbench.includes('data-action="set-status"') && workbench.includes("entry.important=nextStatus==="), "Selecting a status icon-menu item must persist the correct reading status.");
 
 // Exercise Library sorting with date, status and tag fixtures.
