@@ -203,7 +203,7 @@
   function tagSuggestions(value){return rankTagSuggestions(knownTagNames(),value);}
   function tagColorIndex(tag){
     const info=tagFamilyInfo(tag);
-    const label=String(info?info.label:tag||"").toLocaleLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+    const label=String(info?info.family+" "+info.label:tag||"").toLocaleLowerCase().replace(/[^a-z0-9]+/g," ").trim();
     const semantic=[
       {index:0,pattern:/\bsepsis\b|\bseptic\b|\binfection(s)?\b|\binfectious\b|\bpathogen(s)?\b|\bbacterial\b/},
       {index:1,pattern:/\bdiabet(es|ic|ics)?\b|\binsulin\b|\bglycemic\b|\bglycaemic\b|\bhyperglycemia\b/},
