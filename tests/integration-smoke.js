@@ -1157,8 +1157,15 @@ assert.ok(myLibraryStart >= 0 && myLibraryEnd > myLibraryStart, "Could not isola
 const myLibraryMarkup = workbench.slice(myLibraryStart, myLibraryEnd);
 assert.ok(myLibraryMarkup.includes("swa-library-publication-link") && myLibraryMarkup.includes("publicationUrlOf(e.paper)"), "My Library cards must expose the publication link.");
 assert.ok(myLibraryMarkup.includes('data-tooltip="Details"') && myLibraryMarkup.includes('data-action="detail-key"'), "My Library must use an icon-only Details action.");
+assert.ok(myLibraryMarkup.includes("const readingStatusTag") &&
+  myLibraryMarkup.includes("const libraryCardHeaderLabels") &&
+  myLibraryMarkup.includes("libraryCardHeaderLabels + date"),
+  "My Library cards must automatically show the reading-status badge with tags and the publication date at the top right.");
 assert.ok(myLibraryMarkup.includes("libraryStatusControlMarkup(e)"), "My Library reading status must use an icon control.");
-assert.ok(myLibraryMarkup.includes('data-action="tag"') && myLibraryMarkup.includes('data-tooltip="Notes & Tags"'), "The tag icon must open the independent Notes & Tags view.");
+assert.ok(myLibraryMarkup.includes('data-action="tag"') &&
+  myLibraryMarkup.includes('data-tooltip="Notes & Tags"') &&
+  myLibraryMarkup.includes('uiIconMarkup("tag")'),
+  "The triangular tag icon must open the independent Notes & Tags view.");
 assert.ok(myLibraryMarkup.indexOf("libraryCardTagsMarkup(e.tags, !favoritesOnly)") < myLibraryMarkup.indexOf("title + citationMeta"), "Tags must render before the title and citation in My Library.");
 
 const detailsStart = workbench.indexOf("  function details(p) {");
@@ -1189,6 +1196,20 @@ assert.equal(tagFamilyInfo("dairy"), null, "Tags without an explicit family must
 assert.equal(tagFamilyColorIndex(tagFamilyInfo("Topic: dairy").family), tagFamilyColorIndex(tagFamilyInfo("Topic: nutrition").family), "Tags sharing a family prefix must share the same color.");
 
 assert.ok(workbench.includes('const options=["unread","reading","read","important"]'), "The icon status menu must preserve all four reading-status options.");
+const statusIconStart=workbench.indexOf("  function statusIconMarkup(status){");
+const statusIconEnd=workbench.indexOf("  function uiIconMarkup(name){",statusIconStart);
+const statusIconSource=workbench.slice(statusIconStart,statusIconEnd);
+assert.ok(statusIconSource.includes('reading:\'<circle cx="6.3"') &&
+  statusIconSource.includes('important:\'<path d="M12 21s7-4.4'),
+  "Reading must use the glasses icon and Important must use the pin icon.");
+const sharedIconStart=workbench.indexOf("  function uiIconMarkup(name){");
+const sharedIconEnd=workbench.indexOf("  function paperActionIcon",sharedIconStart);
+const sharedIconSource=workbench.slice(sharedIconStart,sharedIconEnd);
+assert.ok(sharedIconSource.includes('tag:\'<path d="M12 3.5 21 20H3z"/>'),
+  "The Notes & Tags icon must be triangular.");
+assert.ok(workbench.includes('paperActionIcon("tag","Notes & Tags","tag"') &&
+  workbench.includes('paperActionIcon("search-notes","Notes & Tags","tag"'),
+  "All Notes & Tags entry points must use the triangular icon.");
 assert.ok(workbench.includes('data-action="set-status"') && workbench.includes("entry.important=nextStatus==="), "Selecting a status icon-menu item must persist the correct reading status.");
 
 // Exercise Library sorting with date, status and tag fixtures.
@@ -1392,9 +1413,11 @@ assert.ok(!libraryCardTagMarkupTest(["Dairy"],true).includes("swa-tag-color-neut
 
 assert.ok(workbench.includes("height:32px;min-height:32px") &&
   workbench.includes("min-width:112px;max-width:132px") &&
-  workbench.includes("width:32px;min-width:32px;height:32px;min-height:32px") &&
+  workbench.includes(".swa-action-icon{flex-basis:34px;width:34px;min-width:34px;height:34px;min-height:34px}") &&
+  workbench.includes(".swa-action-icon svg{width:17px;height:17px}") &&
+  workbench.includes(".swa-library-entry .swa-library-icon-btn,.swa-my-library-entry .swa-library-icon-btn{flex-basis:34px;width:34px;min-width:34px;height:34px;min-height:34px}") &&
   workbench.includes("@media(max-width:650px){.swa-library-entry"),
-  "All Library actions, including the trash hit area, must share a 32px control height and wrap on small screens.");
+  "Paper action icons should be slightly larger and remain responsive.");
 assert.ok(workbench.includes("swa-tag-color-0{background:#e5efff") &&
   workbench.includes("swa-tag-color-1{background:#ffebeb") &&
   workbench.includes("tagColorIndex(tag)"),
@@ -1512,6 +1535,11 @@ const searchSource=workbench.slice(searchStart,searchEnd);
   assert.ok(searchSource.includes('paperActionIcon("'+action+'"'),
     "Search results must use an icon for "+action+".");
 });
+assert.ok(searchSource.includes('paperActionIcon("save-paper",isSaved?"Saved to My Library":"Save to My Library"') &&
+  searchSource.includes('isSaved?"is-saved":""') &&
+  searchSource.includes('saveButton.classList.toggle("is-saved",isSaved)') &&
+  workbench.includes(".swa-action-icon.is-saved{background:#e5f5eb"),
+  "The Save to My Library icon must visibly change to green after saving.");
 assert.ok(workbench.includes("function openReviewPicker(paper)") &&
   workbench.includes('data-action="add-paper-to-review"'),
   "Search results must allow a destination Literature Review to be selected.");
