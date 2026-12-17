@@ -1311,7 +1311,7 @@
       '<h2>Notes &amp; Tags</h2>' +
       '<p class="swa-muted swa-notes-paper-title">'+esc(p.title||"Untitled")+'</p>' +
       '<div class="swa-field"><label for="swaNote">Personal note</label><textarea id="swaNote" class="swa-textarea" placeholder="Add your observations, questions or findings...">'+esc(entry.notes||"")+'</textarea></div>' +
-      '<div class="swa-field"><label for="swaTags">Tags</label><input id="swaTags" class="swa-input" autocomplete="off" placeholder="e.g. Topic: dairy, Method: meta-analysis" value="'+esc((entry.tags||[]).join(", "))+'"><div id="swaTagSuggestions" class="swa-tag-suggestions" role="listbox" hidden></div><p class="swa-field-hint">Use a family prefix such as Topic: or Method: to give related tags the same color. Unclassified tags receive a stable palette color. Sepsis is blue and Diabetes is red.</p></div>' +
+      '<div class="swa-field"><label for="swaTags">Tags</label><input id="swaTags" class="swa-input" autocomplete="off" placeholder="e.g. Topic: dairy, Method: meta-analysis" value="'+esc((entry.tags||[]).join(", "))+'"><div id="swaTagSuggestions" class="swa-tag-suggestions" role="listbox" hidden></div><p class="swa-field-hint">Separate tags with commas.</p></div>' +
       '<div class="swa-notes-actions"><button type="button" class="swa-btn primary" data-action="save-note">Save notes &amp; tags</button></div>';
     $("#swaModal").dataset.key=key;
     $("#swaModal").dataset.paper=JSON.stringify(p);
