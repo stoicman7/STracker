@@ -30,6 +30,8 @@
   const fresh = () => ({schemaVersion:VERSION,library:[],collections:[{id:"inbox",name:"Inbox"}],projects:[],reviews:[],history:[],preferences:{autoCheckMinutes:0,lastAutoCheck:0,nextTracker:0,notifications:false}});
   let data = fresh(), activeTab = null, activeReview = null, activeProject = null, searchResults = [], searchOrder = [], diagnostics = [];
   const libraryView = {status:"all",tag:"all",sort:"published-newest",favorite:"all"};
+  const OPEN_TARGETS_API = "https://api.platform.opentargets.org/graphql";
+  const openTargetsState = {query:"",type:"all",hits:[],total:0,selected:null,detail:null,loading:false,detailLoading:false,error:"",detailError:""};
 
   function toast(msg) {
     let el = $("#swaToast");
@@ -496,10 +498,11 @@
     if ($("#researchWorkbench")) return;
     const anchor=$("#results") || $("#trackedTopics"); if (!anchor) return;
     document.body.classList.add("swa-app-shell");
+    ensureOpenTargetsStyles();
     const sidebar=document.createElement("aside");
     sidebar.id="swaSidebar";
     sidebar.setAttribute("aria-label","Main navigation");
-    sidebar.innerHTML='<div class="swa-side-brand"><span class="swa-brand-mark">S</span><div><strong>STracker</strong><small>RESEARCH DESK</small></div></div><nav class="swa-side-nav" aria-label="Sections"><div class="swa-side-label">Discovery</div><button class="swa-side-link" type="button" data-scroll="#searchInput">Search papers</button><button class="swa-side-link" type="button" data-scroll="#advancedTrackButton">Track a topic</button><button class="swa-side-link" type="button" data-scroll="#results">Search results</button><div class="swa-side-divider"></div><div class="swa-side-label">Your workspace</div><button class="swa-side-link" type="button" data-scroll="#trackedTopics">Tracked topics <span class="swa-side-count" data-count="tracked">0</span></button><button class="swa-side-link" type="button" data-tab="library">My Library <span class="swa-side-count" data-count="library">0</span></button><button class="swa-side-link" type="button" data-tab="projects">Projects <span class="swa-side-count" data-count="projects">0</span></button><button class="swa-side-link" type="button" data-tab="reviews">Literature Reviews <span class="swa-side-count" data-count="reviews">0</span></button><button class="swa-side-link" type="button" data-tab="history">Search History <span class="swa-side-count" data-count="history">0</span></button><div class="swa-side-divider"></div><div class="swa-side-label">Analysis & settings</div><button class="swa-side-link" type="button" data-tab="analytics">Analytics</button><button class="swa-side-link" type="button" data-tab="sources">Source Diagnostics</button><a class="swa-side-link" href="https://platform.opentargets.org/" target="_blank" rel="noopener noreferrer">Open Targets</a></nav><div class="swa-side-footer"><button class="swa-side-link" type="button" data-tab="settings">Settings & Backup</button></div>';
+    sidebar.innerHTML='<div class="swa-side-brand"><span class="swa-brand-mark">S</span><div><strong>STracker</strong><small>RESEARCH DESK</small></div></div><nav class="swa-side-nav" aria-label="Sections"><div class="swa-side-label">Discovery</div><button class="swa-side-link" type="button" data-scroll="#searchInput">Search papers</button><button class="swa-side-link" type="button" data-scroll="#advancedTrackButton">Track a topic</button><button class="swa-side-link" type="button" data-scroll="#results">Search results</button><div class="swa-side-divider"></div><div class="swa-side-label">Your workspace</div><button class="swa-side-link" type="button" data-scroll="#trackedTopics">Tracked topics <span class="swa-side-count" data-count="tracked">0</span></button><button class="swa-side-link" type="button" data-tab="library">My Library <span class="swa-side-count" data-count="library">0</span></button><button class="swa-side-link" type="button" data-tab="projects">Projects <span class="swa-side-count" data-count="projects">0</span></button><button class="swa-side-link" type="button" data-tab="reviews">Literature Reviews <span class="swa-side-count" data-count="reviews">0</span></button><button class="swa-side-link" type="button" data-tab="history">Search History <span class="swa-side-count" data-count="history">0</span></button><div class="swa-side-divider"></div><div class="swa-side-label">Analysis & settings</div><button class="swa-side-link" type="button" data-tab="analytics">Analytics</button><button class="swa-side-link" type="button" data-tab="sources">Source Diagnostics</button><button class="swa-side-link" type="button" data-tab="opentargets">Open Targets</button></nav><div class="swa-side-footer"><button class="swa-side-link" type="button" data-tab="settings">Settings & Backup</button></div>';
     document.body.appendChild(sidebar);
     const backdrop=document.createElement("div"); backdrop.id="swaSidebarBackdrop"; backdrop.className="swa-sidebar-backdrop"; document.body.appendChild(backdrop);
     const menu=document.createElement("button"); menu.type="button"; menu.className="swa-menu-toggle"; menu.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Menu</span>'; menu.setAttribute("aria-label","Open navigation"); menu.setAttribute("aria-expanded","false"); const header=$("header"); if(header)header.insertAdjacentElement("afterbegin",menu); else document.body.appendChild(menu);
@@ -563,9 +566,9 @@
     if(!activeTab){section.hidden=true;return;}
     section.hidden=false;
     const project=activeTab==="project"?projectById(activeProject):null;
-    const titles={favorites:"Favorites",library:"My Library",projects:"Projects",reviews:"Literature Reviews",history:"Search History",analytics:"Analytics",sources:"Source Diagnostics",settings:"Settings & Backup"};
+    const titles={favorites:"Favorites",library:"My Library",projects:"Projects",reviews:"Literature Reviews",history:"Search History",analytics:"Analytics",sources:"Source Diagnostics",opentargets:"Open Targets",settings:"Settings & Backup"};
     const title=$("#swaTitle");if(title)title.textContent=project?project.name:(titles[activeTab]||"Workspace");
-    const views={favorites:p=>renderLibrary(p,true),library:p=>renderLibrary(p,false),projects:renderProjects,project:p=>project?renderProject(p,project):renderProjects(p),reviews:renderReviews,history:renderHistory,analytics:renderAnalytics,sources:renderSources,settings:renderSettings};
+    const views={favorites:p=>renderLibrary(p,true),library:p=>renderLibrary(p,false),projects:renderProjects,project:p=>project?renderProject(p,project):renderProjects(p),reviews:renderReviews,history:renderHistory,analytics:renderAnalytics,sources:renderSources,opentargets:renderOpenTargets,settings:renderSettings};
     (views[activeTab]||views.favorites)(p);
   }
   function renderLibrary(panel, favoritesOnly) {
@@ -758,6 +761,178 @@
     const rows=diagnostics.length?diagnostics:window.STrackerDiagnostics||[];
     panel.innerHTML='<div class="swa-line"><strong>Last search source report</strong><span class="swa-muted">Zero results ≠ source failure</span></div>'+(rows.length?'<table class="swa-table"><thead><tr><th>Source</th><th>Status</th><th>Records</th><th>Details</th><th>Action</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.count==null?"—":x.count)+'</td><td>'+esc(x.detail||"")+'</td><td>'+(x.status==="Failed"?'<button class="swa-btn" data-action="retry-source" data-source="'+esc(x.name)+'">Retry</button>':'—')+'</td></tr>').join("")+'</tbody></table>':'<div class="swa-empty">Run a search to see source successes, zero-result responses and failures.</div>');
   }
+  function ensureOpenTargetsStyles() {
+    if ($("#swaOpenTargetsStyles")) return;
+    const style = document.createElement("style");
+    style.id = "swaOpenTargetsStyles";
+    style.textContent = [
+      ".swa-ot-intro{margin:0 0 16px;color:var(--ink-muted);line-height:1.55}",
+      ".swa-ot-search{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,210px) auto;gap:9px;align-items:end;margin:16px 0}",
+      ".swa-ot-search .swa-field{margin:0;min-width:0}",
+      ".swa-ot-results{display:grid;gap:8px;margin-top:14px}",
+      ".swa-ot-hit{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;width:100%;padding:13px 14px;text-align:left;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);cursor:pointer}",
+      ".swa-ot-hit:hover{border-color:var(--accent);background:var(--surface-raised,var(--surface))}",
+      ".swa-ot-hit strong{display:block;font-size:14px;line-height:1.4}",
+      ".swa-ot-hit p{margin:5px 0 0;color:var(--ink-muted);font-size:12px;line-height:1.45}",
+      ".swa-ot-type{flex:0 0 auto;padding:3px 7px;border-radius:5px;background:var(--surface-soft,var(--line));color:var(--ink-muted);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}",
+      ".swa-ot-summary{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}",
+      ".swa-ot-summary span{padding:7px 10px;border:1px solid var(--line);border-radius:7px;font-size:12px;color:var(--ink-muted)}",
+      ".swa-ot-summary strong{color:var(--ink);margin-right:4px}",
+      ".swa-ot-association{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:11px 0;border:0;border-bottom:1px solid var(--line);width:100%;background:transparent;color:var(--ink);text-align:left;cursor:pointer;font:inherit}",
+      ".swa-ot-association:last-child{border-bottom:0}",
+      ".swa-ot-association strong{font-size:13px}",
+      ".swa-ot-association small{display:block;color:var(--ink-muted);margin-top:4px;line-height:1.4}",
+      ".swa-ot-score{font-variant-numeric:tabular-nums;font-weight:700;font-size:13px;white-space:nowrap}",
+      ".swa-ot-note{padding:11px 13px;border-left:3px solid var(--accent);background:var(--surface-soft,var(--surface));color:var(--ink-muted);font-size:12px;line-height:1.5;margin-top:16px}",
+      ".swa-ot-error{padding:12px;border:1px solid #d99a9a;border-radius:8px;color:#9a3030;background:rgba(180,40,40,.05);font-size:13px}",
+      ".swa-ot-back{margin-bottom:12px}",
+      "@media(max-width:650px){.swa-ot-search{grid-template-columns:1fr}.swa-ot-search .swa-btn{width:100%}.swa-ot-hit{padding:11px}}"
+    ].join("");
+    document.head.appendChild(style);
+  }
+
+  async function openTargetsGraphQL(query, variables) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      const response = await fetch(OPEN_TARGETS_API, {
+        method:"POST",
+        headers:{"Content-Type":"application/json","Accept":"application/json"},
+        body:JSON.stringify({query,variables:variables||{}}),
+        signal:controller.signal
+      });
+      let payload;
+      try { payload = await response.json(); }
+      catch (_) { throw new Error("Open Targets returned an unreadable response."); }
+      if (!response.ok) throw new Error("Open Targets returned HTTP " + response.status + ".");
+      if (payload.errors && payload.errors.length) throw new Error(payload.errors.map(item => item.message || "GraphQL query failed").join(" · "));
+      if (!payload.data) throw new Error("Open Targets returned no data.");
+      return payload.data;
+    } catch (error) {
+      if (error && error.name === "AbortError") throw new Error("The Open Targets request timed out. Please try again.");
+      if (error instanceof TypeError) throw new Error("Could not reach Open Targets. Check your connection; browser access to the API may be temporarily unavailable.");
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function runOpenTargetsSearch() {
+    const input = $("#swaOtQuery"), typeSelect = $("#swaOtType");
+    openTargetsState.query = input ? input.value.trim() : openTargetsState.query.trim();
+    openTargetsState.type = typeSelect ? typeSelect.value : openTargetsState.type;
+    if (!openTargetsState.query) { toast("Enter a gene, disease or drug name."); if(input)input.focus(); return; }
+    const entityNames = openTargetsState.type === "all" ? ["Target","Disease","Drug"]
+      : openTargetsState.type === "target" ? ["Target"]
+      : openTargetsState.type === "disease" ? ["Disease"] : ["Drug"];
+    openTargetsState.loading = true;
+    openTargetsState.error = "";
+    openTargetsState.selected = null;
+    openTargetsState.detail = null;
+    render();
+    const query = "query OpenTargetsSearch($queryString: String!, $entityNames: [String!]!) {" +
+      " search(queryString: $queryString, entityNames: $entityNames, page: {index: 0, size: 15}) {" +
+      " total hits { id entity name description score } } }";
+    try {
+      const data = await openTargetsGraphQL(query,{queryString:openTargetsState.query,entityNames});
+      const result = data.search || {};
+      openTargetsState.hits = Array.isArray(result.hits) ? result.hits : [];
+      openTargetsState.total = Number(result.total || openTargetsState.hits.length);
+    } catch (error) {
+      openTargetsState.hits = [];
+      openTargetsState.total = 0;
+      openTargetsState.error = error.message || "Open Targets search failed.";
+    } finally {
+      openTargetsState.loading = false;
+      render();
+    }
+  }
+
+  async function loadOpenTargetsEntity(hit) {
+    if (!hit || !hit.id) return;
+    const entity = String(hit.entity || "").toLowerCase();
+    const type = entity.includes("target") ? "target" : entity.includes("disease") || entity.includes("phenotype") ? "disease" : entity.includes("drug") ? "drug" : "";
+    openTargetsState.selected = Object.assign({},hit,{type});
+    openTargetsState.detail = null;
+    openTargetsState.detailError = "";
+    openTargetsState.detailLoading = true;
+    render();
+    let query = "";
+    if (type === "target") {
+      query = "query OpenTargetsTarget($id: String!) { target(ensemblId: $id) { id approvedSymbol approvedName biotype " +
+        "associatedDiseases(page: {index: 0, size: 10}, sort: {key: \"score\", direction: DESCENDING}) { count rows { score datasourceScores { id score } disease { id name } } } } }";
+    } else if (type === "disease") {
+      query = "query OpenTargetsDisease($id: String!) { disease(efoId: $id) { id name " +
+        "associatedTargets(page: {index: 0, size: 10}, sort: {key: \"score\", direction: DESCENDING}) { count rows { score datasourceScores { id score } target { id approvedSymbol approvedName } } } } }";
+    } else if (type === "drug") {
+      query = "query OpenTargetsDrug($id: String!) { drug(chemblId: $id) { id name drugType isApproved maximumClinicalTrialPhase indications { rows { disease { id name } maxPhaseForIndication } } mechanismsOfAction { rows { mechanismOfAction targetName } } } }";
+    } else {
+      openTargetsState.detailError = "This result type is not supported in the STracker explorer yet.";
+      openTargetsState.detailLoading = false;
+      render();
+      return;
+    }
+    try {
+      const data = await openTargetsGraphQL(query,{id:String(hit.id)});
+      openTargetsState.detail = data[type] || null;
+      if (!openTargetsState.detail) openTargetsState.detailError = "No detailed record was returned for this identifier.";
+    } catch (error) {
+      openTargetsState.detailError = error.message || "Could not load this Open Targets record.";
+    } finally {
+      openTargetsState.detailLoading = false;
+      render();
+    }
+  }
+
+  function renderOpenTargets(panel) {
+    const state = openTargetsState;
+    if (state.selected) { renderOpenTargetsDetail(panel); return; }
+    const selectedType = state.type || "all";
+    panel.innerHTML =
+      '<p class="swa-ot-intro">Explore biological targets, diseases and drugs using the Open Targets evidence platform. Search the knowledge graph and inspect target–disease associations directly inside STracker.</p>' +
+      '<div class="swa-ot-search"><div class="swa-field"><label for="swaOtQuery">Search biological entities</label><input class="swa-input" id="swaOtQuery" type="search" placeholder="e.g. diabetes, BRCA1, inflammation" value="' + esc(state.query) + '"></div>' +
+      '<div class="swa-field"><label for="swaOtType">Entity type</label><select class="swa-select" id="swaOtType"><option value="all"' + (selectedType==="all"?" selected":"") + '>All entities</option><option value="target"' + (selectedType==="target"?" selected":"") + '>Genes & proteins</option><option value="disease"' + (selectedType==="disease"?" selected":"") + '>Diseases & phenotypes</option><option value="drug"' + (selectedType==="drug"?" selected":"") + '>Drugs</option></select></div>' +
+      '<button class="swa-btn primary" type="button" data-action="ot-search"' + (state.loading?" disabled":"") + '>' + (state.loading?"Searching…":"Search Open Targets") + '</button></div>' +
+      (state.error ? '<div class="swa-ot-error">' + esc(state.error) + '</div>' : '') +
+      (state.loading ? '<div class="swa-empty">Searching the Open Targets knowledge graph…</div>' :
+        state.hits.length ? '<div class="swa-line"><strong>' + state.total.toLocaleString() + ' matching entities</strong><span class="swa-muted">Showing ' + state.hits.length + '</span></div><div class="swa-ot-results">' +
+          state.hits.map(hit => '<button class="swa-ot-hit" type="button" data-action="ot-select" data-ot-id="' + esc(hit.id) + '" data-ot-entity="' + esc(hit.entity) + '" data-ot-name="' + esc(hit.name || hit.id) + '" data-ot-description="' + esc(hit.description || "") + '"><span><strong>' + esc(hit.name || hit.id) + '</strong><p>' + esc(hit.description || hit.id) + '</p></span><span class="swa-ot-type">' + esc(String(hit.entity || "Entity")) + '</span></button>').join("") +
+        '</div>' : state.query ? '<div class="swa-empty">No matching entities found. Try a gene symbol, disease name or drug name.</div>' : '<div class="swa-empty">Search for a gene, protein, disease or drug to explore its biological relationships.</div>') +
+      '<div class="swa-ot-note">Open Targets is primarily a human biology and drug-discovery resource. Association scores are prioritisation signals, not probabilities or measures of study quality. Results must not be interpreted as validated evidence in cattle or other livestock.</div>';
+  }
+
+  function renderOpenTargetsDetail(panel) {
+    const state = openTargetsState, hit = state.selected || {}, detail = state.detail || {};
+    const type = hit.type || "entity";
+    const title = type === "target" ? (detail.approvedSymbol || hit.name || hit.id)
+      : type === "disease" ? (detail.name || hit.name || hit.id)
+      : (detail.name || hit.name || hit.id);
+    const subtitle = type === "target" ? (detail.approvedName || detail.biotype || hit.description || "") : (hit.description || "");
+    const rows = type === "target" ? detail.associatedDiseases && detail.associatedDiseases.rows || []
+      : type === "disease" ? detail.associatedTargets && detail.associatedTargets.rows || [] : [];
+    const count = type === "target" ? detail.associatedDiseases && detail.associatedDiseases.count
+      : type === "disease" ? detail.associatedTargets && detail.associatedTargets.count : null;
+    const relatedLabel = type === "target" ? "Associated diseases & phenotypes" : "Associated genes & targets";
+    const associations = rows.map(row => {
+      const item = type === "target" ? row.disease : row.target;
+      const name = type === "target" ? item && item.name : item && (item.approvedSymbol || item.approvedName);
+      const id = item && item.id || "";
+      const sources = (row.datasourceScores || []).slice(0,3).map(source => source.id + " " + Number(source.score || 0).toFixed(2)).join(" · ");
+      const relatedType = type === "target" ? "Disease" : "Target";
+      return '<button type="button" class="swa-ot-association" data-action="ot-select-related" data-ot-id="' + esc(id) + '" data-ot-entity="' + relatedType + '" data-ot-name="' + esc(name || id) + '"><span><strong>' + esc(name || id || "Unnamed association") + '</strong><small>' + esc(id) + (sources ? ' · Sources: ' + esc(sources) : '') + '</small></span><span class="swa-ot-score">' + Number(row.score || 0).toFixed(3) + '</span></button>';
+    }).join("");
+    const officialUrl = "https://platform.opentargets.org/" + (type === "target" ? "target/" : type === "disease" ? "disease/" : "drug/") + encodeURIComponent(hit.id || "");
+    panel.innerHTML =
+      '<button class="swa-btn swa-ot-back" type="button" data-action="ot-back">← Back to search results</button>' +
+      '<div class="swa-line"><div><div class="section-eyebrow">Open Targets · ' + esc(type) + '</div><h3 style="margin:4px 0">' + esc(title) + '</h3><p class="swa-muted">' + esc(subtitle) + '</p></div><a class="swa-btn" href="' + esc(officialUrl) + '" target="_blank" rel="noopener noreferrer">Open source record</a></div>' +
+      '<div class="swa-ot-summary"><span><strong>ID</strong> ' + esc(hit.id) + '</span>' + (count != null ? '<span><strong>Associations</strong> ' + Number(count).toLocaleString() + '</span>' : '') + '</div>' +
+      (state.detailLoading ? '<div class="swa-empty">Loading biological associations…</div>' :
+        state.detailError ? '<div class="swa-ot-error">' + esc(state.detailError) + '</div>' :
+        type === "drug" ? '<section class="swa-analytics-panel"><h3>Drug profile</h3><div class="swa-ot-summary"><span><strong>Type</strong> ' + esc(detail.drugType || "Not reported") + '</span><span><strong>Approved</strong> ' + (detail.isApproved == null ? "Not reported" : (detail.isApproved ? "Yes" : "No")) + '</span><span><strong>Maximum trial phase</strong> ' + (detail.maximumClinicalTrialPhase == null ? "Not reported" : esc(detail.maximumClinicalTrialPhase)) + '</span></div><h3>Mechanisms of action</h3>' + ((detail.mechanismsOfAction && detail.mechanismsOfAction.rows || []).map(x => '<div class="swa-ot-association"><span><strong>' + esc(x.targetName || "Target not specified") + '</strong><small>' + esc(x.mechanismOfAction || "") + '</small></span></div>').join("") || '<p class="swa-muted">No mechanism records returned.</p>') + '<h3>Indications</h3>' + ((detail.indications && detail.indications.rows || []).map(x => '<div class="swa-ot-association"><span><strong>' + esc(x.disease && x.disease.name || "Disease not specified") + '</strong><small>' + esc(x.disease && x.disease.id || "") + '</small></span><span class="swa-ot-score">Phase ' + (x.maxPhaseForIndication == null ? "—" : esc(x.maxPhaseForIndication)) + '</span></div>').join("") || '<p class="swa-muted">No indication records returned.</p>') + '</section>' :
+        '<section class="swa-analytics-panel"><h3>' + relatedLabel + '</h3>' + (associations || '<p class="swa-muted">No associations were returned for this record.</p>') + '</section>') +
+      '<div class="swa-ot-note">Association scores summarise the evidence integrated by Open Targets. They are not probabilities, causal proof or a substitute for reading the underlying studies. The platform is primarily human-focused.</div>';
+  }
+
   function renderSettings(panel) {
     const pref=data.preferences;
     panel.innerHTML='<h3>Data portability</h3><p class="swa-muted">Library records, notes, paper projects, literature reviews and search history remain on this device. Export a backup before clearing browser data.</p><div class="swa-actions"><button class="swa-btn primary" data-action="backup">Download JSON backup</button><button class="swa-btn" data-action="import">Restore / merge backup</button><button class="swa-btn" data-action="storage-info">Storage overview</button></div><h3 style="margin-top:20px">Automatic checks while STracker is open</h3><p class="swa-muted">One saved profile is checked at a time, only while this tab is visible. Checks cannot run after the browser closes.</p><div class="swa-field"><label>Checking interval</label><select class="swa-select" id="swaAuto"><option value="0">Off</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option><option value="240">Every 4 hours</option></select></div><button class="swa-btn" data-action="notifications">Enable browser notifications</button><p class="swa-muted">Browser throttling, network availability and source rate limits can delay checks. This is not background push notification delivery.</p>';
@@ -1533,6 +1708,9 @@
       const a=b.dataset.action,id=b.dataset.id,key=b.dataset.key,idx=Number(b.dataset.index);
       const live=(window.STrackerApp&&window.STrackerApp.getCurrentResults&&window.STrackerApp.getCurrentResults())||searchResults;
       const p=b.dataset.index!==undefined?live[idx]:(key?findPaper(key):null);
+      if(a==="ot-search"){runOpenTargetsSearch();return;}
+      if(a==="ot-select"||a==="ot-select-related"){loadOpenTargetsEntity({id:b.dataset.otId,entity:b.dataset.otEntity,name:b.dataset.otName,description:b.dataset.otDescription||""});return;}
+      if(a==="ot-back"){openTargetsState.selected=null;openTargetsState.detail=null;openTargetsState.detailError="";render();return;}
       if(a==="backup")backup();
       else if(a==="back-to-projects"){activeProject=null;activeTab="projects";activeReview=null;render();const section=$("#researchWorkbench");if(section)section.scrollIntoView({behavior:"smooth",block:"start"});}
       else if(a==="import")$("#swaImport").click();
@@ -1643,6 +1821,7 @@
       else if(a==="close")$("#swaModal").hidden=true;
       else if(a==="close-workspace"){activeTab=null;activeProject=null;const section=$("#researchWorkbench");if(section)section.hidden=true;$$("#swaSidebar [data-tab]").forEach(x=>x.classList.remove("active"));}
     });
+    root.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&ev.target.id==="swaOtQuery"){ev.preventDefault();runOpenTargetsSearch();}});
     root.addEventListener("input",ev=>{
       if(ev.target.id==="swaLibSearch"){window.swaLibraryQuery=ev.target.value;const pos=ev.target.selectionStart;renderLibrary($("#swaPanel"),activeTab==="favorites");const f=$("#swaLibSearch");f.focus();f.setSelectionRange(pos,pos);}
       if(ev.target.matches("[data-review],[data-extract]"))updateReview(ev.target);
