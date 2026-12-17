@@ -10,7 +10,7 @@ assert.ok(html.includes('<script src="app.js?v='), "The app script must use a ca
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
 assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="workbench.js?v='), "The app must load before the workbench.");
 
-assert.ok(html.includes('workbench.js?v=review-status-fix-tracker-icon-actions-20261217-r2') &&
+assert.ok(html.includes('workbench.js?v=review-status-click-fix-20261217-r3') &&
   html.includes('app.js?v=tracked-icons-only-20261217-r2'),
   "The modified tracked-card and workspace scripts must have refreshed cache URLs.");
 
