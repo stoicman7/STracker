@@ -822,9 +822,10 @@
     openTargetsState.query = input ? input.value.trim() : openTargetsState.query.trim();
     openTargetsState.type = typeSelect ? typeSelect.value : openTargetsState.type;
     if (!openTargetsState.query) { toast("Enter a gene, disease or drug name."); if(input)input.focus(); return; }
-    const entityNames = openTargetsState.type === "all" ? ["Target","Disease","Drug"]
-      : openTargetsState.type === "target" ? ["Target"]
-      : openTargetsState.type === "disease" ? ["Disease"] : ["Drug"];
+    // Open Targets EntityType enum values are lowercase.
+    const entityNames = openTargetsState.type === "all" ? ["target","disease","drug"]
+      : openTargetsState.type === "target" ? ["target"]
+      : openTargetsState.type === "disease" ? ["disease"] : ["drug"];
     openTargetsState.loading = true;
     openTargetsState.error = "";
     openTargetsState.selected = null;
@@ -898,7 +899,7 @@
         state.hits.length ? '<div class="swa-line"><strong>' + state.total.toLocaleString() + ' matching entities</strong><span class="swa-muted">Showing ' + state.hits.length + '</span></div><div class="swa-ot-results">' +
           state.hits.map(hit => '<button class="swa-ot-hit" type="button" data-action="ot-select" data-ot-id="' + esc(hit.id) + '" data-ot-entity="' + esc(hit.entity) + '" data-ot-name="' + esc(hit.name || hit.id) + '" data-ot-description="' + esc(hit.description || "") + '"><span><strong>' + esc(hit.name || hit.id) + '</strong><p>' + esc(hit.description || hit.id) + '</p></span><span class="swa-ot-type">' + esc(String(hit.entity || "Entity")) + '</span></button>').join("") +
         '</div>' : state.query ? '<div class="swa-empty">No matching entities found. Try a gene symbol, disease name or drug name.</div>' : '<div class="swa-empty">Search for a gene, protein, disease or drug to explore its biological relationships.</div>') +
-      '<div class="swa-ot-note">Open Targets is primarily a human biology and drug-discovery resource. Association scores are prioritisation signals, not probabilities or measures of study quality. Results must not be interpreted as validated evidence in cattle or other livestock.</div>';
+;
   }
 
   function renderOpenTargetsDetail(panel) {
