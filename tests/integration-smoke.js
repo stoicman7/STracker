@@ -1612,7 +1612,5 @@ assert.ok(libraryCardSource.includes("libraryStatusControlMarkup(e)") &&
   libraryCardSource.includes('data-action="review-paper"'),
   "Favorites and My Library must expose compact Add to Project and Add to Review icon actions.");
 const libraryActionsOrder = "detailAction + tagAction + favoriteAction + libraryStatusControlMarkup(e) + addProjectAction + addReviewAction + removeAction";
-assert.ok((libraryCardSource.match(new RegExp(libraryActionsOrder.replace(/[.*+?^${}()|[\]\\]/g, "\\assert.ok(libraryCardSource.includes("libraryStatusControlMarkup(e)") &&
-  libraryCardSource.includes('data-tooltip="Notes & Tags"'),
-  "Favorites and My Library must retain compact icon actions and the status menu.");"), "g")) || []).length === 2,
+assert.equal(libraryCardSource.split(libraryActionsOrder).length - 1, 2,
   "Both My Library and Favorites must keep the same Details, Tags, Favorite, Status, Project, Review, Delete action order.");
