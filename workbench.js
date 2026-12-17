@@ -898,8 +898,7 @@
       (state.loading ? '<div class="swa-empty">Searching the Open Targets knowledge graph…</div>' :
         state.hits.length ? '<div class="swa-line"><strong>' + state.total.toLocaleString() + ' matching entities</strong><span class="swa-muted">Showing ' + state.hits.length + '</span></div><div class="swa-ot-results">' +
           state.hits.map(hit => '<button class="swa-ot-hit" type="button" data-action="ot-select" data-ot-id="' + esc(hit.id) + '" data-ot-entity="' + esc(hit.entity) + '" data-ot-name="' + esc(hit.name || hit.id) + '" data-ot-description="' + esc(hit.description || "") + '"><span><strong>' + esc(hit.name || hit.id) + '</strong><p>' + esc(hit.description || hit.id) + '</p></span><span class="swa-ot-type">' + esc(String(hit.entity || "Entity")) + '</span></button>').join("") +
-        '</div>' : state.query ? '<div class="swa-empty">No matching entities found. Try a gene symbol, disease name or drug name.</div>' : '<div class="swa-empty">Search for a gene, protein, disease or drug to explore its biological relationships.</div>') +
-;
+        '</div>' : state.query ? '<div class="swa-empty">No matching entities found. Try a gene symbol, disease name or drug name.</div>' : '<div class="swa-empty">Search for a gene, protein, disease or drug to explore its biological relationships.</div>');
   }
 
   function renderOpenTargetsDetail(panel) {
