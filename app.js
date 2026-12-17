@@ -7561,8 +7561,27 @@ function matchesAdvancedCriteria(
         tracker.totalNewPapers || 0
       );
 
-    const lastChecked =
-      tracker.lastChecked || "Never";
+    const checkedAt = tracker.lastCheckedAt
+      ? new Date(tracker.lastCheckedAt)
+      : null;
+    const hasValidTimestamp =
+      checkedAt instanceof Date &&
+      Number.isFinite(checkedAt.getTime());
+
+    const lastChecked = hasValidTimestamp
+      ? new Intl.DateTimeFormat(undefined, {
+          day: "2-digit",
+          month: "short",
+          year: "numeric"
+        }).format(checkedAt)
+      : tracker.lastChecked || "Never";
+
+    const checkedTime = hasValidTimestamp
+      ? new Intl.DateTimeFormat(undefined, {
+          hour: "2-digit",
+          minute: "2-digit"
+        }).format(checkedAt)
+      : "";
 
     return `
 
@@ -7580,7 +7599,7 @@ function matchesAdvancedCriteria(
 
         <div class="tracker-readout-cell tracker-readout-cell-date">
           <span class="tracker-readout-value tracker-readout-date">${escapeHtml(lastChecked)}</span>
-          <span class="tracker-readout-label">Last checked</span>
+          <span class="tracker-readout-label">Last checked${checkedTime ? " · " + escapeHtml(checkedTime) : ""}</span>
         </div>
 
       </div>
