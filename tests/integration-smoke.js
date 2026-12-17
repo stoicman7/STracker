@@ -10,8 +10,8 @@ assert.ok(html.includes('<script src="app.js?v='), "The app script must use a ca
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
 assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="workbench.js?v='), "The app must load before the workbench.");
 
-assert.ok(html.includes('workbench.js?v=library-actions-review-picker-delete-scopes-20261217-r1') &&
-  html.includes('app.js?v=tracked-delete-icon-right-20261217-r1'),
+assert.ok(html.includes('workbench.js?v=review-status-fix-tracker-icon-actions-20261217-r2') &&
+  html.includes('app.js?v=tracked-icons-only-20261217-r2'),
   "The modified tracked-card and workspace scripts must have refreshed cache URLs.");
 
 const trackedActionsStart = app.indexOf('<div class="tracker-actions">');
@@ -19,16 +19,24 @@ const trackedActionsEnd = app.indexOf('</div>', trackedActionsStart);
 assert.ok(trackedActionsStart >= 0 && trackedActionsEnd > trackedActionsStart,
   "Could not isolate tracked-card actions.");
 const trackedActionsMarkup = app.slice(trackedActionsStart, trackedActionsEnd);
-assert.ok(trackedActionsMarkup.includes('class="ghost-button view-tracker-button"') &&
-  trackedActionsMarkup.includes('class="ghost-button check-tracker-button"') &&
+assert.ok(trackedActionsMarkup.includes('class="ghost-button view-tracker-button tracker-action-icon-button"') &&
+  trackedActionsMarkup.includes('aria-label="View tracked results"') &&
+  trackedActionsMarkup.includes('${ICONS.eye}') &&
+  !trackedActionsMarkup.includes('View results') &&
+  trackedActionsMarkup.includes('class="ghost-button check-tracker-button tracker-action-icon-button"') &&
+  trackedActionsMarkup.includes('aria-label="Check tracker now"') &&
+  trackedActionsMarkup.includes('${ICONS.refresh}') &&
+  !trackedActionsMarkup.includes('Check now') &&
   trackedActionsMarkup.includes('class="ghost-button ghost-button-danger delete-tracker-button tracker-delete-icon-button"') &&
   trackedActionsMarkup.includes('aria-label="Delete tracked research profile"') &&
   trackedActionsMarkup.includes('${ICONS.trash}') &&
   !trackedActionsMarkup.includes('ICONS.trash} Delete'),
-  "Tracked cards must keep View and Check actions and show Delete as a right-aligned icon only.");
-assert.ok(html.includes('.tracker-actions .ghost-button.tracker-delete-icon-button') &&
-  html.includes('align-self: flex-end'),
-  "Tracked-card Delete icon must remain compact and aligned to the right on desktop and mobile.");
+  "Tracked cards must show View, Check and Delete as accessible icon-only actions.");
+assert.ok(html.includes('.tracker-actions .ghost-button.tracker-action-icon-button') &&
+  html.includes('.tracker-actions .ghost-button.tracker-delete-icon-button') &&
+  html.includes('margin-left: auto') &&
+  html.includes('flex-direction: row'),
+  "Tracked-card icon actions must remain compact, with Delete aligned right on desktop and mobile.");
 
 const navAuditMarkupStart = workbench.indexOf("sidebar.innerHTML='");
 const navAuditMarkupEnd = workbench.indexOf("';\n    document.body.appendChild(sidebar);", navAuditMarkupStart);
@@ -1158,6 +1166,37 @@ const statusEnd = workbench.indexOf("  function levenshteinDistance(a,b) {", sta
 const getLibraryStatus = vm.runInNewContext("(" + workbench.slice(statusStart, statusEnd).trim() + ")", {});
 assert.equal(getLibraryStatus({important:true}), "important", "Older Library records with the important flag must retain that status.");
 assert.equal(getLibraryStatus({status:"read"}), "read");
+const statusSetterStart = workbench.indexOf("  function setPaperReadingStatus(key,status) {");
+const statusSetterEnd = workbench.indexOf("  function levenshteinDistance(a,b) {", statusSetterStart);
+assert.ok(statusSetterStart >= 0 && statusSetterEnd > statusSetterStart,
+  "Could not isolate the shared Library/Review reading-status setter.");
+const statusSetterSource = workbench.slice(statusSetterStart, statusSetterEnd).trim();
+const reviewOnlyStatusData = {library:[],reviews:[{papers:[{key:"review-only-paper",status:"unread"}]}]};
+let reviewOnlyStatusSaves = 0;
+const setReviewOnlyStatus = vm.runInNewContext("(" + statusSetterSource + ")", {
+  data:reviewOnlyStatusData,
+  libraryEntry:key=>reviewOnlyStatusData.library.find(entry=>entry.key===key),
+  save:()=>reviewOnlyStatusSaves++
+});
+assert.equal(setReviewOnlyStatus("review-only-paper","read"),true);
+assert.equal(reviewOnlyStatusData.reviews[0].papers[0].status,"read",
+  "Reading status must persist on a Review record when the paper is not in My Library.");
+assert.equal(reviewOnlyStatusSaves,1);
+const sharedStatusData = {library:[{key:"shared-paper",status:"unread"}],reviews:[{papers:[{key:"shared-paper",status:"unread"}]}]};
+const setSharedStatus = vm.runInNewContext("(" + statusSetterSource + ")", {
+  data:sharedStatusData,
+  libraryEntry:key=>sharedStatusData.library.find(entry=>entry.key===key),
+  save:()=>{}
+});
+assert.equal(setSharedStatus("shared-paper","important"),true);
+assert.equal(sharedStatusData.library[0].status,"important");
+assert.equal(sharedStatusData.reviews[0].papers[0].status,"important",
+  "A paper present in Library and Reviews must keep one consistent reading status.");
+assert.ok(workbench.includes('status:x.status||"unread",important:x.important'),
+  "Review rows must display their stored status when no Library entry exists.");
+assert.ok(workbench.includes(".swa-status-control>summary::-webkit-details-marker{display:none}") &&
+  workbench.includes(".swa-status-control>summary::marker{content:''}"),
+  "The reading-status control must not show the browser's extra disclosure arrow.");
 assert.ok(workbench.includes("libraryCardTagsMarkup(e.tags, !favoritesOnly)") && workbench.includes("swa-library-card-tags--families"), "My Library cards must show family-colored tags in a separate top row.");
 assert.ok(workbench.includes("syncPaperCardTags(card, entry)"), "Search result cards must display the matching saved paper tags.");
 assert.ok(workbench.includes('id="swaLibStatusFilter"') && workbench.includes('id="swaLibTagFilter"'), "The Library must filter by reading status and paper tag.");
