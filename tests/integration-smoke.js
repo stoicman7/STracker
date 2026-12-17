@@ -1328,42 +1328,53 @@ assert.ok(workbench.includes('data.projects=merge(data.projects,incoming.project
   "Project data should survive backup merge and restore.");
 
 
-// Library cards should prioritize the title, keep tags compact, and use aligned actions.
+// My Library cards must place family-colored tags above the title and use compact icon actions.
 const libraryCardRedesignStart = workbench.indexOf("  function renderLibrary(panel, favoritesOnly) {");
 const libraryCardRedesignEnd = workbench.indexOf("  function renderReviews(panel)", libraryCardRedesignStart);
 assert.ok(libraryCardRedesignStart >= 0 && libraryCardRedesignEnd > libraryCardRedesignStart,
   "Could not isolate the redesigned Library renderer.");
 const libraryCardRedesignSource = workbench.slice(libraryCardRedesignStart, libraryCardRedesignEnd);
-const libraryTitleMarkupPosition = libraryCardRedesignSource.indexOf("'<h3>' + esc(e.paper.title)");
-const libraryTagMarkupPosition = libraryCardRedesignSource.indexOf("libraryCardTagsMarkup(e.tags)");
-const libraryActionMarkupPosition = libraryCardRedesignSource.indexOf('class="swa-actions swa-library-actions"');
-assert.ok(libraryTitleMarkupPosition >= 0 && libraryTitleMarkupPosition < libraryTagMarkupPosition &&
-  libraryTagMarkupPosition < libraryActionMarkupPosition,
-  "A Library card must show the paper title and citation before its tags and actions.");
-assert.ok(libraryCardRedesignSource.includes('aria-label="Edit tags"') &&
-  libraryCardRedesignSource.includes('aria-label="Reading status"') &&
-  libraryCardRedesignSource.includes("aria-pressed="),
-  "Compact icon actions and the reading-status control must remain accessible.");
+const libraryCardAssemblyStart = libraryCardRedesignSource.indexOf("return '<article class=\"swa-item swa-library-entry swa-my-library-entry\">'");
+const libraryTagMarkupPosition = libraryCardRedesignSource.indexOf("tags +", libraryCardAssemblyStart);
+const libraryTitleMarkupPosition = libraryCardRedesignSource.indexOf("title + citationMeta", libraryCardAssemblyStart);
+const libraryPublicationMarkupPosition = libraryCardRedesignSource.indexOf("publicationLink +", libraryCardAssemblyStart);
+const libraryActionMarkupPosition = libraryCardRedesignSource.indexOf("class=\"swa-actions swa-library-actions\"", libraryCardAssemblyStart);
+assert.ok(libraryCardAssemblyStart >= 0 && libraryTagMarkupPosition < libraryTitleMarkupPosition &&
+  libraryTitleMarkupPosition < libraryPublicationMarkupPosition &&
+  libraryPublicationMarkupPosition < libraryActionMarkupPosition,
+  "My Library cards must show tags first, followed by title, citation, publication link and actions.");
+assert.ok(libraryCardRedesignSource.includes('aria-label="Notes and tags"') &&
+  libraryCardRedesignSource.includes('aria-label="Reading status: ') &&
+  libraryCardRedesignSource.includes("aria-pressed=") &&
+  libraryCardRedesignSource.includes('data-tooltip="Details"'),
+  "Icon-only Library controls must retain accessible labels and tooltips.");
 
-const libraryCardTagHelperStart = workbench.indexOf("  function libraryCardTagsMarkup(tags){");
+const libraryCardTagHelperStart = workbench.indexOf("  function libraryCardTagsMarkup(tags,familyColors){");
 const libraryCardTagHelperEnd = workbench.indexOf("  function syncPaperCardTags", libraryCardTagHelperStart);
 assert.ok(libraryCardTagHelperStart >= 0 && libraryCardTagHelperEnd > libraryCardTagHelperStart,
-  "Could not isolate the compact Library tag helper.");
+  "Could not isolate the family-aware Library tag helper.");
 const libraryCardTagHelper = workbench.slice(libraryCardTagHelperStart, libraryCardTagHelperEnd);
 const libraryCardTagMarkupTest = vm.runInNewContext(
   "(function(){" + libraryCardTagHelper.trim() + ";return libraryCardTagsMarkup;})()",
   {
     normalizeLibraryTags: tags => Array.from(new Set((tags || []).map(tag => String(tag).trim()).filter(Boolean))),
-    tagColorIndex: () => 0,
+    tagFamilyInfo,
+    tagFamilyColorIndex,
     esc: value => String(value).replace(/[&<>"']/g, character => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[character]))
   }
 );
-const compactLibraryTags = libraryCardTagMarkupTest(["Nutrition","Dairy cattle","Forage","Protein"]);
+const compactLibraryTags = libraryCardTagMarkupTest(["Topic: Dairy","Topic: Beef","Forage","Protein"],true);
 assert.equal((compactLibraryTags.match(/class="swa-tag-pill/g) || []).length,2,
   "Library cards should display only the first two tag chips.");
+const familyColors = Array.from(compactLibraryTags.matchAll(/swa-tag-color-(\d+)/g),match=>match[1]);
+assert.equal(familyColors.length,2);
+assert.equal(familyColors[0],familyColors[1],
+  "Tags sharing a family must render in the same color.");
 assert.ok(compactLibraryTags.includes("+2 more") &&
   compactLibraryTags.includes('title="Forage, Protein"'),
   "Additional tags should be summarized without losing access to their names.");
+assert.ok(libraryCardTagMarkupTest(["Dairy"],true).includes("swa-tag-color-neutral"),
+  "Tags without a defined family must use a restrained neutral color.");
 
 assert.ok(workbench.includes("height:32px;min-height:32px") &&
   workbench.includes("min-width:112px;max-width:132px") &&
@@ -1371,7 +1382,7 @@ assert.ok(workbench.includes("height:32px;min-height:32px") &&
   workbench.includes("@media(max-width:650px){.swa-library-entry"),
   "All Library actions, including the trash hit area, must share a 32px control height and wrap on small screens.");
 assert.ok(workbench.includes("swa-library-tag-pill{background:var(--paper-sunken);border-color:transparent;color:var(--ink-muted)}"),
-  "Library tag chips must use a muted neutral treatment instead of competing with the paper title.");
+  "Unclassified Library tag chips must retain a muted neutral treatment.");
 const favoriteUpdateStart = workbench.indexOf("  function updateFavoriteButtons(key, favorite) {");
 const favoriteUpdateEnd = workbench.indexOf("  function createReview()", favoriteUpdateStart);
 assert.ok(favoriteUpdateStart >= 0 && favoriteUpdateEnd > favoriteUpdateStart,
