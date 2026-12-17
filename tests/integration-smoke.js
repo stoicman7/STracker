@@ -1266,7 +1266,10 @@ assert.ok(sharedIconSource.includes('tag:\'<path d="M12.586 2.586A2 2 0 0 0 11.1
 assert.ok(workbench.includes('paperActionIcon("tag","Notes & Tags","tag"') &&
   workbench.includes('paperActionIcon("search-notes","Notes & Tags","tag"'),
   "All Notes & Tags entry points must use the outlined price-tag icon.");
-assert.ok(workbench.includes('data-action="set-status"') && workbench.includes("entry.important=nextStatus==="), "Selecting a status icon-menu item must persist the correct reading status.");
+assert.ok(workbench.includes('data-action="set-status"') &&
+  workbench.includes("if(setPaperReadingStatus(key,nextStatus))") &&
+  workbench.includes('entry.important=status==="important"'),
+  "Selecting a status icon-menu item must persist the correct reading status.");
 
 // Exercise Library sorting with date, status and tag fixtures.
 const librarySortStart = workbench.indexOf("  function publicationTimestamp(p) {");
