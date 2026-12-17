@@ -7556,11 +7556,6 @@ function matchesAdvancedCriteria(
     const papersTracked =
       getSeenCount(tracker);
 
-    const newOnLastCheck =
-      Number(
-        tracker.lastCheckNewPapers || 0
-      );
-
     const totalNewDiscovered =
       Number(
         tracker.totalNewPapers || 0
@@ -7576,11 +7571,6 @@ function matchesAdvancedCriteria(
         <div class="tracker-readout-cell">
           <span class="tracker-readout-value">${papersTracked}</span>
           <span class="tracker-readout-label">Papers tracked</span>
-        </div>
-
-        <div class="tracker-readout-cell${newOnLastCheck > 0 ? " tracker-readout-cell-active" : ""}">
-          <span class="tracker-readout-value">${newOnLastCheck}</span>
-          <span class="tracker-readout-label">New last check</span>
         </div>
 
         <div class="tracker-readout-cell">
@@ -7668,9 +7658,14 @@ function matchesAdvancedCriteria(
 
                 <div class="tracker-card-title">
                   <span class="tracker-specimen-no">${specimenNumber}</span>
-                  <h3 class="tracker-id-label">
-                    ${escapeHtml(getTrackerShortLabel(tracker))}
-                  </h3>
+                  <div class="tracker-card-copy">
+                    <h3 class="tracker-id-label">
+                      ${escapeHtml(getTrackerShortLabel(tracker))}
+                    </h3>
+                    <p class="tracker-topic-meta">
+                      ${escapeHtml(getTrackerSecondaryLabel(tracker))}
+                    </p>
+                  </div>
                 </div>
 
                 <div class="tracker-card-status">
@@ -7689,8 +7684,8 @@ function matchesAdvancedCriteria(
                   type="button"
                   class="ghost-button view-tracker-button tracker-action-icon-button"
                   data-tracker-id="${trackerId}"
-                  aria-label="View tracked results"
-                  title="View tracked results"
+                  aria-label="View tracked papers"
+                  title="View tracked papers"
                 >
                   ${ICONS.eye}
                 </button>
@@ -7699,8 +7694,8 @@ function matchesAdvancedCriteria(
                   type="button"
                   class="ghost-button check-tracker-button tracker-action-icon-button"
                   data-tracker-id="${trackerId}"
-                  aria-label="Check tracker now"
-                  title="Check tracker now"
+                  aria-label="Check for new papers"
+                  title="Check for new papers"
                 >
                   ${ICONS.refresh}
                 </button>
@@ -7807,9 +7802,7 @@ function matchesAdvancedCriteria(
           groupLabels.join(" AND ");
 
 
-        return combined.length > 60
-          ? `${combined.slice(0, 57)}...`
-          : combined;
+        return combined;
 
       }
 
@@ -7869,6 +7862,68 @@ function matchesAdvancedCriteria(
 
     return "Custom research profile";
 
+  }
+
+
+  function getTrackerSecondaryLabel(tracker) {
+    const criteria = tracker?.criteria || {};
+    const groups = Array.isArray(criteria.keywordGroups)
+      ? criteria.keywordGroups.filter(group =>
+          Array.isArray(group?.keywords) &&
+          group.keywords.some(item => String(item?.keyword || "").trim())
+        )
+      : [];
+
+    const groupedTerms = groups.flatMap(group =>
+      group.keywords
+        .map(item => String(item?.keyword || "").trim())
+        .filter(Boolean)
+    );
+
+    const sourceTerms = Array.isArray(criteria.keywords) && criteria.keywords.length
+      ? criteria.keywords
+      : groupedTerms;
+
+    const uniqueTerms = Array.from(new Set(
+      sourceTerms
+        .map(term => String(term || "").trim())
+        .filter(Boolean)
+        .map(term => term.toLocaleLowerCase())
+    ));
+
+    const details = [];
+
+    if (uniqueTerms.length) {
+      details.push(
+        `${uniqueTerms.length} search term${uniqueTerms.length === 1 ? "" : "s"}`
+      );
+
+      if (groups.length > 1) {
+        details.push(`${groups.length} keyword groups`);
+      }
+    }
+
+    if (criteria.author && uniqueTerms.length) {
+      details.push(`Author: ${criteria.author}`);
+    }
+
+    if (criteria.journal && uniqueTerms.length) {
+      details.push(`Journal: ${criteria.journal}`);
+    }
+
+    if (criteria.field && uniqueTerms.length) {
+      details.push(`Field: ${criteria.field}`);
+    }
+
+    if (details.length) {
+      return details.join(" · ");
+    }
+
+    if (criteria.author) return "Author-specific monitoring";
+    if (criteria.journal) return "Journal monitoring";
+    if (criteria.field) return "Research field monitoring";
+
+    return "Custom research profile";
   }
 
 
