@@ -10,8 +10,8 @@ assert.ok(html.includes('<script src="app.js?v='), "The app script must use a ca
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
 assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="workbench.js?v='), "The app must load before the workbench.");
 
-assert.ok(html.includes('workbench.js?v=library-details-notes-status-icons-20261217'),
-  "The workbench script URL must change after the Library card redesign so browsers do not reuse a cached script.");
+assert.ok(html.includes('workbench.js?v=workspace-icons-delete-scopes-semantic-tags-20261217'),
+  "The workbench script URL must change after the cross-workspace icon, deletion and tag redesign.");
 
 const navAuditMarkupStart = workbench.indexOf("sidebar.innerHTML='");
 const navAuditMarkupEnd = workbench.indexOf("';\n    document.body.appendChild(sidebar);", navAuditMarkupStart);
@@ -1489,8 +1489,10 @@ assert.equal(libraryScopeData.reviews[0].papers.length,2,
 const detailStart=workbench.indexOf("  function details(p) {");
 const detailEnd=workbench.indexOf("  function notesAndTags",detailStart);
 const detailSource=workbench.slice(detailStart,detailEnd);
-assert.ok(detailSource.indexOf('<h3>Abstract</h3>')<detailSource.indexOf('class="swa-detail-actions"'),
-  "Citations, references and copy citation must appear below the abstract.");
+const abstractAssemblyIndex=detailSource.indexOf("'<h3>Abstract</h3>");
+const citationAssemblyIndex=detailSource.indexOf("graphActions +",abstractAssemblyIndex);
+assert.ok(abstractAssemblyIndex>=0 && citationAssemblyIndex>abstractAssemblyIndex,
+  "Citations, references and copy citation must appear below the abstract in the rendered modal.");
 assert.ok(workbench.includes('swa-modal-close-top') &&
   workbench.includes('swa-modal-close-bottom') &&
   workbench.includes('aria-label="Close dialog"') &&
