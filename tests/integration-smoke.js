@@ -1284,3 +1284,75 @@ assert.ok(projectBackHandler.includes('activeProject=null') &&
 assert.ok(workbench.includes('data.projects=merge(data.projects,incoming.projects||[],"id")') &&
   workbench.includes('["library","collections","projects","reviews","history"]'),
   "Project data should survive backup merge and restore.");
+
+
+// Removing a Library paper must clean Project links without deleting Literature Review records.
+const libraryRenderRemovalStart = workbench.indexOf("  function renderLibrary(panel, favoritesOnly) {");
+const libraryRenderRemovalEnd = workbench.indexOf("  function renderReviews(panel)", libraryRenderRemovalStart);
+assert.ok(libraryRenderRemovalStart >= 0 && libraryRenderRemovalEnd > libraryRenderRemovalStart,
+  "Could not isolate Library card rendering.");
+const libraryRenderRemovalSource = workbench.slice(libraryRenderRemovalStart, libraryRenderRemovalEnd);
+assert.ok(libraryRenderRemovalSource.includes('data-action="remove-lib"') &&
+  libraryRenderRemovalSource.includes("Remove from Library"),
+  "Every saved Library paper card must provide a Remove from Library action.");
+assert.ok(workbench.includes('else if(a==="remove-lib")removeLibraryPaper(key);'),
+  "The Library removal action must call the shared removal handler.");
+
+const libraryRemovalHelperStart = workbench.indexOf("  function removeLibraryPaper(key) {");
+const libraryRemovalHelperEnd = workbench.indexOf("  function normalizeLibraryTags(tags)", libraryRemovalHelperStart);
+assert.ok(libraryRemovalHelperStart >= 0 && libraryRemovalHelperEnd > libraryRemovalHelperStart,
+  "Could not isolate the Library removal helper.");
+const libraryRemovalData = {
+  library:[
+    {key:"paper-1",paper:{title:"Paper to remove"}},
+    {key:"paper-2",paper:{title:"Paper to keep"}}
+  ],
+  projects:[
+    {id:"project-1",paperKeys:["paper-1","paper-2"]},
+    {id:"project-2",paperKeys:["paper-1"]}
+  ],
+  reviews:[{id:"review-1",papers:[{key:"paper-1",decision:"include"}]}]
+};
+let allowLibraryRemoval = false;
+let libraryRemovalConfirmation = "";
+let libraryRemovalSaveCount = 0;
+let libraryRemovalRenderCount = 0;
+let libraryRemovalCountUpdateCount = 0;
+let libraryRemovalToast = "";
+const removeLibraryPaperTest = vm.runInNewContext(
+  "(function(){" + workbench.slice(libraryRemovalHelperStart, libraryRemovalHelperEnd).trim() +
+  ";return removeLibraryPaper;})()",
+  {
+    data:libraryRemovalData,
+    libraryEntry:key=>libraryRemovalData.library.find(entry=>entry.key===key),
+    confirm:message=>{libraryRemovalConfirmation=message;return allowLibraryRemoval;},
+    save:()=>{libraryRemovalSaveCount++;},
+    updateSidebarCounts:()=>{libraryRemovalCountUpdateCount++;},
+    render:()=>{libraryRemovalRenderCount++;},
+    toast:message=>{libraryRemovalToast=message;}
+  }
+);
+assert.equal(removeLibraryPaperTest("missing-paper"), false,
+  "Removing a paper that is not in the Library must be a no-op.");
+assert.equal(removeLibraryPaperTest("paper-1"), false,
+  "Cancelling the confirmation must leave the Library unchanged.");
+assert.deepEqual(Array.from(libraryRemovalData.library,entry=>entry.key),["paper-1","paper-2"],
+  "Cancelling removal must preserve the Library record.");
+assert.ok(libraryRemovalConfirmation.includes("Projects") &&
+  libraryRemovalConfirmation.includes("Literature Reviews"),
+  "The confirmation must explain the impact on Projects and Literature Reviews.");
+allowLibraryRemoval = true;
+assert.equal(removeLibraryPaperTest("paper-1"), true,
+  "Confirming removal must remove the selected paper from the Library.");
+assert.deepEqual(Array.from(libraryRemovalData.library,entry=>entry.key),["paper-2"],
+  "The selected paper must be removed from My Library.");
+assert.deepEqual(Array.from(libraryRemovalData.projects[0].paperKeys),["paper-2"],
+  "The selected paper's link must be removed from the first Project.");
+assert.deepEqual(Array.from(libraryRemovalData.projects[1].paperKeys),[],
+  "The selected paper's link must be removed from every Project.");
+assert.equal(libraryRemovalData.reviews[0].papers[0].key,"paper-1",
+  "Existing Literature Review records must remain intact.");
+assert.equal(libraryRemovalSaveCount,1);
+assert.equal(libraryRemovalRenderCount,1);
+assert.equal(libraryRemovalCountUpdateCount,1);
+assert.equal(libraryRemovalToast,"Paper removed from My Library and Projects.");
