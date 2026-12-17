@@ -267,7 +267,7 @@
   function uiIconMarkup(name){
     const paths={
       details:'<path d="M6 3.75h8l4 4v12.5H6z"/><path d="M14 3.75v4h4M9 12h6M9 15.5h6"/>',
-      tag:'<path d="M0 3C0 1.343 1.343 0 3 0h7.847c.797 0 1.556.319 2.155.919l11.222 11.222c1.172 1.172 1.172 3.072 0 4.243l-9.619 9.619c-1.172 1.172-3.071 1.172-4.243 0L.919 14.919A3.02 3.02 0 0 1 0 12.764V3zM4.5 7.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 1 0 0 3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" transform="translate(1 1) scale(.9167)"/>',
+      tag:'<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
       favorite:'<path d="m12 3.7 2.55 5.17 5.7.83-4.13 4.03.98 5.69L12 16.73l-5.1 2.69.97-5.69-4.13-4.03 5.71-.83L12 3.7Z"/>',
       library:'<path d="M6 3.75h12v17l-6-3.7-6 3.7z"/><path d="M12 7v6M9 10h6"/>',
       review:'<path d="M4 5.5c2.8-1 5.5-.6 8 1.2 2.5-1.8 5.2-2.2 8-1.2v13c-2.8-1-5.5-.6-8 1.2-2.5-1.8-5.2-2.2-8-1.2z"/><path d="M12 6.7v13M16 9.5v5M13.5 12h5"/>',
