@@ -778,7 +778,7 @@
       ".swa-ot-summary{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}",
       ".swa-ot-summary span{padding:7px 10px;border:1px solid var(--line);border-radius:7px;font-size:12px;color:var(--ink-muted)}",
       ".swa-ot-summary strong{color:var(--ink);margin-right:4px}",
-      ".swa-ot-association{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:11px 0;border-bottom:1px solid var(--line)}",
+      ".swa-ot-association{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:11px 0;border:0;border-bottom:1px solid var(--line);width:100%;background:transparent;color:var(--ink);text-align:left;cursor:pointer;font:inherit}",
       ".swa-ot-association:last-child{border-bottom:0}",
       ".swa-ot-association strong{font-size:13px}",
       ".swa-ot-association small{display:block;color:var(--ink-muted);margin-top:4px;line-height:1.4}",
