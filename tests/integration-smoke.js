@@ -1141,7 +1141,7 @@ const statusEnd = workbench.indexOf("  function levenshteinDistance(a,b) {", sta
 const getLibraryStatus = vm.runInNewContext("(" + workbench.slice(statusStart, statusEnd).trim() + ")", {});
 assert.equal(getLibraryStatus({important:true}), "important", "Older Library records with the important flag must retain that status.");
 assert.equal(getLibraryStatus({status:"read"}), "read");
-assert.ok(workbench.includes("paperLabelsMarkup(getLibraryStatus(e), e.tags)"), "Library and Favorites cards must show tags beside reading status.");
+assert.ok(workbench.includes("libraryCardTagsMarkup(e.tags)") && workbench.includes("swa-library-card-tags"), "Library and Favorites cards must show a compact tag summary beneath the paper citation.");
 assert.ok(workbench.includes("syncPaperCardTags(card, entry)"), "Search result cards must display the matching saved paper tags.");
 assert.ok(workbench.includes('id="swaLibStatusFilter"') && workbench.includes('id="swaLibTagFilter"'), "The Library must filter by reading status and paper tag.");
 assert.ok(workbench.includes('option value="published-newest"') && workbench.includes('option value="published-oldest"'), "The Library must sort publication dates in both directions.");
