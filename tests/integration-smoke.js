@@ -10,8 +10,25 @@ assert.ok(html.includes('<script src="app.js?v='), "The app script must use a ca
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
 assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="workbench.js?v='), "The app must load before the workbench.");
 
-assert.ok(html.includes('workbench.js?v=lucide-tag-icon-20261217-r5'),
-  "The workbench script URL must change after the reading-status and paper-icon refinement.");
+assert.ok(html.includes('workbench.js?v=library-actions-review-picker-delete-scopes-20261217-r1') &&
+  html.includes('app.js?v=tracked-delete-icon-right-20261217-r1'),
+  "The modified tracked-card and workspace scripts must have refreshed cache URLs.");
+
+const trackedActionsStart = app.indexOf('<div class="tracker-actions">');
+const trackedActionsEnd = app.indexOf('</div>', trackedActionsStart);
+assert.ok(trackedActionsStart >= 0 && trackedActionsEnd > trackedActionsStart,
+  "Could not isolate tracked-card actions.");
+const trackedActionsMarkup = app.slice(trackedActionsStart, trackedActionsEnd);
+assert.ok(trackedActionsMarkup.includes('class="ghost-button view-tracker-button"') &&
+  trackedActionsMarkup.includes('class="ghost-button check-tracker-button"') &&
+  trackedActionsMarkup.includes('class="ghost-button ghost-button-danger delete-tracker-button tracker-delete-icon-button"') &&
+  trackedActionsMarkup.includes('aria-label="Delete tracked research profile"') &&
+  trackedActionsMarkup.includes('${ICONS.trash}') &&
+  !trackedActionsMarkup.includes('ICONS.trash} Delete'),
+  "Tracked cards must keep View and Check actions and show Delete as a right-aligned icon only.");
+assert.ok(html.includes('.tracker-actions .ghost-button.tracker-delete-icon-button') &&
+  html.includes('align-self: flex-end'),
+  "Tracked-card Delete icon must remain compact and aligned to the right on desktop and mobile.");
 
 const navAuditMarkupStart = workbench.indexOf("sidebar.innerHTML='");
 const navAuditMarkupEnd = workbench.indexOf("';\n    document.body.appendChild(sidebar);", navAuditMarkupStart);
@@ -1434,12 +1451,12 @@ assert.ok(favoriteUpdateSource.includes('button.setAttribute("aria-label", label
 
 // Paper deletion must honor the scope chosen in the three workspace contexts.
 assert.ok(workbench.includes('Remove from this project only') &&
-  workbench.includes('Remove from this project and My Library') &&
+  workbench.includes('Remove from My Library and all Projects') &&
   workbench.includes('Remove from this Literature Review only') &&
-  workbench.includes('Remove from this review and everywhere else') &&
-  workbench.includes('Remove from My Library and Projects') &&
-  workbench.includes('Remove everywhere'),
-  "Each paper removal route must explain its available scopes before committing.");
+  workbench.includes('Delete everywhere') &&
+  workbench.includes('Literature Review records were kept') &&
+  workbench.includes('Choose how broadly to remove this paper'),
+  "Paper deletion choices must state clear scopes and exactly which records are retained.");
 assert.ok(workbench.includes('data-action="delete-paper-choice"') &&
   workbench.includes("function applyPaperDeletion(kind,id,key,scope)"),
   "Paper deletion must be handled by one scope-aware operation.");
@@ -1483,12 +1500,19 @@ assert.deepEqual(Array.from(projectOnlyData.reviews[0].papers,entry=>entry.key),
   "Project-only removal must preserve Library records and all review screening data.");
 
 const projectLibraryData=deletionData();
-executeDeletion("project","pr1","p1","project-library",projectLibraryData);
+executeDeletion("project","pr1","p1","library-projects",projectLibraryData);
 assert.deepEqual(Array.from(projectLibraryData.library,entry=>entry.key),["p2"]);
 assert.deepEqual(Array.from(projectLibraryData.projects[0].paperKeys),["p2"]);
 assert.deepEqual(Array.from(projectLibraryData.projects[1].paperKeys),[]);
 assert.equal(projectLibraryData.reviews[0].papers.length,2,
-  "Project plus Library removal must keep literature-screening records intact.");
+  "Removing from Library and Projects must keep literature-screening records intact.");
+
+const projectEverywhereData=deletionData();
+executeDeletion("project","pr1","p1","everywhere",projectEverywhereData);
+assert.deepEqual(Array.from(projectEverywhereData.library,entry=>entry.key),["p2"]);
+assert.ok(projectEverywhereData.projects.every(project=>!project.paperKeys.includes("p1")));
+assert.ok(projectEverywhereData.reviews.every(review=>review.papers.every(record=>record.key!=="p1")),
+  "Delete everywhere from a Project must remove the paper from Library, every Project and every Review.");
 
 const reviewOnlyData=deletionData();
 executeDeletion("review","r1","p1","review-only",reviewOnlyData);
@@ -1531,18 +1555,35 @@ assert.ok(workbench.includes('data-tooltip="Close workspace"') &&
 const searchStart=workbench.indexOf("  function decorate() {");
 const searchEnd=workbench.indexOf("  function onResults(ev)",searchStart);
 const searchSource=workbench.slice(searchStart,searchEnd);
-["toggle-favorite","save-paper","search-notes","details","review-paper","add-to-project"].forEach(action=>{
+["details","search-notes","toggle-favorite","save-paper","add-to-project","review-paper"].forEach(action=>{
   assert.ok(searchSource.includes('paperActionIcon("'+action+'"'),
     "Search results must use an icon for "+action+".");
 });
+const searchActionOrder = ["details","search-notes","toggle-favorite","save-paper","add-to-project","review-paper"]
+  .map(action => searchSource.indexOf('paperActionIcon("'+action+'"'));
+assert.ok(searchActionOrder.every((position,index)=>position>=0&&(index===0||position>searchActionOrder[index-1])),
+  "Search-result icons must follow Library order, with Project and Review actions after the Library actions.");
 assert.ok(searchSource.includes('paperActionIcon("save-paper",isSaved?"Saved to My Library":"Save to My Library"') &&
   searchSource.includes('isSaved?"is-saved":""') &&
   searchSource.includes('saveButton.classList.toggle("is-saved",isSaved)') &&
   workbench.includes(".swa-action-icon.is-saved{background:#e5f5eb"),
   "The Save to My Library icon must visibly change to green after saving.");
-assert.ok(workbench.includes("function openReviewPicker(paper)") &&
-  workbench.includes('data-action="add-paper-to-review"'),
-  "Search results must allow a destination Literature Review to be selected.");
+const reviewPickerStart = workbench.indexOf("  function openReviewPicker(paper){");
+const reviewPickerEnd = workbench.indexOf("  function renderReviews(panel)", reviewPickerStart);
+assert.ok(reviewPickerStart >= 0 && reviewPickerEnd > reviewPickerStart,
+  "Could not isolate the Literature Review picker.");
+const reviewPickerSource = workbench.slice(reviewPickerStart, reviewPickerEnd);
+assert.ok(reviewPickerSource.includes('data-action="add-paper-to-review"') &&
+  reviewPickerSource.includes('data-action="create-review-from-paper"') &&
+  reviewPickerSource.includes('class="swa-project-picker-option swa-picker-create-option"') &&
+  reviewPickerSource.includes("No Literature Reviews yet") &&
+  !reviewPickerSource.includes("createReview()") &&
+  !reviewPickerSource.includes('class="swa-btn"'),
+  "The Review picker must show a consistent choice for existing and new reviews, including when none exist.");
+assert.ok(workbench.includes('const review=paper?createReview():null;') &&
+  workbench.includes('if(review){') &&
+  workbench.includes('$("#swaModal").hidden=true;'),
+  "Cancelling new Review creation must leave its picker open.");
 
 const projectStart=workbench.indexOf("  function renderProject(panel,project){");
 const projectEnd=workbench.indexOf("  function addCurrentResultsToProject",projectStart);
@@ -1566,5 +1607,12 @@ const libraryCardSource=workbench.slice(
   workbench.indexOf("  function renderReviews(panel)")
 );
 assert.ok(libraryCardSource.includes("libraryStatusControlMarkup(e)") &&
+  libraryCardSource.includes('data-tooltip="Notes & Tags"') &&
+  libraryCardSource.includes('data-action="add-to-project"') &&
+  libraryCardSource.includes('data-action="review-paper"'),
+  "Favorites and My Library must expose compact Add to Project and Add to Review icon actions.");
+const libraryActionsOrder = "detailAction + tagAction + favoriteAction + libraryStatusControlMarkup(e) + addProjectAction + addReviewAction + removeAction";
+assert.ok((libraryCardSource.match(new RegExp(libraryActionsOrder.replace(/[.*+?^${}()|[\]\\]/g, "\\assert.ok(libraryCardSource.includes("libraryStatusControlMarkup(e)") &&
   libraryCardSource.includes('data-tooltip="Notes & Tags"'),
-  "Favorites and My Library must retain compact icon actions and the status menu.");
+  "Favorites and My Library must retain compact icon actions and the status menu.");"), "g")) || []).length === 2,
+  "Both My Library and Favorites must keep the same Details, Tags, Favorite, Status, Project, Review, Delete action order.");
