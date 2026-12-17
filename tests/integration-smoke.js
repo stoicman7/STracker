@@ -10,7 +10,7 @@ assert.ok(html.includes('<script src="app.js?v='), "The app script must use a ca
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
 assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="workbench.js?v='), "The app must load before the workbench.");
 
-assert.ok(html.includes('workbench.js?v=library-card-hierarchy-20261217'),
+assert.ok(html.includes('workbench.js?v=library-card-controls-refine-20261217'),
   "The workbench script URL must change after the Library card redesign so browsers do not reuse a cached script.");
 
 const navAuditMarkupStart = workbench.indexOf("sidebar.innerHTML='");
@@ -1325,8 +1325,11 @@ assert.ok(compactLibraryTags.includes("+2 more") &&
 
 assert.ok(workbench.includes("height:32px;min-height:32px") &&
   workbench.includes("min-width:112px;max-width:132px") &&
+  workbench.includes("width:32px;min-width:32px;height:32px;min-height:32px") &&
   workbench.includes("@media(max-width:650px){.swa-library-entry"),
-  "Library action controls must use consistent heights and wrap on small screens.");
+  "All Library actions, including the trash hit area, must share a 32px control height and wrap on small screens.");
+assert.ok(workbench.includes("swa-library-tag-pill{background:var(--paper-sunken);border-color:transparent;color:var(--ink-muted)}"),
+  "Library tag chips must use a muted neutral treatment instead of competing with the paper title.");
 const favoriteUpdateStart = workbench.indexOf("  function updateFavoriteButtons(key, favorite) {");
 const favoriteUpdateEnd = workbench.indexOf("  function createReview()", favoriteUpdateStart);
 assert.ok(favoriteUpdateStart >= 0 && favoriteUpdateEnd > favoriteUpdateStart,
