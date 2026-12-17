@@ -7687,18 +7687,22 @@ function matchesAdvancedCriteria(
 
                 <button
                   type="button"
-                  class="ghost-button view-tracker-button"
+                  class="ghost-button view-tracker-button tracker-action-icon-button"
                   data-tracker-id="${trackerId}"
+                  aria-label="View tracked results"
+                  title="View tracked results"
                 >
-                  ${ICONS.eye} View results
+                  ${ICONS.eye}
                 </button>
 
                 <button
                   type="button"
-                  class="ghost-button check-tracker-button"
+                  class="ghost-button check-tracker-button tracker-action-icon-button"
                   data-tracker-id="${trackerId}"
+                  aria-label="Check tracker now"
+                  title="Check tracker now"
                 >
-                  ${ICONS.refresh} Check now
+                  ${ICONS.refresh}
                 </button>
 
                 <button
