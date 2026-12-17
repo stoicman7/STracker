@@ -1270,6 +1270,13 @@ assert.ok(workbench.includes('data-action="set-status"') &&
   workbench.includes("if(setPaperReadingStatus(key,nextStatus))") &&
   workbench.includes('entry.important=status==="important"'),
   "Selecting a status icon-menu item must persist the correct reading status.");
+const directStatusClickBinding = workbench.indexOf('root.addEventListener("click",ev=>{');
+const directStatusClickEnd = workbench.indexOf('document.addEventListener("click",ev=>{', directStatusClickBinding);
+assert.ok(directStatusClickBinding >= 0 && directStatusClickEnd > directStatusClickBinding &&
+  workbench.slice(directStatusClickBinding,directStatusClickEnd).includes(".swa-status-option[data-action='set-status']") &&
+  workbench.slice(directStatusClickBinding,directStatusClickEnd).includes("ev.stopPropagation()") &&
+  workbench.slice(directStatusClickBinding,directStatusClickEnd).includes("setPaperReadingStatus(statusKey,nextStatus)"),
+  "Reading-status menu choices must be handled directly by the workspace before the generic document click delegate.");
 
 // Exercise Library sorting with date, status and tag fixtures.
 const librarySortStart = workbench.indexOf("  function publicationTimestamp(p) {");
