@@ -1177,8 +1177,8 @@ assert.ok(workbench.includes('else if(a==="tag")notesAndTags(findPaper(key))'), 
 assert.ok(workbench.includes('else if(a==="detail-key")details(findPaper(key))'), "The Details icon must route to scientific details.");
 assert.ok(app.includes("View publication"), "Search-result cards must retain their existing View publication link.");
 
-const familyInfoStart = workbench.indexOf("  function tagFamilyInfo(tag) {");
-const familyColorStart = workbench.indexOf("  function tagFamilyColorIndex(family) {", familyInfoStart);
+const familyInfoStart = workbench.indexOf("  function tagFamilyInfo(tag){");
+const familyColorStart = workbench.indexOf("  function tagFamilyColorIndex(family){", familyInfoStart);
 const familyInfoEnd = workbench.indexOf("  function libraryCardTagsMarkup(tags,familyColors){", familyColorStart);
 assert.ok(familyInfoStart >= 0 && familyColorStart > familyInfoStart && familyInfoEnd > familyColorStart, "Could not isolate tag-family helpers.");
 const tagFamilyInfo = vm.runInNewContext("(" + workbench.slice(familyInfoStart, familyColorStart).trim() + ")", {});
