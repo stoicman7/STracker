@@ -93,20 +93,82 @@
     return (authorsOf(p) || "Unknown authors") + " (" + y + "). " + (p.title || "Untitled") + ". " + journalOf(p) + (doiOf(p) ? ". https://doi.org/" + doiOf(p) : "");
   }
   function libraryEntry(key) { return data.library.find(e => e.key === key); }
-  function removeLibraryPaper(key) {
-    const entry=libraryEntry(key);
-    if(!entry)return false;
-    const title=entry.paper&&entry.paper.title||"this paper";
-    if(!confirm('Remove "'+title+'" from My Library? It will also be removed from Projects. Records already added to Literature Reviews will remain there.'))return false;
+  function removePaperFromLibraryAndProjects(key) {
     data.library=data.library.filter(item=>item.key!==key);
     (data.projects||[]).forEach(project=>{
       if(Array.isArray(project.paperKeys))project.paperKeys=project.paperKeys.filter(paperKey=>paperKey!==key);
     });
+  }
+  function removePaperEverywhere(key) {
+    removePaperFromLibraryAndProjects(key);
+    (data.reviews||[]).forEach(review=>{
+      review.papers=(review.papers||[]).filter(record=>record.key!==key);
+    });
+  }
+  function applyPaperDeletion(kind,id,key,scope) {
+    if(kind==="project"){
+      const project=(data.projects||[]).find(item=>item.id===id);
+      if(!project)return false;
+      if(scope==="project-only")project.paperKeys=(project.paperKeys||[]).filter(paperKey=>paperKey!==key);
+      else if(scope==="project-library")removePaperFromLibraryAndProjects(key);
+      else return false;
+    } else if(kind==="review"){
+      const review=(data.reviews||[]).find(item=>item.id===id);
+      if(!review)return false;
+      if(scope==="review-only")review.papers=(review.papers||[]).filter(record=>record.key!==key);
+      else if(scope==="everywhere")removePaperEverywhere(key);
+      else return false;
+    } else if(kind==="library"){
+      if(!libraryEntry(key))return false;
+      if(scope==="library-projects")removePaperFromLibraryAndProjects(key);
+      else if(scope==="everywhere")removePaperEverywhere(key);
+      else return false;
+    } else return false;
     save();
     updateSidebarCounts();
+    const modal=$("#swaModal");if(modal)modal.hidden=true;
     render();
-    toast("Paper removed from My Library and Projects.");
+    const message=kind==="project"
+      ? (scope==="project-only"?"Paper removed from this project only.":"Paper removed from My Library and all Projects; Literature Review records were preserved.")
+      : kind==="review"
+        ? (scope==="review-only"?"Paper removed from this Literature Review only.":"Paper removed everywhere, including all Literature Reviews.")
+        : (scope==="library-projects"?"Paper removed from My Library and all Projects; Literature Review records were preserved.":"Paper removed everywhere, including all Literature Reviews.");
+    toast(message);
     return true;
+  }
+  function openPaperDeleteChoices(kind,id,key) {
+    const modal=$("#swaModal"),content=$("#swaModalContent");
+    if(!modal||!content)return false;
+    const paper=findPaper(key),title=paper&&paper.title||"this paper";
+    const choices=kind==="project"
+      ? [
+          ["project-only","Remove from this project only","Keep the paper in My Library and all Literature Reviews."],
+          ["project-library","Remove from this project and My Library","Also remove it from every Project. Existing Literature Review records will remain."]
+        ]
+      : kind==="review"
+        ? [
+            ["review-only","Remove from this Literature Review only","Keep it in My Library, Projects and all other Literature Reviews."],
+            ["everywhere","Remove from this review and everywhere else","Also remove it from My Library, every Project and every other Literature Review."]
+          ]
+        : [
+            ["library-projects","Remove from My Library and Projects","Keep existing Literature Review screening records."],
+            ["everywhere","Remove everywhere","Also remove it from every Literature Review."]
+          ];
+    modal.dataset.deleteKind=kind;
+    modal.dataset.deleteId=id||"";
+    modal.dataset.deleteKey=key;
+    content.innerHTML='<h2>Remove paper?</h2><p class="swa-muted swa-delete-paper-title">'+esc(title)+'</p>'+
+      '<p class="swa-muted">Choose exactly where this paper should be removed.</p>'+
+      '<div class="swa-delete-choices">'+choices.map(choice=>
+        '<button type="button" class="swa-delete-choice" data-action="delete-paper-choice" data-delete-scope="'+choice[0]+'">'+
+        '<strong>'+esc(choice[1])+'</strong><span>'+esc(choice[2])+'</span></button>'
+      ).join("")+'</div>';
+    modal.hidden=false;
+    return true;
+  }
+  function removeLibraryPaper(key) {
+    if(!libraryEntry(key))return false;
+    return openPaperDeleteChoices("library","",key);
   }
   function normalizeLibraryTags(tags) {
     const values = Array.isArray(tags) ? tags : String(tags || "").split(",");
