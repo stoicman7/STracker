@@ -585,6 +585,7 @@
         const title = '<h3>' + esc(e.paper.title) + '</h3>';
         const citationMeta = '<p class="swa-library-citation">' + esc(authorsOf(e.paper)) + (journalOf(e.paper) ? ' · ' + esc(journalOf(e.paper)) : '') + '</p>';
         const tags = libraryCardTagsMarkup(e.tags, !favoritesOnly);
+        // Keep each saved paper's reading status visible beside its tags.
         const currentStatus = getLibraryStatus(e);
         const readingStatusTag = '<span class="swa-status-pill swa-status-' + esc(currentStatus) + '">' + esc(currentStatus) + '</span>';
         const libraryCardHeaderLabels = '<div class="swa-library-header-labels">' + readingStatusTag + tags + '</div>';
