@@ -226,7 +226,7 @@
     if (activeTab === "favorites" || activeTab === "library") render();
   }
   function updateFavoriteButtons(key, favorite) {
-    $('[data-action="toggle-favorite"]').forEach(button => {
+    $$('[data-action="toggle-favorite"]').forEach(button => {
       if (button.dataset.key !== key) return;
       button.textContent = favorite ? "★ Favorited" : "☆ Favorite";
       button.classList.toggle("is-favorite", favorite);
@@ -315,7 +315,7 @@
         }
         target.scrollIntoView({behavior:"smooth",block:"start"});
         if(target.id==="searchInput")target.focus({preventScroll:true});
-        $(".swa-side-link",sidebar).forEach(link=>link.classList.toggle("active",link===button));
+        $$(".swa-side-link",sidebar).forEach(link=>link.classList.toggle("active",link===button));
         closeMobileSidebar();
       }
     });
@@ -1311,7 +1311,7 @@
       }
       else if(a==="storage-info"){const kb=(new Blob([JSON.stringify(data)]).size/1024).toFixed(1);alert("Approximate workspace size: "+kb+" KB\nPapers: "+data.library.length+"\nProjects: "+data.projects.length+"\nReviews: "+data.reviews.length+"\nSearches: "+data.history.length);}
       else if(a==="close")$("#swaModal").hidden=true;
-      else if(a==="close-workspace"){activeTab=null;activeProject=null;const section=$("#researchWorkbench");if(section)section.hidden=true;$("#swaSidebar [data-tab]").forEach(x=>x.classList.remove("active"));}
+      else if(a==="close-workspace"){activeTab=null;activeProject=null;const section=$("#researchWorkbench");if(section)section.hidden=true;$$("#swaSidebar [data-tab]").forEach(x=>x.classList.remove("active"));}
     });
     root.addEventListener("input",ev=>{
       if(ev.target.id==="swaLibSearch"){window.swaLibraryQuery=ev.target.value;const pos=ev.target.selectionStart;renderLibrary($("#swaPanel"),activeTab==="favorites");const f=$("#swaLibSearch");f.focus();f.setSelectionRange(pos,pos);}
