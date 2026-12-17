@@ -1212,60 +1212,83 @@
     .tracker-list {
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
       padding-bottom: 24px;
     }
 
     .tracked-topic.tracker-card {
       position: relative;
-      background: var(--paper-sunken);
-
+      background: var(--paper-raised);
       border: 1px solid var(--line);
       border-radius: var(--radius-md);
-
       overflow: hidden;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .tracked-topic.tracker-card:hover {
+      border-color: var(--line-strong);
+      box-shadow: 0 2px 8px rgba(var(--shadow-color), 0.045);
     }
 
     .tracker-card-header {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
-      gap: 12px;
-
-      padding: 16px 18px 12px;
+      gap: 14px;
+      padding: 17px 18px 14px;
     }
 
     .tracker-card-title {
       display: flex;
-      align-items: baseline;
+      align-items: flex-start;
+      flex: 1;
       gap: 10px;
       min-width: 0;
     }
 
     .tracker-specimen-no {
+      flex-shrink: 0;
+      padding-top: 3px;
+      color: var(--ink-faint);
       font-family: var(--font-mono);
       font-size: 11px;
       font-weight: 600;
-      color: var(--ink-faint);
+    }
 
-      flex-shrink: 0;
-      padding-top: 2px;
+    .tracker-card-copy {
+      flex: 1;
+      min-width: 0;
     }
 
     .tracker-id-label {
-      margin: 0;
-      font-family: var(--font-body);
-      font-size: 15.5px;
-      font-weight: 600;
-      color: var(--ink);
-
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
       overflow: hidden;
+      margin: 0;
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 16px;
+      font-weight: 650;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+
+    .tracker-topic-meta {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 1;
+      overflow: hidden;
+      margin: 5px 0 0;
+      color: var(--ink-muted);
+      font-size: 12px;
+      line-height: 1.4;
       text-overflow: ellipsis;
-      white-space: nowrap;
     }
 
     .tracker-card-status {
       flex-shrink: 0;
+      padding-top: 1px;
     }
 
 
@@ -1322,27 +1345,23 @@
        ========================================================= */
 
     .tracker-section {
-      padding: 0 18px 14px;
+      padding: 0 18px;
     }
 
     .tracker-readout {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-
-      background: var(--paper-raised);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-sm);
-
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       overflow: hidden;
+      background: transparent;
+      border-top: 1px solid var(--line);
     }
 
     .tracker-readout-cell {
       display: flex;
       flex-direction: column;
       gap: 3px;
-
-      padding: 12px 12px;
-
+      min-width: 0;
+      padding: 12px 14px;
       border-left: 1px solid var(--line);
     }
 
@@ -1355,10 +1374,14 @@
     }
 
     .tracker-readout-value {
-      font-family: var(--font-mono);
-      font-size: 18px;
-      font-weight: 600;
+      overflow: hidden;
       color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1.25;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
 
@@ -1368,15 +1391,13 @@
 
     .tracker-readout-date {
       font-size: 12.5px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     .tracker-readout-label {
-      font-size: 11px;
       color: var(--ink-muted);
+      font-size: 11px;
       font-weight: 500;
+      line-height: 1.3;
     }
 
 
@@ -1389,8 +1410,7 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
-
-      padding: 12px 18px 16px;
+      padding: 10px 18px 13px;
       border-top: 1px solid var(--line);
     }
 
@@ -1399,9 +1419,9 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 38px;
-      min-width: 38px;
-      height: 38px;
+      width: 36px;
+      min-width: 36px;
+      height: 36px;
       padding: 0;
     }
 
@@ -1694,15 +1714,15 @@
       }
 
       .tracker-readout {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
       }
 
-      .tracker-readout-cell:nth-child(2n+1) {
-        border-left: none;
+      .tracker-readout-cell {
+        padding: 11px 10px;
       }
 
-      .tracker-readout-cell:nth-child(n+3) {
-        border-top: 1px solid var(--line);
+      .tracker-readout-value {
+        font-size: 16px;
       }
     }
 
@@ -1743,14 +1763,40 @@
       }
 
       .tracker-card-header {
-        flex-direction: column;
+        flex-direction: row;
         align-items: flex-start;
+        gap: 10px;
+        padding: 15px 14px 13px;
+      }
+
+      .tracker-card-title {
         gap: 8px;
+      }
+
+      .tracker-section {
+        padding: 0 14px;
+      }
+
+      .tracker-readout-cell {
+        padding: 10px 8px;
+      }
+
+      .tracker-readout-value {
+        font-size: 15px;
+      }
+
+      .tracker-readout-date {
+        font-size: 11.5px;
+      }
+
+      .tracker-readout-label {
+        font-size: 10px;
       }
 
       .tracker-actions {
         flex-direction: row;
         align-items: center;
+        padding: 9px 14px 12px;
       }
 
       .tracker-actions .ghost-button {
@@ -1759,9 +1805,9 @@
 
       .tracker-actions .ghost-button.tracker-action-icon-button,
       .tracker-actions .ghost-button.tracker-delete-icon-button {
-        width: 38px;
-        min-width: 38px;
-        height: 38px;
+        width: 36px;
+        min-width: 36px;
+        height: 36px;
         align-self: center;
       }
 
