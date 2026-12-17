@@ -10,8 +10,8 @@ assert.ok(html.includes('<script src="app.js?v='), "The app script must use a ca
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
 assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="workbench.js?v='), "The app must load before the workbench.");
 
-assert.ok(html.includes('workbench.js?v=workspace-icons-delete-scopes-semantic-tags-20261217'),
-  "The workbench script URL must change after the cross-workspace icon, deletion and tag redesign.");
+assert.ok(html.includes('workbench.js?v=reading-glasses-tag-triangle-status-label-icons-20261217'),
+  "The workbench script URL must change after the reading-status and paper-icon refinement.");
 
 const navAuditMarkupStart = workbench.indexOf("sidebar.innerHTML='");
 const navAuditMarkupEnd = workbench.indexOf("';\n    document.body.appendChild(sidebar);", navAuditMarkupStart);
