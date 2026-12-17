@@ -10,8 +10,8 @@ assert.ok(html.includes('<script src="app.js?v='), "The app script must use a ca
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
 assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="workbench.js?v='), "The app must load before the workbench.");
 
-assert.ok(html.includes('workbench.js?v=small-red-trash-icon-20261217'),
-  "The workbench script URL must change after the small red trash icon update so browsers do not reuse a cached script.");
+assert.ok(html.includes('workbench.js?v=library-card-hierarchy-20261217'),
+  "The workbench script URL must change after the Library card redesign so browsers do not reuse a cached script.");
 
 const navAuditMarkupStart = workbench.indexOf("sidebar.innerHTML='");
 const navAuditMarkupEnd = workbench.indexOf("';\n    document.body.appendChild(sidebar);", navAuditMarkupStart);
@@ -1285,6 +1285,57 @@ assert.ok(workbench.includes('data.projects=merge(data.projects,incoming.project
   workbench.includes('["library","collections","projects","reviews","history"]'),
   "Project data should survive backup merge and restore.");
 
+
+// Library cards should prioritize the title, keep tags compact, and use aligned actions.
+const libraryCardRedesignStart = workbench.indexOf("  function renderLibrary(panel, favoritesOnly) {");
+const libraryCardRedesignEnd = workbench.indexOf("  function renderReviews(panel)", libraryCardRedesignStart);
+assert.ok(libraryCardRedesignStart >= 0 && libraryCardRedesignEnd > libraryCardRedesignStart,
+  "Could not isolate the redesigned Library renderer.");
+const libraryCardRedesignSource = workbench.slice(libraryCardRedesignStart, libraryCardRedesignEnd);
+const libraryTitleMarkupPosition = libraryCardRedesignSource.indexOf("'<h3>' + esc(e.paper.title)");
+const libraryTagMarkupPosition = libraryCardRedesignSource.indexOf("libraryCardTagsMarkup(e.tags)");
+const libraryActionMarkupPosition = libraryCardRedesignSource.indexOf('class="swa-actions swa-library-actions"');
+assert.ok(libraryTitleMarkupPosition >= 0 && libraryTitleMarkupPosition < libraryTagMarkupPosition &&
+  libraryTagMarkupPosition < libraryActionMarkupPosition,
+  "A Library card must show the paper title and citation before its tags and actions.");
+assert.ok(libraryCardRedesignSource.includes('aria-label="Edit tags"') &&
+  libraryCardRedesignSource.includes('aria-label="Reading status"') &&
+  libraryCardRedesignSource.includes("aria-pressed="),
+  "Compact icon actions and the reading-status control must remain accessible.");
+
+const libraryCardTagHelperStart = workbench.indexOf("  function libraryCardTagsMarkup(tags){");
+const libraryCardTagHelperEnd = workbench.indexOf("  function syncPaperCardTags", libraryCardTagHelperStart);
+assert.ok(libraryCardTagHelperStart >= 0 && libraryCardTagHelperEnd > libraryCardTagHelperStart,
+  "Could not isolate the compact Library tag helper.");
+const libraryCardTagHelper = workbench.slice(libraryCardTagHelperStart, libraryCardTagHelperEnd);
+const libraryCardTagMarkupTest = vm.runInNewContext(
+  "(function(){" + libraryCardTagHelper.trim() + ";return libraryCardTagsMarkup;})()",
+  {
+    normalizeLibraryTags: tags => Array.from(new Set((tags || []).map(tag => String(tag).trim()).filter(Boolean))),
+    tagColorIndex: () => 0,
+    esc: value => String(value).replace(/[&<>"']/g, character => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[character]))
+  }
+);
+const compactLibraryTags = libraryCardTagMarkupTest(["Nutrition","Dairy cattle","Forage","Protein"]);
+assert.equal((compactLibraryTags.match(/class="swa-tag-pill/g) || []).length,2,
+  "Library cards should display only the first two tag chips.");
+assert.ok(compactLibraryTags.includes("+2 more") &&
+  compactLibraryTags.includes('title="Forage, Protein"'),
+  "Additional tags should be summarized without losing access to their names.");
+
+assert.ok(workbench.includes("height:32px;min-height:32px") &&
+  workbench.includes("min-width:112px;max-width:132px") &&
+  workbench.includes("@media(max-width:650px){.swa-library-entry"),
+  "Library action controls must use consistent heights and wrap on small screens.");
+const favoriteUpdateStart = workbench.indexOf("  function updateFavoriteButtons(key, favorite) {");
+const favoriteUpdateEnd = workbench.indexOf("  function createReview()", favoriteUpdateStart);
+assert.ok(favoriteUpdateStart >= 0 && favoriteUpdateEnd > favoriteUpdateStart,
+  "Could not isolate favorite button updates.");
+const favoriteUpdateSource = workbench.slice(favoriteUpdateStart, favoriteUpdateEnd);
+assert.ok(favoriteUpdateSource.includes('button.setAttribute("aria-label", label)') &&
+  favoriteUpdateSource.includes('button.title = label') &&
+  !favoriteUpdateSource.includes("button.textContent"),
+  "Favorite state changes must preserve the icon and update its accessible label.");
 
 // Removing a Library paper must clean Project links without deleting Literature Review records.
 const libraryRenderRemovalStart = workbench.indexOf("  function renderLibrary(panel, favoritesOnly) {");
