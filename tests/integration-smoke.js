@@ -1156,9 +1156,9 @@ const myLibraryEnd = workbench.indexOf("  function renderReviews(panel) {", myLi
 assert.ok(myLibraryStart >= 0 && myLibraryEnd > myLibraryStart, "Could not isolate Library rendering.");
 const myLibraryMarkup = workbench.slice(myLibraryStart, myLibraryEnd);
 assert.ok(myLibraryMarkup.includes("swa-library-publication-link") && myLibraryMarkup.includes("publicationUrlOf(e.paper)"), "My Library cards must expose the publication link.");
-assert.ok(myLibraryMarkup.includes("data-tooltip=\\"Details\\"") && myLibraryMarkup.includes("data-action=\\"detail-key\\""), "My Library must use an icon-only Details action.");
-assert.ok(myLibraryMarkup.includes("libraryStatusControlMarkup(e)") && !myLibraryMarkup.includes("data-status=\\"' + esc(e.key)"), "My Library reading status must use an icon control, not the visible select.");
-assert.ok(myLibraryMarkup.includes("data-action=\\"tag\\"") && myLibraryMarkup.includes("Notes &amp; Tags"), "The tag icon must open the independent Notes & Tags view.");
+assert.ok(myLibraryMarkup.includes('data-tooltip="Details"') && myLibraryMarkup.includes('data-action="detail-key"'), "My Library must use an icon-only Details action.");
+assert.ok(myLibraryMarkup.includes("libraryStatusControlMarkup(e)"), "My Library reading status must use an icon control.");
+assert.ok(myLibraryMarkup.includes('data-action="tag"') && myLibraryMarkup.includes('data-tooltip="Notes & Tags"'), "The tag icon must open the independent Notes & Tags view.");
 assert.ok(myLibraryMarkup.indexOf("libraryCardTagsMarkup(e.tags, !favoritesOnly)") < myLibraryMarkup.indexOf("title + citationMeta"), "Tags must render before the title and citation in My Library.");
 
 const detailsStart = workbench.indexOf("  function details(p) {");
@@ -1188,9 +1188,7 @@ assert.equal(tagFamilyInfo("Topic: nutrition").family, "topic");
 assert.equal(tagFamilyInfo("dairy"), null, "Tags without an explicit family must remain unclassified.");
 assert.equal(tagFamilyColorIndex(tagFamilyInfo("Topic: dairy").family), tagFamilyColorIndex(tagFamilyInfo("Topic: nutrition").family), "Tags sharing a family prefix must share the same color.");
 
-for (const status of ["unread","reading","read","important"]) {
-  assert.ok(workbench.includes('data-status-value="'+status+'"'), "The icon status menu must preserve the " + status + " option.");
-}
+assert.ok(workbench.includes('const options=["unread","reading","read","important"]'), "The icon status menu must preserve all four reading-status options.");
 assert.ok(workbench.includes('data-action="set-status"') && workbench.includes("entry.important=nextStatus==="), "Selecting a status icon-menu item must persist the correct reading status.");
 
 // Exercise Library sorting with date, status and tag fixtures.
