@@ -1344,10 +1344,18 @@ assert.ok(libraryCardAssemblyStart >= 0 && libraryTagMarkupPosition < libraryTit
   libraryPublicationMarkupPosition < libraryActionMarkupPosition,
   "My Library cards must show tags first, followed by title, citation, publication link and actions.");
 assert.ok(libraryCardRedesignSource.includes('aria-label="Notes and tags"') &&
-  libraryCardRedesignSource.includes('aria-label="Reading status: ') &&
   libraryCardRedesignSource.includes("aria-pressed=") &&
-  libraryCardRedesignSource.includes('data-tooltip="Details"'),
-  "Icon-only Library controls must retain accessible labels and tooltips.");
+  libraryCardRedesignSource.includes('data-tooltip="Details"') &&
+  libraryCardRedesignSource.includes("libraryStatusControlMarkup(e)"),
+  "My Library icon controls must retain their accessible labels and route through the status helper.");
+const statusControlStart = workbench.indexOf("  function libraryStatusControlMarkup(entry){");
+const statusControlEnd = workbench.indexOf("  function syncPaperCardTags", statusControlStart);
+assert.ok(statusControlStart >= 0 && statusControlEnd > statusControlStart, "Could not isolate the reading-status control.");
+const statusControlSource = workbench.slice(statusControlStart, statusControlEnd);
+assert.ok(statusControlSource.includes('aria-label="Reading status: ') &&
+  statusControlSource.includes('data-tooltip="') &&
+  statusControlSource.includes('data-action="set-status"'),
+  "The reading-status icon and its menu options must be accessible and labelled.");
 
 const libraryCardTagHelperStart = workbench.indexOf("  function libraryCardTagsMarkup(tags,familyColors){");
 const libraryCardTagHelperEnd = workbench.indexOf("  function syncPaperCardTags", libraryCardTagHelperStart);
