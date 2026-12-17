@@ -316,7 +316,7 @@
   function updateSidebarCounts() {
     const counts={tracked:document.querySelectorAll("#trackedTopics .tracker-card").length,library:data.library.length,projects:data.projects.length,reviews:data.reviews.length,history:data.history.length};
     Object.keys(counts).forEach(key=>{const el=$('[data-count="'+key+'"]');if(el)el.textContent=String(counts[key]);});
-    $("#swaSidebar [data-tab]").forEach(button=>button.classList.toggle("active",button.dataset.tab===activeTab||(activeTab==="project"&&button.dataset.tab==="projects")));
+    $$("#swaSidebar [data-tab]").forEach(button=>button.classList.toggle("active",button.dataset.tab===activeTab||(activeTab==="project"&&button.dataset.tab==="projects")));
   }
   function setTab(t) {
     activeTab=t; activeReview=null; activeProject=null;
