@@ -1383,7 +1383,9 @@ assert.ok(compactLibraryTags.includes("+1 more") &&
   compactLibraryTags.includes('title="Diabetes"'),
   "Tags after the first five should appear under a compact Show more summary.");
 assert.equal(tagColorIndex("Sepsis"),0,"Sepsis tags must consistently use blue.");
+assert.equal(tagColorIndex("Condition: septic shock"),0,"Sepsis-family tags must remain blue.");
 assert.equal(tagColorIndex("Diabetes"),1,"Diabetes tags must consistently use red.");
+assert.equal(tagColorIndex("Diabetes: type 2"),1,"Diabetes-family tags must remain red.");
 assert.ok(!libraryCardTagMarkupTest(["Dairy"],true).includes("swa-tag-color-neutral"),
   "Tags without a semantic family must still receive a stable visible color.");
 
