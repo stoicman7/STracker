@@ -294,12 +294,30 @@
     menu.addEventListener("click",()=>{const open=document.body.classList.toggle("swa-sidebar-open");menu.setAttribute("aria-expanded",open?"true":"false");});
     backdrop.addEventListener("click",closeMobileSidebar);
     sidebar.addEventListener("click",ev=>{
-      const link=ev.target.closest("[data-scroll]");
-      if(!link)return;
-      const target=$(link.dataset.scroll);
-      if(target){target.scrollIntoView({behavior:"smooth",block:"start"});if(target.id==="searchInput")target.focus({preventScroll:true});}
-      $$(".swa-side-link",sidebar).forEach(x=>x.classList.toggle("active",x===link));
-      closeMobileSidebar();
+      const button=ev.target.closest(".swa-side-link");
+      if(!button||!sidebar.contains(button))return;
+
+      if(button.dataset.tab){
+        ev.preventDefault();
+        ev.stopPropagation();
+        setTab(button.dataset.tab);
+        return;
+      }
+
+      if(button.dataset.scroll){
+        ev.preventDefault();
+        ev.stopPropagation();
+        const target=$(button.dataset.scroll);
+        if(!target){
+          toast("This section is not available on the current page.");
+          closeMobileSidebar();
+          return;
+        }
+        target.scrollIntoView({behavior:"smooth",block:"start"});
+        if(target.id==="searchInput")target.focus({preventScroll:true});
+        $(".swa-side-link",sidebar).forEach(link=>link.classList.toggle("active",link===button));
+        closeMobileSidebar();
+      }
     });
     const section=document.createElement("section"); section.id="researchWorkbench"; section.className="card swa-section"; section.hidden=true;
     section.innerHTML='<div class="swa-workspace-head"><div><div class="section-eyebrow">Workspace</div><h2 id="swaTitle">Favorites</h2></div><button class="swa-btn swa-close-workspace" type="button" data-action="close-workspace" aria-label="Close workspace">Close</button></div><div id="swaPanel"></div><input hidden id="swaImport" type="file" accept=".json,application/json">';
