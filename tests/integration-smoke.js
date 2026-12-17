@@ -10,8 +10,8 @@ assert.ok(html.includes('<script src="app.js?v='), "The app script must use a ca
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
 assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="workbench.js?v='), "The app must load before the workbench.");
 
-assert.ok(html.includes('workbench.js?v=sidebar-navigation-fix-20261217'),
-  "The workbench script URL must change after navigation fixes so browsers do not reuse a cached broken script.");
+assert.ok(html.includes('workbench.js?v=library-removal-20261217'),
+  "The workbench script URL must change after Library removal updates so browsers do not reuse a cached script.");
 
 const navAuditMarkupStart = workbench.indexOf("sidebar.innerHTML='");
 const navAuditMarkupEnd = workbench.indexOf("';\n    document.body.appendChild(sidebar);", navAuditMarkupStart);
