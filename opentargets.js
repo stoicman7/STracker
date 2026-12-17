@@ -150,7 +150,7 @@ async function exportAll(format){
  try{const all=[],size=100,pages=Math.ceil(S.count/size);if(pages>100)throw Error("More than 10,000 rows. Narrow the filters before exporting.");for(let i=0;i<pages;i++){const v={id:S.fixed,index:i,size,sort:{key:S.sortKey,direction:S.sortDesc?"DESCENDING":"ASCENDING"},overrides:overrides(),rowsFilter:S.uploadedIds,facetFilters:S.facets.map(x=>x.id),entitySearch:S.nameFilter.trim()||null};if(S.selectedType==="target")v.includeMeasurements=S.includeMeasurements;const d=await gql(assocQuery(S.selectedType),v),e=d[S.selectedType],a=e&&(S.selectedType==="target"?e.associatedDiseases:e.associatedTargets);all.push(...mapRows(a&&a.rows,S.selectedType));}exportRows(all,format);}
  catch(e){notify(e.message||"Export failed.");}finally{S.exportLoading=false;render();}
 }
-function pin(id,name){if(pinned(id))S.pinned=S.pinned.filter(x=>x.id!==id);else S.pinned.push({id,name:name||id});render();}
+function pin(id,name){if(pinned(id))S.pinned=S.pinned.filter(x=>x.id!==id);else if(S.pinned.length<150)S.pinned.push({id,name:name||id});else notify("The pin list is limited to 150 entities.");render();}
 function action(b){
  const a=b.dataset.otxAction;
  if(a==="search"){S.query=$("#otxQuery")?.value||S.query;S.searchType=$("#otxSearchType")?.value||S.searchType;search();return;}
@@ -169,7 +169,7 @@ function action(b){
  if(a==="open-related"){const r=S.rows.find(x=>x.id===b.dataset.id);if(r)selectEntity({id:r.id,entity:rowType(),name:r.name,description:r.description});return;}
  if(a==="association-evidence"){loadEvidence(b.dataset.id,b.dataset.source);return;}
  if(a==="close-evidence"){S.evidence=null;S.evidenceError="";render();return;}
- if(a==="group-filter"){const ids=S.controls.filter(x=>x.group===b.dataset.group).map(x=>x.id);S.controls.forEach(x=>{if(ids.includes(x.id))x.required=!x.required;});loadAssociations();return;}
+ if(a==="group-filter"){const selected=S.controls.filter(x=>x.group===b.dataset.group),allRequired=selected.length>0&&selected.every(x=>x.required);selected.forEach(x=>x.required=!allRequired);loadAssociations();return;}
  if(a==="upload"){$("#otxUploadFile")?.click();return;}
  if(a==="clear-upload"){S.uploadedIds=[];loadAssociations();return;}
  if(a==="export"){exportAll("tsv");return;}
