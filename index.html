@@ -1394,6 +1394,7 @@
       border-top: 1px solid var(--line);
     }
 
+    .tracker-actions .ghost-button.tracker-action-icon-button,
     .tracker-actions .ghost-button.tracker-delete-icon-button {
       display: inline-flex;
       align-items: center;
@@ -1402,6 +1403,9 @@
       min-width: 38px;
       height: 38px;
       padding: 0;
+    }
+
+    .tracker-actions .ghost-button.tracker-delete-icon-button {
       margin-left: auto;
     }
 
@@ -1745,17 +1749,20 @@
       }
 
       .tracker-actions {
-        flex-direction: column;
+        flex-direction: row;
+        align-items: center;
       }
 
       .tracker-actions .ghost-button {
-        width: 100%;
+        width: auto;
       }
 
+      .tracker-actions .ghost-button.tracker-action-icon-button,
       .tracker-actions .ghost-button.tracker-delete-icon-button {
         width: 38px;
         min-width: 38px;
-        align-self: flex-end;
+        height: 38px;
+        align-self: center;
       }
 
       .filter-disclosure-toggle {
@@ -2101,8 +2108,8 @@
        JAVASCRIPT
        ======================================================= -->
 
-  <script src="app.js?v=tracked-delete-icon-right-20261217-r1"></script>
-  <script src="workbench.js?v=library-actions-review-picker-delete-scopes-20261217-r1"></script>
+  <script src="app.js?v=tracked-icons-only-20261217-r2"></script>
+  <script src="workbench.js?v=review-status-fix-tracker-icon-actions-20261217-r2"></script>
 
 </body>
 
