@@ -565,6 +565,7 @@
     $$("#swaSidebar [data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===activeTab));
     if(!activeTab){section.hidden=true;return;}
     section.hidden=false;
+    section.classList.toggle("swa-ot-wide", activeTab==="opentargets");
     const project=activeTab==="project"?projectById(activeProject):null;
     const titles={favorites:"Favorites",library:"My Library",projects:"Projects",reviews:"Literature Reviews",history:"Search History",analytics:"Analytics",sources:"Source Diagnostics",opentargets:"Open Targets",settings:"Settings & Backup"};
     const title=$("#swaTitle");if(title)title.textContent=project?project.name:(titles[activeTab]||"Workspace");
@@ -886,19 +887,11 @@
   }
 
   function renderOpenTargets(panel) {
-    const state = openTargetsState;
-    if (state.selected) { renderOpenTargetsDetail(panel); return; }
-    const selectedType = state.type || "all";
-    panel.innerHTML =
-      '<p class="swa-ot-intro">Explore biological targets, diseases and drugs using the Open Targets evidence platform. Search the knowledge graph and inspect target–disease associations directly inside STracker.</p>' +
-      '<div class="swa-ot-search"><div class="swa-field"><label for="swaOtQuery">Search biological entities</label><input class="swa-input" id="swaOtQuery" type="search" placeholder="e.g. diabetes, BRCA1, inflammation" value="' + esc(state.query) + '"></div>' +
-      '<div class="swa-field"><label for="swaOtType">Entity type</label><select class="swa-select" id="swaOtType"><option value="all"' + (selectedType==="all"?" selected":"") + '>All entities</option><option value="target"' + (selectedType==="target"?" selected":"") + '>Genes & proteins</option><option value="disease"' + (selectedType==="disease"?" selected":"") + '>Diseases & phenotypes</option><option value="drug"' + (selectedType==="drug"?" selected":"") + '>Drugs</option></select></div>' +
-      '<button class="swa-btn primary" type="button" data-action="ot-search"' + (state.loading?" disabled":"") + '>' + (state.loading?"Searching…":"Search Open Targets") + '</button></div>' +
-      (state.error ? '<div class="swa-ot-error">' + esc(state.error) + '</div>' : '') +
-      (state.loading ? '<div class="swa-empty">Searching the Open Targets knowledge graph…</div>' :
-        state.hits.length ? '<div class="swa-line"><strong>' + state.total.toLocaleString() + ' matching entities</strong><span class="swa-muted">Showing ' + state.hits.length + '</span></div><div class="swa-ot-results">' +
-          state.hits.map(hit => '<button class="swa-ot-hit" type="button" data-action="ot-select" data-ot-id="' + esc(hit.id) + '" data-ot-entity="' + esc(hit.entity) + '" data-ot-name="' + esc(hit.name || hit.id) + '" data-ot-description="' + esc(hit.description || "") + '"><span><strong>' + esc(hit.name || hit.id) + '</strong><p>' + esc(hit.description || hit.id) + '</p></span><span class="swa-ot-type">' + esc(String(hit.entity || "Entity")) + '</span></button>').join("") +
-        '</div>' : state.query ? '<div class="swa-empty">No matching entities found. Try a gene symbol, disease name or drug name.</div>' : '<div class="swa-empty">Search for a gene, protein, disease or drug to explore its biological relationships.</div>');
+    if (window.STrackerOpenTargets && typeof window.STrackerOpenTargets.render === "function") {
+      window.STrackerOpenTargets.render(panel);
+      return;
+    }
+    panel.innerHTML = '<div class="swa-empty">Open Targets explorer is loading. Refresh the page if this message remains.</div>';
   }
 
   function renderOpenTargetsDetail(panel) {
