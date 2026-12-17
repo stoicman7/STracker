@@ -1173,7 +1173,7 @@ for (const action of ['data-tooltip="Citations"', 'data-tooltip="References"', '
 assert.ok(!detailsViewSource.includes("swaNote") && !detailsViewSource.includes("swaTags") && !detailsViewSource.includes("save-detail") && !detailsViewSource.includes("Open publication"), "The Details view must not contain notes, tags, Save to Library or Open publication.");
 assert.ok(notesViewSource.includes('id="swaNote"') && notesViewSource.includes('id="swaTags"') && notesViewSource.includes('data-action="save-note"'), "Notes & Tags must own the personal note and tag editor.");
 assert.ok(!notesViewSource.includes("swaCitationGraph") && !notesViewSource.includes("show-citation-graph"), "Notes & Tags must not contain scientific citation controls.");
-assert.ok(workbench.includes('else if(a==="tag")notesAndTags(findPaper(key))'), "The tag icon must route to Notes & Tags.");
+assert.ok(workbench.includes('else if(a==="tag"||a==="search-notes")') && workbench.includes('notesAndTags(paper)'), "The tag icon must route to Notes & Tags from saved papers and search results.");
 assert.ok(workbench.includes('else if(a==="detail-key")details(findPaper(key))'), "The Details icon must route to scientific details.");
 assert.ok(app.includes("View publication"), "Search-result cards must retain their existing View publication link.");
 
