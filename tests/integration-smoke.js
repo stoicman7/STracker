@@ -1179,7 +1179,7 @@ assert.ok(app.includes("View publication"), "Search-result cards must retain the
 
 const familyInfoStart = workbench.indexOf("  function tagFamilyInfo(tag) {");
 const familyColorStart = workbench.indexOf("  function tagFamilyColorIndex(family) {", familyInfoStart);
-const familyInfoEnd = workbench.indexOf("  function libraryCardTagsMarkup(tags,familyColors) {", familyColorStart);
+const familyInfoEnd = workbench.indexOf("  function libraryCardTagsMarkup(tags,familyColors){", familyColorStart);
 assert.ok(familyInfoStart >= 0 && familyColorStart > familyInfoStart && familyInfoEnd > familyColorStart, "Could not isolate tag-family helpers.");
 const tagFamilyInfo = vm.runInNewContext("(" + workbench.slice(familyInfoStart, familyColorStart).trim() + ")", {});
 const tagFamilyColorIndex = vm.runInNewContext("(" + workbench.slice(familyColorStart, familyInfoEnd).trim() + ")", {});
