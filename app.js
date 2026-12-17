@@ -7362,8 +7362,7 @@ function matchesAdvancedCriteria(
 
       return {
 
-        label:
-          `${lastNew} new paper${lastNew === 1 ? "" : "s"}`,
+        label: "New papers found",
 
         icon: ICONS.bell,
 
@@ -7556,6 +7555,11 @@ function matchesAdvancedCriteria(
     const papersTracked =
       getSeenCount(tracker);
 
+    const newSinceLastCheck =
+      Number(
+        tracker.lastCheckNewPapers || 0
+      );
+
     const totalNewDiscovered =
       Number(
         tracker.totalNewPapers || 0
@@ -7592,9 +7596,14 @@ function matchesAdvancedCriteria(
           <span class="tracker-readout-label">Papers tracked</span>
         </div>
 
+        <div class="tracker-readout-cell${newSinceLastCheck > 0 ? " tracker-readout-cell-active" : ""}">
+          <span class="tracker-readout-value">${newSinceLastCheck}</span>
+          <span class="tracker-readout-label">New since last check</span>
+        </div>
+
         <div class="tracker-readout-cell">
           <span class="tracker-readout-value">${totalNewDiscovered}</span>
-          <span class="tracker-readout-label">Total discovered</span>
+          <span class="tracker-readout-label">New papers found (total)</span>
         </div>
 
         <div class="tracker-readout-cell tracker-readout-cell-date">
