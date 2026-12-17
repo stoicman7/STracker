@@ -201,8 +201,35 @@
     return Array.from(new Map(data.library.flatMap(entry=>normalizeLibraryTags(entry.tags)).map(tag=>[tag.toLocaleLowerCase(),tag])).values()).sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}));
   }
   function tagSuggestions(value){return rankTagSuggestions(knownTagNames(),value);}
-  function tagColorIndex(tag){let hash=2166136261;const value=String(tag||"").toLocaleLowerCase();for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);return (hash>>>0)%8;}
-  function paperTagChips(tags){return normalizeLibraryTags(tags).map(tag=>'<span class="swa-tag-pill swa-tag-color-'+tagColorIndex(tag)+'">'+esc(tag)+'</span>').join("");}
+  function tagColorIndex(tag){
+    const info=tagFamilyInfo(tag);
+    const label=String(info?info.label:tag||"").toLocaleLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+    const semantic=[
+      {index:0,pattern:/\bsepsis\b|\bseptic\b|\binfection(s)?\b|\binfectious\b|\bpathogen(s)?\b|\bbacterial\b/},
+      {index:1,pattern:/\bdiabet(es|ic|ics)?\b|\binsulin\b|\bglycemic\b|\bglycaemic\b|\bhyperglycemia\b/},
+      {index:2,pattern:/\bnutrition\b|\bdietary\b|\bdiet\b|\bfeeding\b|\bfeed\b|\bforage\b/},
+      {index:3,pattern:/\bcancer\b|\bcancerous\b|\btumou?r\b|\boncology\b|\bneoplasm\b/},
+      {index:4,pattern:/\bobesity\b|\boverweight\b|\badiposity\b/},
+      {index:5,pattern:/\bcardiovascular\b|\bheart\b|\bhypertension\b|\bvascular\b/},
+      {index:6,pattern:/\binflammation\b|\binflammatory\b|\bimmune\b|\bimmunology\b/},
+      {index:7,pattern:/\breproduction\b|\bfertility\b|\bpregnancy\b|\bgestation\b/}
+    ];
+    const match=semantic.find(rule=>rule.pattern.test(label));
+    if(match)return match.index;
+    if(info)return tagFamilyColorIndex(info.family);
+    let hash=2166136261;
+    for(let i=0;i<label.length;i++)hash=Math.imul(hash^label.charCodeAt(i),16777619);
+    return (hash>>>0)%8;
+  }
+  function paperTagChips(tags){
+    const normalized=normalizeLibraryTags(tags),visible=normalized.slice(0,5);
+    const chips=visible.map(tag=>{
+      const info=tagFamilyInfo(tag),label=info?info.label:tag;
+      return '<span class="swa-tag-pill swa-tag-color-'+tagColorIndex(tag)+'" title="'+esc(tag)+'">'+esc(label)+'</span>';
+    }).join("");
+    const extra=normalized.slice(5);
+    return chips+(extra.length?'<span class="swa-tag-overflow" title="'+esc(extra.join(", "))+'">+'+extra.length+' more</span>':"");
+  }
   function paperTagsMarkup(tags){return paperTagChips(tags);}
   function paperLabelsMarkup(status,tags){const badge=status?'<span class="swa-status-pill swa-status-'+esc(status)+'">'+esc(status)+'</span>':"";const chips=paperTagsMarkup(tags);return badge||chips?'<div class="swa-paper-labels">'+badge+chips+'</div>':"";}
   function tagFamilyInfo(tag){
@@ -217,14 +244,14 @@
   function libraryCardTagsMarkup(tags,familyColors){
     const normalized=normalizeLibraryTags(tags);
     if(!normalized.length)return "";
-    const visible=normalized.slice(0,2).map(tag=>{
-      const info=familyColors?tagFamilyInfo(tag):null;
-      const color=familyColors?(info?"swa-tag-color-"+tagFamilyColorIndex(info.family):"swa-tag-color-neutral"):"";
+    const visible=normalized.slice(0,5).map(tag=>{
+      const info=tagFamilyInfo(tag);
+      const color="swa-tag-color-"+tagColorIndex(tag);
       const label=info?info.label:tag;
       const title=info?info.family+": "+info.label:tag;
       return '<span class="swa-tag-pill swa-library-tag-pill '+color+'" title="'+esc(title)+'" aria-label="'+esc(tag)+'">'+esc(label)+'</span>';
     }).join("");
-    const extra=normalized.slice(2);
+    const extra=normalized.slice(5);
     const overflow=extra.length?'<span class="swa-tag-overflow" title="'+esc(extra.join(", "))+'">+'+extra.length+' more</span>':"";
     return '<div class="swa-library-card-tags'+(familyColors?' swa-library-card-tags--families':'')+'" aria-label="Paper tags">'+visible+overflow+'</div>';
   }
@@ -1209,7 +1236,7 @@
       '<h2>Notes &amp; Tags</h2>' +
       '<p class="swa-muted swa-notes-paper-title">'+esc(p.title||"Untitled")+'</p>' +
       '<div class="swa-field"><label for="swaNote">Personal note</label><textarea id="swaNote" class="swa-textarea" placeholder="Add your observations, questions or findings...">'+esc(entry.notes||"")+'</textarea></div>' +
-      '<div class="swa-field"><label for="swaTags">Tags</label><input id="swaTags" class="swa-input" autocomplete="off" placeholder="e.g. Topic: dairy, Method: meta-analysis" value="'+esc((entry.tags||[]).join(", "))+'"><div id="swaTagSuggestions" class="swa-tag-suggestions" role="listbox" hidden></div><p class="swa-field-hint">Use a family prefix such as Topic: or Method: to give related tags the same color. Tags without a family remain neutral.</p></div>' +
+      '<div class="swa-field"><label for="swaTags">Tags</label><input id="swaTags" class="swa-input" autocomplete="off" placeholder="e.g. Topic: dairy, Method: meta-analysis" value="'+esc((entry.tags||[]).join(", "))+'"><div id="swaTagSuggestions" class="swa-tag-suggestions" role="listbox" hidden></div><p class="swa-field-hint">Use a family prefix such as Topic: or Method: to give related tags the same color. Unclassified tags receive a stable palette color. Sepsis is blue and Diabetes is red.</p></div>' +
       '<div class="swa-notes-actions"><button type="button" class="swa-btn primary" data-action="save-note">Save notes &amp; tags</button></div>';
     $("#swaModal").dataset.key=key;
     $("#swaModal").dataset.paper=JSON.stringify(p);
