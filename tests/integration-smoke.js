@@ -1199,13 +1199,14 @@ const sidebarButtons = [
   {dataset:{tab:"library"},active:false,classList:{toggle(_name,value){this.owner.active=value;}}}
 ];
 sidebarButtons.forEach(button => { button.classList.owner = button; });
-const updateSidebarCounts = vm.runInNewContext("(" + sidebarCountsSource + ")", {
+const sidebarTestContext = {
   data:{library:[],projects:[],reviews:[],history:[]},
   document:{querySelectorAll:()=>[]},
   $:()=>null,
-  $:()=>sidebarButtons,
   activeTab:"projects"
-});
+};
+sidebarTestContext["$"+"$"] = () => sidebarButtons;
+const updateSidebarCounts = vm.runInNewContext("(" + sidebarCountsSource + ")", sidebarTestContext);
 assert.doesNotThrow(() => updateSidebarCounts(),
   "Opening Projects must not throw while updating sidebar active states.");
 assert.equal(sidebarButtons[0].active,true,
