@@ -865,7 +865,7 @@
       query = "query OpenTargetsDisease($id: String!) { disease(efoId: $id) { id name " +
         "associatedTargets(page: {index: 0, size: 10}, sort: {key: \"score\", direction: DESCENDING}) { count rows { score datasourceScores { id score } target { id approvedSymbol approvedName } } } } }";
     } else if (type === "drug") {
-      query = "query OpenTargetsDrug($id: String!) { drug(chemblId: $id) { id name } }";
+      query = "query OpenTargetsDrug($id: String!) { drug(chemblId: $id) { id name drugType isApproved maximumClinicalTrialPhase indications { rows { disease { id name } maxPhaseForIndication } } mechanismsOfAction { rows { mechanismOfAction targetName } } } }";
     } else {
       openTargetsState.detailError = "This result type is not supported in the STracker explorer yet.";
       openTargetsState.detailLoading = false;
@@ -918,7 +918,8 @@
       const name = type === "target" ? item && item.name : item && (item.approvedSymbol || item.approvedName);
       const id = item && item.id || "";
       const sources = (row.datasourceScores || []).slice(0,3).map(source => source.id + " " + Number(source.score || 0).toFixed(2)).join(" · ");
-      return '<div class="swa-ot-association"><span><strong>' + esc(name || id || "Unnamed association") + '</strong><small>' + esc(id) + (sources ? ' · Sources: ' + esc(sources) : '') + '</small></span><span class="swa-ot-score">' + Number(row.score || 0).toFixed(3) + '</span></div>';
+      const relatedType = type === "target" ? "Disease" : "Target";
+      return '<button type="button" class="swa-ot-association" data-action="ot-select-related" data-ot-id="' + esc(id) + '" data-ot-entity="' + relatedType + '" data-ot-name="' + esc(name || id) + '"><span><strong>' + esc(name || id || "Unnamed association") + '</strong><small>' + esc(id) + (sources ? ' · Sources: ' + esc(sources) : '') + '</small></span><span class="swa-ot-score">' + Number(row.score || 0).toFixed(3) + '</span></button>';
     }).join("");
     const officialUrl = "https://platform.opentargets.org/" + (type === "target" ? "target/" : type === "disease" ? "disease/" : "drug/") + encodeURIComponent(hit.id || "");
     panel.innerHTML =
@@ -927,7 +928,7 @@
       '<div class="swa-ot-summary"><span><strong>ID</strong> ' + esc(hit.id) + '</span>' + (count != null ? '<span><strong>Associations</strong> ' + Number(count).toLocaleString() + '</span>' : '') + '</div>' +
       (state.detailLoading ? '<div class="swa-empty">Loading biological associations…</div>' :
         state.detailError ? '<div class="swa-ot-error">' + esc(state.detailError) + '</div>' :
-        type === "drug" ? '<div class="swa-empty">Drug record resolved. Drug–target and indication evidence can be added as a follow-up expansion.</div>' :
+        type === "drug" ? '<section class="swa-analytics-panel"><h3>Drug profile</h3><div class="swa-ot-summary"><span><strong>Type</strong> ' + esc(detail.drugType || "Not reported") + '</span><span><strong>Approved</strong> ' + (detail.isApproved == null ? "Not reported" : (detail.isApproved ? "Yes" : "No")) + '</span><span><strong>Maximum trial phase</strong> ' + (detail.maximumClinicalTrialPhase == null ? "Not reported" : esc(detail.maximumClinicalTrialPhase)) + '</span></div><h3>Mechanisms of action</h3>' + ((detail.mechanismsOfAction && detail.mechanismsOfAction.rows || []).map(x => '<div class="swa-ot-association"><span><strong>' + esc(x.targetName || "Target not specified") + '</strong><small>' + esc(x.mechanismOfAction || "") + '</small></span></div>').join("") || '<p class="swa-muted">No mechanism records returned.</p>') + '<h3>Indications</h3>' + ((detail.indications && detail.indications.rows || []).map(x => '<div class="swa-ot-association"><span><strong>' + esc(x.disease && x.disease.name || "Disease not specified") + '</strong><small>' + esc(x.disease && x.disease.id || "") + '</small></span><span class="swa-ot-score">Phase ' + (x.maxPhaseForIndication == null ? "—" : esc(x.maxPhaseForIndication)) + '</span></div>').join("") || '<p class="swa-muted">No indication records returned.</p>') + '</section>' :
         '<section class="swa-analytics-panel"><h3>' + relatedLabel + '</h3>' + (associations || '<p class="swa-muted">No associations were returned for this record.</p>') + '</section>') +
       '<div class="swa-ot-note">Association scores summarise the evidence integrated by Open Targets. They are not probabilities, causal proof or a substitute for reading the underlying studies. The platform is primarily human-focused.</div>';
   }
@@ -1708,7 +1709,7 @@
       const live=(window.STrackerApp&&window.STrackerApp.getCurrentResults&&window.STrackerApp.getCurrentResults())||searchResults;
       const p=b.dataset.index!==undefined?live[idx]:(key?findPaper(key):null);
       if(a==="ot-search"){runOpenTargetsSearch();return;}
-      if(a==="ot-select"){loadOpenTargetsEntity({id:b.dataset.otId,entity:b.dataset.otEntity,name:b.dataset.otName,description:b.dataset.otDescription||""});return;}
+      if(a==="ot-select"||a==="ot-select-related"){loadOpenTargetsEntity({id:b.dataset.otId,entity:b.dataset.otEntity,name:b.dataset.otName,description:b.dataset.otDescription||""});return;}
       if(a==="ot-back"){openTargetsState.selected=null;openTargetsState.detail=null;openTargetsState.detailError="";render();return;}
       if(a==="backup")backup();
       else if(a==="back-to-projects"){activeProject=null;activeTab="projects";activeReview=null;render();const section=$("#researchWorkbench");if(section)section.scrollIntoView({behavior:"smooth",block:"start"});}
