@@ -10,8 +10,8 @@ assert.ok(html.includes('<script src="app.js?v='), "The app script must use a ca
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
 assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="workbench.js?v='), "The app must load before the workbench.");
 
-assert.ok(html.includes('workbench.js?v=library-removal-20261217'),
-  "The workbench script URL must change after Library removal updates so browsers do not reuse a cached script.");
+assert.ok(html.includes('workbench.js?v=library-trash-search-refinement-20261217'),
+  "The workbench script URL must change after the Library trash/search refinement so browsers do not reuse a cached script.");
 
 const navAuditMarkupStart = workbench.indexOf("sidebar.innerHTML='");
 const navAuditMarkupEnd = workbench.indexOf("';\n    document.body.appendChild(sidebar);", navAuditMarkupStart);
@@ -1293,8 +1293,12 @@ assert.ok(libraryRenderRemovalStart >= 0 && libraryRenderRemovalEnd > libraryRen
   "Could not isolate Library card rendering.");
 const libraryRenderRemovalSource = workbench.slice(libraryRenderRemovalStart, libraryRenderRemovalEnd);
 assert.ok(libraryRenderRemovalSource.includes('data-action="remove-lib"') &&
-  libraryRenderRemovalSource.includes("Remove from Library"),
-  "Every saved Library paper card must provide a Remove from Library action.");
+  libraryRenderRemovalSource.includes('aria-label="Remove from Library"') &&
+  libraryRenderRemovalSource.includes("🗑️"),
+  "Every saved Library paper card must provide an accessible, minimal trash-icon removal action.");
+assert.ok(libraryRenderRemovalSource.includes('placeholder="Title, author or journal"') &&
+  libraryRenderRemovalSource.includes("const searchText = [entry.paper && entry.paper.title, authorsOf(entry.paper), journalOf(entry.paper)].join"),
+  "Library search must match only paper title, author and journal; tags remain handled by the filters.");
 assert.ok(workbench.includes('else if(a==="remove-lib")removeLibraryPaper(key);'),
   "The Library removal action must call the shared removal handler.");
 
