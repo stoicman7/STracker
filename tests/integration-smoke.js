@@ -13,47 +13,47 @@ assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="wo
 assert.ok(html.includes('workbench.js?v=sidebar-navigation-fix-20261217'),
   "The workbench script URL must change after navigation fixes so browsers do not reuse a cached broken script.");
 
-const sidebarMarkupStart = workbench.indexOf("sidebar.innerHTML='");
-const sidebarMarkupEnd = workbench.indexOf("';\n    document.body.appendChild(sidebar);", sidebarMarkupStart);
-assert.ok(sidebarMarkupStart >= 0 && sidebarMarkupEnd > sidebarMarkupStart,
+const navAuditMarkupStart = workbench.indexOf("sidebar.innerHTML='");
+const navAuditMarkupEnd = workbench.indexOf("';\n    document.body.appendChild(sidebar);", navAuditMarkupStart);
+assert.ok(navAuditMarkupStart >= 0 && navAuditMarkupEnd > navAuditMarkupStart,
   "Could not isolate sidebar navigation markup.");
-const sidebarMarkup = workbench.slice(sidebarMarkupStart, sidebarMarkupEnd);
-const sidebarTabKeys = Array.from(sidebarMarkup.matchAll(/data-tab="([^"]+)"/g), match => match[1]);
-const sidebarScrollTargets = Array.from(sidebarMarkup.matchAll(/data-scroll="#([^"]+)"/g), match => match[1]);
+const navAuditMarkup = workbench.slice(navAuditMarkupStart, navAuditMarkupEnd);
+const navAuditTabKeys = Array.from(navAuditMarkup.matchAll(/data-tab="([^"]+)"/g), match => match[1]);
+const navAuditScrollTargets = Array.from(navAuditMarkup.matchAll(/data-scroll="#([^"]+)"/g), match => match[1]);
 
-const renderStart = workbench.indexOf("  function render() {");
-const viewsStart = workbench.indexOf("const views={", renderStart);
-const viewsEnd = workbench.indexOf("};", viewsStart);
-assert.ok(renderStart >= 0 && viewsStart > renderStart && viewsEnd > viewsStart,
+const navAuditRenderStart = workbench.indexOf("  function render() {");
+const navAuditViewsStart = workbench.indexOf("const views={", navAuditRenderStart);
+const navAuditViewsEnd = workbench.indexOf("};", navAuditViewsStart);
+assert.ok(navAuditRenderStart >= 0 && navAuditViewsStart > navAuditRenderStart && navAuditViewsEnd > navAuditViewsStart,
   "Could not locate the workspace view registry.");
-const viewsMarkup = workbench.slice(viewsStart, viewsEnd);
-sidebarTabKeys.forEach(tab => {
-  assert.ok(viewsMarkup.includes(tab + ":"),
+const navAuditViewsMarkup = workbench.slice(navAuditViewsStart, navAuditViewsEnd);
+navAuditTabKeys.forEach(tab => {
+  assert.ok(navAuditViewsMarkup.includes(tab + ":"),
     "Every sidebar tab must map to a rendered workspace: " + tab);
 });
-sidebarScrollTargets.forEach(target => {
+navAuditScrollTargets.forEach(target => {
   assert.ok(html.includes('id="' + target + '"'),
     "Every sidebar scroll link must point to an existing page section: " + target);
 });
 
-const sidebarHandlerStart = workbench.indexOf('sidebar.addEventListener("click",ev=>{');
-const sidebarHandlerEnd = workbench.indexOf("    const section=document.createElement", sidebarHandlerStart);
-assert.ok(sidebarHandlerStart >= 0 && sidebarHandlerEnd > sidebarHandlerStart,
+const navAuditHandlerStart = workbench.indexOf('sidebar.addEventListener("click",ev=>{');
+const navAuditHandlerEnd = workbench.indexOf("    const section=document.createElement", navAuditHandlerStart);
+assert.ok(navAuditHandlerStart >= 0 && navAuditHandlerEnd > navAuditHandlerStart,
   "Could not isolate the sidebar click handler.");
-const sidebarHandler = workbench.slice(sidebarHandlerStart, sidebarHandlerEnd);
-const allSelector = "$".repeat(2);
-assert.ok(sidebarHandler.includes('ev.target.closest(".swa-side-link")') &&
-  sidebarHandler.includes("setTab(button.dataset.tab)") &&
-  sidebarHandler.includes("button.dataset.scroll") &&
-  sidebarHandler.includes("target.scrollIntoView") &&
-  sidebarHandler.includes("ev.stopPropagation()") &&
-  sidebarHandler.includes(allSelector + '(".swa-side-link",sidebar).forEach'),
+const navAuditHandler = workbench.slice(navAuditHandlerStart, navAuditHandlerEnd);
+const navAuditAllSelector = "$".repeat(2);
+assert.ok(navAuditHandler.includes('ev.target.closest(".swa-side-link")') &&
+  navAuditHandler.includes("setTab(button.dataset.tab)") &&
+  navAuditHandler.includes("button.dataset.scroll") &&
+  navAuditHandler.includes("target.scrollIntoView") &&
+  navAuditHandler.includes("ev.stopPropagation()") &&
+  navAuditHandler.includes(navAuditAllSelector + '(".swa-side-link",sidebar).forEach'),
   "The sidebar must handle tab and scroll links locally and query all links safely.");
 
-assert.ok(workbench.includes(allSelector + '("[data-action="toggle-favorite"]")') ||
-  workbench.includes(allSelector + '(\u0027[data-action="toggle-favorite"]\u0027).forEach(button => {'),
+assert.ok(workbench.includes(navAuditAllSelector + '("[data-action="toggle-favorite"]")') ||
+  workbench.includes(navAuditAllSelector + '(\u0027[data-action="toggle-favorite"]\u0027).forEach(button => {'),
   "Favorite button updates must query all matching buttons.");
-assert.ok(workbench.includes(allSelector + '("#swaSidebar [data-tab]").forEach(x=>x.classList.remove("active"))'),
+assert.ok(workbench.includes(navAuditAllSelector + '("#swaSidebar [data-tab]").forEach(x=>x.classList.remove("active"))'),
   "Closing the workspace must safely clear active sidebar states across all tab buttons.");
 
 assert.ok(app.includes("efetch.fcgi?"), "PubMed must retrieve full article XML through EFetch.");
