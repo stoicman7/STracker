@@ -110,7 +110,8 @@
       const project=(data.projects||[]).find(item=>item.id===id);
       if(!project)return false;
       if(scope==="project-only")project.paperKeys=(project.paperKeys||[]).filter(paperKey=>paperKey!==key);
-      else if(scope==="project-library")removePaperFromLibraryAndProjects(key);
+      else if(scope==="library-projects")removePaperFromLibraryAndProjects(key);
+      else if(scope==="everywhere")removePaperEverywhere(key);
       else return false;
     } else if(kind==="review"){
       const review=(data.reviews||[]).find(item=>item.id===id);
@@ -128,12 +129,13 @@
     updateSidebarCounts();
     const modal=$("#swaModal");if(modal)modal.hidden=true;
     render();
-    const message=kind==="project"
-      ? (scope==="project-only"?"Paper removed from this project only.":"Paper removed from My Library and all Projects; Literature Review records were preserved.")
-      : kind==="review"
-        ? (scope==="review-only"?"Paper removed from this Literature Review only.":"Paper removed everywhere, including all Literature Reviews.")
-        : (scope==="library-projects"?"Paper removed from My Library and all Projects; Literature Review records were preserved.":"Paper removed everywhere, including all Literature Reviews.");
-    toast(message);
+    const messages={
+      "project-only":"Removed from this project only. The paper remains in My Library, other Projects and Literature Reviews.",
+      "review-only":"Removed from this Literature Review only. The paper remains in My Library, Projects and other Literature Reviews.",
+      "library-projects":"Removed from My Library and all Projects. Literature Review records were kept.",
+      "everywhere":"Deleted everywhere: My Library, all Projects and all Literature Reviews."
+    };
+    toast(messages[scope]||"Paper removed.");
     return true;
   }
   function openPaperDeleteChoices(kind,id,key) {
@@ -142,25 +144,26 @@
     const paper=findPaper(key),title=paper&&paper.title||"this paper";
     const choices=kind==="project"
       ? [
-          ["project-only","Remove from this project only","Keep the paper in My Library and all Literature Reviews."],
-          ["project-library","Remove from this project and My Library","Also remove it from every Project. Existing Literature Review records will remain."]
+          ["project-only","Remove from this project only","Keep it in My Library, other Projects and all Literature Reviews."],
+          ["library-projects","Remove from My Library and all Projects","Remove its saved Library record and every Project link. Keep Literature Review records."],
+          ["everywhere","Delete everywhere","Remove it from My Library, every Project and every Literature Review."]
         ]
       : kind==="review"
         ? [
             ["review-only","Remove from this Literature Review only","Keep it in My Library, Projects and all other Literature Reviews."],
-            ["everywhere","Remove from this review and everywhere else","Also remove it from My Library, every Project and every other Literature Review."]
+            ["everywhere","Delete everywhere","Remove it from My Library, every Project and every Literature Review."]
           ]
         : [
-            ["library-projects","Remove from My Library and Projects","Keep existing Literature Review screening records."],
-            ["everywhere","Remove everywhere","Also remove it from every Literature Review."]
+            ["library-projects","Remove from My Library and all Projects","Remove every Project link too. Keep Literature Review records."],
+            ["everywhere","Delete everywhere","Remove it from My Library, every Project and every Literature Review."]
           ];
     modal.dataset.deleteKind=kind;
     modal.dataset.deleteId=id||"";
     modal.dataset.deleteKey=key;
-    content.innerHTML='<h2>Remove paper?</h2><p class="swa-muted swa-delete-paper-title">'+esc(title)+'</p>'+
-      '<p class="swa-muted">Choose exactly where this paper should be removed.</p>'+
+    content.innerHTML='<h2>Remove paper</h2><p class="swa-muted swa-delete-paper-title">'+esc(title)+'</p>'+
+      '<p class="swa-muted">Choose how broadly to remove this paper. Each option explains what will be kept.</p>'+
       '<div class="swa-delete-choices">'+choices.map(choice=>
-        '<button type="button" class="swa-delete-choice" data-action="delete-paper-choice" data-delete-scope="'+choice[0]+'">'+
+        '<button type="button" class="swa-delete-choice'+(choice[0]==="everywhere"?' is-destructive':'')+'" data-action="delete-paper-choice" data-delete-scope="'+choice[0]+'">'+
         '<strong>'+esc(choice[1])+'</strong><span>'+esc(choice[2])+'</span></button>'
       ).join("")+'</div>';
     modal.hidden=false;
@@ -592,6 +595,8 @@
         const detailAction = '<button class="swa-library-icon-btn swa-library-detail-btn" type="button" data-action="detail-key" data-key="' + esc(e.key) + '" data-tooltip="Details" aria-label="Details"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3.75h8l4 4v12.5H6z"/><path d="M14 3.75v4h4M9 12h6M9 15.5h6"/></svg></button>';
         const tagAction = '<button class="swa-library-icon-btn" type="button" data-action="tag" data-key="' + esc(e.key) + '" data-tooltip="Notes & Tags" aria-label="Notes and tags">'+uiIconMarkup("tag")+'</button>';
         const favoriteAction = '<button class="swa-library-icon-btn swa-fav-btn' + (e.favorite ? ' is-favorite' : '') + '" type="button" data-action="toggle-favorite" data-key="' + esc(e.key) + '" data-tooltip="' + (e.favorite ? 'Remove from favorites' : 'Add to favorites') + '" aria-label="' + (e.favorite ? 'Remove from favorites' : 'Add to favorites') + '" aria-pressed="' + (e.favorite ? 'true' : 'false') + '"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3.7 2.55 5.17 5.7.83-4.13 4.03.98 5.69L12 16.73l-5.1 2.69.97-5.69-4.13-4.03 5.71-.83L12 3.7Z"/></svg></button>';
+        const addProjectAction = '<button class="swa-library-icon-btn" type="button" data-action="add-to-project" data-key="' + esc(e.key) + '" data-tooltip="Add to project" aria-label="Add to project">' + uiIconMarkup("project") + '</button>';
+        const addReviewAction = '<button class="swa-library-icon-btn" type="button" data-action="review-paper" data-key="' + esc(e.key) + '" data-tooltip="Add to Literature Review" aria-label="Add to Literature Review">' + uiIconMarkup("review") + '</button>';
         const removeAction = '<button class="swa-library-icon-btn swa-remove-lib-btn" type="button" data-action="remove-lib" data-key="' + esc(e.key) + '" data-tooltip="Remove from Library" aria-label="Remove from Library"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M8 6V4h8v2m-11 0 1 14h12l1-14M10 11v5m4-5v5"/></svg></button>';
         if (favoritesOnly) {
           const status = '<span class="swa-status-pill swa-status-' + esc(getLibraryStatus(e)) + '">' + esc(getLibraryStatus(e)) + '</span>';
@@ -599,7 +604,7 @@
           return '<article class="swa-item swa-library-entry"><div class="swa-library-card-top"><div>' + status + '</div>' + date + '</div>' +
             title + citationMeta + tags +
             '<div class="swa-actions swa-library-actions">' +
-            detailAction + tagAction + favoriteAction + libraryStatusControlMarkup(e) + removeAction +
+            detailAction + tagAction + favoriteAction + libraryStatusControlMarkup(e) + addProjectAction + addReviewAction + removeAction +
             '</div></article>';
         }
         const publicationUrl = publicationUrlOf(e.paper);
@@ -610,7 +615,7 @@
           '<div class="swa-library-card-top">' + libraryCardHeaderLabels + date + '</div>' +
           title + citationMeta + publicationLink +
           '<div class="swa-actions swa-library-actions">' +
-          detailAction + tagAction + favoriteAction + libraryStatusControlMarkup(e) + removeAction +
+          detailAction + tagAction + favoriteAction + libraryStatusControlMarkup(e) + addProjectAction + addReviewAction + removeAction +
           '</div></article>';
       }).join("") : '<div class="swa-empty">' + (base.length ? 'No papers match this search and these filters.' :
         (favoritesOnly ? 'No favorites yet. Select the star on a search result to save it here.' :
@@ -628,17 +633,15 @@
   }
   function openReviewPicker(paper){
     if(!paper)return;
-    if(!data.reviews.length){
-      const created=createReview();
-      if(created)addToReview(paper,created.id);
-      return;
-    }
     const modal=$("#swaModal");if(!modal)return;
     modal.dataset.paper=JSON.stringify(paper);
     modal.dataset.key=keyOf(paper);
-    $("#swaModalContent").innerHTML='<h2>Add to Literature Review</h2><p class="swa-muted">Choose where this paper should be screened.</p>'+
-      data.reviews.map(review=>'<button class="swa-project-picker-option" type="button" data-action="add-paper-to-review" data-id="'+esc(review.id)+'"><strong>'+esc(review.title)+'</strong><span>'+((review.papers||[]).length)+' records</span></button>').join("")+
-      '<button class="swa-btn" type="button" data-action="create-review-from-paper">Create a new Literature Review</button>';
+    const reviewOptions=data.reviews.length
+      ? data.reviews.map(review=>'<button class="swa-project-picker-option" type="button" data-action="add-paper-to-review" data-id="'+esc(review.id)+'"><strong>'+esc(review.title)+'</strong><span>'+((review.papers||[]).length)+' records</span></button>').join("")
+      : '<p class="swa-empty">No Literature Reviews yet. Create one to add this paper for screening.</p>';
+    $("#swaModalContent").innerHTML='<h2>Add to Literature Review</h2><p class="swa-muted">Choose an existing review or create a new one.</p>'+
+      reviewOptions+
+      '<button class="swa-project-picker-option swa-picker-create-option" type="button" data-action="create-review-from-paper"><strong>Create a new Literature Review</strong><span>Start a new screening project</span></button>';
     modal.hidden=false;
   }
   function renderReviews(panel) {
@@ -1419,12 +1422,12 @@
       const actions=document.createElement("div");actions.className="swa-result-actions";
       const isFavorite=Boolean(entry&&entry.favorite),paperIndex=papers.indexOf(p),paperKey=keyOf(p);
       actions.innerHTML=
+        paperActionIcon("details","Paper details","details",'data-index="'+paperIndex+'"')+
+        paperActionIcon("search-notes","Notes & Tags","tag",'data-index="'+paperIndex+'" data-key="'+esc(paperKey)+'"')+
         paperActionIcon("toggle-favorite",isFavorite?"Remove from favorites":"Add to favorites","favorite",'data-index="'+paperIndex+'" data-key="'+esc(paperKey)+'" aria-pressed="'+(isFavorite?"true":"false")+'"',isFavorite?"is-favorite":"")+
         paperActionIcon("save-paper",isSaved?"Saved to My Library":"Save to My Library","library",'data-index="'+paperIndex+'" data-key="'+esc(paperKey)+'" aria-pressed="'+(isSaved?"true":"false")+'"',isSaved?"is-saved":"")+
-        paperActionIcon("search-notes","Notes & Tags","tag",'data-index="'+paperIndex+'" data-key="'+esc(paperKey)+'"')+
-        paperActionIcon("details","Paper details","details",'data-index="'+paperIndex+'"')+
-        paperActionIcon("review-paper","Add to Literature Review","review",'data-index="'+paperIndex+'"')+
-        paperActionIcon("add-to-project","Add to project","project",'data-index="'+paperIndex+'"');
+        paperActionIcon("add-to-project","Add to project","project",'data-index="'+paperIndex+'" data-key="'+esc(paperKey)+'"')+
+        paperActionIcon("review-paper","Add to Literature Review","review",'data-index="'+paperIndex+'" data-key="'+esc(paperKey)+'"');
       card.appendChild(actions);
     });
     const head=$("#results .card:first-child");
@@ -1538,9 +1541,11 @@
       }
       else if(a==="create-review-from-paper"){
         let paper=null;try{paper=JSON.parse($("#swaModal").dataset.paper||"null");}catch(_){}
-        const review=createReview();
-        if(review&&paper)addToReview(paper,review.id);
-        $("#swaModal").hidden=true;
+        const review=paper?createReview():null;
+        if(review){
+          addToReview(paper,review.id);
+          $("#swaModal").hidden=true;
+        }
       }
       else if(a==="review-export")exportReview(data.reviews.find(x=>x.id===id));
       else if(a==="delete-review"&&confirm("Delete this review project?")){data.reviews=data.reviews.filter(x=>x.id!==id);activeReview=null;save();render();}
