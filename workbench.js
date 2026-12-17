@@ -1512,6 +1512,18 @@
   }
   function bind() {
     const root=$("#researchWorkbench");if(!root)return;
+    root.addEventListener("click",ev=>{
+      const statusOption=ev.target.closest(".swa-status-option[data-action='set-status']");
+      if(!statusOption||!root.contains(statusOption))return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const statusKey=statusOption.dataset.key;
+      const nextStatus=statusOption.dataset.statusValue;
+      if(setPaperReadingStatus(statusKey,nextStatus)){
+        render();
+        toast("Reading status: "+nextStatus+".");
+      }
+    });
     document.addEventListener("click",ev=>{
       const activeStatusMenu=ev.target.closest(".swa-status-control");
       $$(".swa-status-control[open]").forEach(menu=>{if(menu!==activeStatusMenu)menu.open=false;});
