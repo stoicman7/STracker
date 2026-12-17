@@ -565,6 +565,7 @@
     $$("#swaSidebar [data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===activeTab));
     if(!activeTab){section.hidden=true;return;}
     section.hidden=false;
+    section.classList.toggle("swa-ot-wide", activeTab==="opentargets");
     const project=activeTab==="project"?projectById(activeProject):null;
     const titles={favorites:"Favorites",library:"My Library",projects:"Projects",reviews:"Literature Reviews",history:"Search History",analytics:"Analytics",sources:"Source Diagnostics",opentargets:"Open Targets",settings:"Settings & Backup"};
     const title=$("#swaTitle");if(title)title.textContent=project?project.name:(titles[activeTab]||"Workspace");
