@@ -1244,7 +1244,7 @@ assert.deepEqual(
 const tagColorStart = workbench.indexOf("  function tagColorIndex(tag){");
 const tagColorEnd = workbench.indexOf("  function paperTagChips(tags){", tagColorStart);
 assert.ok(tagColorStart >= 0 && tagColorEnd > tagColorStart, "Could not isolate stable tag color helper.");
-const tagColorIndex = vm.runInNewContext("(" + workbench.slice(tagColorStart, tagColorEnd).trim() + ")", {});
+const tagColorIndex = vm.runInNewContext("(" + workbench.slice(tagColorStart, tagColorEnd).trim() + ")", {tagFamilyInfo,tagFamilyColorIndex});
 assert.equal(tagColorIndex("Sepsis"), tagColorIndex("sepsis"), "Tag color must not depend on letter case.");
 const suggestionStart = workbench.indexOf("  function levenshteinDistance(a,b) {");
 const suggestionEnd = workbench.indexOf("  function knownTagNames()", suggestionStart);
@@ -1368,29 +1368,34 @@ const libraryCardTagMarkupTest = vm.runInNewContext(
     normalizeLibraryTags: tags => Array.from(new Set((tags || []).map(tag => String(tag).trim()).filter(Boolean))),
     tagFamilyInfo,
     tagFamilyColorIndex,
+    tagColorIndex,
     esc: value => String(value).replace(/[&<>"']/g, character => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[character]))
   }
 );
-const compactLibraryTags = libraryCardTagMarkupTest(["Topic: Dairy","Topic: Beef","Forage","Protein"],true);
-assert.equal((compactLibraryTags.match(/class="swa-tag-pill/g) || []).length,2,
-  "Library cards should display only the first two tag chips.");
+const compactLibraryTags = libraryCardTagMarkupTest(["Topic: Dairy","Topic: Beef","Forage","Protein","Sepsis","Diabetes"],true);
+assert.equal((compactLibraryTags.match(/class="swa-tag-pill/g) || []).length,5,
+  "Library cards should display the first five tags in user-entered order.");
 const familyColors = Array.from(compactLibraryTags.matchAll(/swa-tag-color-(\d+)/g),match=>match[1]);
-assert.equal(familyColors.length,2);
+assert.equal(familyColors.length,5);
 assert.equal(familyColors[0],familyColors[1],
   "Tags sharing a family must render in the same color.");
-assert.ok(compactLibraryTags.includes("+2 more") &&
-  compactLibraryTags.includes('title="Forage, Protein"'),
-  "Additional tags should be summarized without losing access to their names.");
-assert.ok(libraryCardTagMarkupTest(["Dairy"],true).includes("swa-tag-color-neutral"),
-  "Tags without a defined family must use a restrained neutral color.");
+assert.ok(compactLibraryTags.includes("+1 more") &&
+  compactLibraryTags.includes('title="Diabetes"'),
+  "Tags after the first five should appear under a compact Show more summary.");
+assert.equal(tagColorIndex("Sepsis"),0,"Sepsis tags must consistently use blue.");
+assert.equal(tagColorIndex("Diabetes"),1,"Diabetes tags must consistently use red.");
+assert.ok(!libraryCardTagMarkupTest(["Dairy"],true).includes("swa-tag-color-neutral"),
+  "Tags without a semantic family must still receive a stable visible color.");
 
 assert.ok(workbench.includes("height:32px;min-height:32px") &&
   workbench.includes("min-width:112px;max-width:132px") &&
   workbench.includes("width:32px;min-width:32px;height:32px;min-height:32px") &&
   workbench.includes("@media(max-width:650px){.swa-library-entry"),
   "All Library actions, including the trash hit area, must share a 32px control height and wrap on small screens.");
-assert.ok(workbench.includes("swa-library-tag-pill{background:var(--paper-sunken);border-color:transparent;color:var(--ink-muted)}"),
-  "Unclassified Library tag chips must retain a muted neutral treatment.");
+assert.ok(workbench.includes("swa-tag-color-0{background:#e5efff") &&
+  workbench.includes("swa-tag-color-1{background:#ffebeb") &&
+  workbench.includes("tagColorIndex(tag)"),
+  "Tag chips must use visible semantic color classes rather than a neutral fallback.");
 const favoriteUpdateStart = workbench.indexOf("  function updateFavoriteButtons(key, favorite) {");
 const favoriteUpdateEnd = workbench.indexOf("  function createReview()", favoriteUpdateStart);
 assert.ok(favoriteUpdateStart >= 0 && favoriteUpdateEnd > favoriteUpdateStart,
@@ -1401,82 +1406,132 @@ assert.ok(favoriteUpdateSource.includes('button.setAttribute("aria-label", label
   !favoriteUpdateSource.includes("button.textContent"),
   "Favorite state changes must preserve the icon and update its accessible label.");
 
-// Removing a Library paper must clean Project links without deleting Literature Review records.
-const libraryRenderRemovalStart = workbench.indexOf("  function renderLibrary(panel, favoritesOnly) {");
-const libraryRenderRemovalEnd = workbench.indexOf("  function renderReviews(panel)", libraryRenderRemovalStart);
-assert.ok(libraryRenderRemovalStart >= 0 && libraryRenderRemovalEnd > libraryRenderRemovalStart,
-  "Could not isolate Library card rendering.");
-const libraryRenderRemovalSource = workbench.slice(libraryRenderRemovalStart, libraryRenderRemovalEnd);
-assert.ok(libraryRenderRemovalSource.includes('data-action="remove-lib"') &&
-  libraryRenderRemovalSource.includes('aria-label="Remove from Library"') &&
-  libraryRenderRemovalSource.includes('<svg viewBox="0 0 24 24"'),
-  "Every saved Library paper card must provide an accessible, minimal SVG trash action.");
-assert.ok(workbench.includes("width:13px;height:13px") &&
-  workbench.includes("width:26px;min-width:26px;height:26px") &&
-  workbench.includes("color:#B42318!important") &&
-  workbench.includes("margin-left:auto"),
-  "The trash action must be small, red, borderless and aligned to the far right.");
-assert.ok(libraryRenderRemovalSource.includes('placeholder="Title, author or journal"') &&
-  libraryRenderRemovalSource.includes("const searchText = [entry.paper && entry.paper.title, authorsOf(entry.paper), journalOf(entry.paper)].join"),
-  "Library search must match only paper title, author and journal; tags remain handled by the filters.");
-assert.ok(workbench.includes('else if(a==="remove-lib")removeLibraryPaper(key);'),
-  "The Library removal action must call the shared removal handler.");
+// Paper deletion must honor the scope chosen in the three workspace contexts.
+assert.ok(workbench.includes('Remove from this project only') &&
+  workbench.includes('Remove from this project and My Library') &&
+  workbench.includes('Remove from this Literature Review only') &&
+  workbench.includes('Remove from this review and everywhere else') &&
+  workbench.includes('Remove from My Library and Projects') &&
+  workbench.includes('Remove everywhere'),
+  "Each paper removal route must explain its available scopes before committing.");
+assert.ok(workbench.includes('data-action="delete-paper-choice"') &&
+  workbench.includes("function applyPaperDeletion(kind,id,key,scope)"),
+  "Paper deletion must be handled by one scope-aware operation.");
 
-const libraryRemovalHelperStart = workbench.indexOf("  function removeLibraryPaper(key) {");
-const libraryRemovalHelperEnd = workbench.indexOf("  function normalizeLibraryTags(tags)", libraryRemovalHelperStart);
-assert.ok(libraryRemovalHelperStart >= 0 && libraryRemovalHelperEnd > libraryRemovalHelperStart,
-  "Could not isolate the Library removal helper.");
-const libraryRemovalData = {
-  library:[
-    {key:"paper-1",paper:{title:"Paper to remove"}},
-    {key:"paper-2",paper:{title:"Paper to keep"}}
-  ],
-  projects:[
-    {id:"project-1",paperKeys:["paper-1","paper-2"]},
-    {id:"project-2",paperKeys:["paper-1"]}
-  ],
-  reviews:[{id:"review-1",papers:[{key:"paper-1",decision:"include"}]}]
+const deletionHelperStart=workbench.indexOf("  function removePaperFromLibraryAndProjects(key) {");
+const deletionHelperEnd=workbench.indexOf("  function normalizeLibraryTags(tags)",deletionHelperStart);
+assert.ok(deletionHelperStart>=0 && deletionHelperEnd>deletionHelperStart,
+  "Could not isolate deletion-scope helpers.");
+const deletionData=()=>{
+  const library=[{key:"p1",paper:{title:"Paper one"}},{key:"p2",paper:{title:"Paper two"}}];
+  const projects=[{id:"pr1",paperKeys:["p1","p2"]},{id:"pr2",paperKeys:["p1"]}];
+  const reviews=[{id:"r1",papers:[{key:"p1"},{key:"p2"}]},{id:"r2",papers:[{key:"p1"}]}];
+  return {library,projects,reviews};
 };
-let allowLibraryRemoval = false;
-let libraryRemovalConfirmation = "";
-let libraryRemovalSaveCount = 0;
-let libraryRemovalRenderCount = 0;
-let libraryRemovalCountUpdateCount = 0;
-let libraryRemovalToast = "";
-const removeLibraryPaperTest = vm.runInNewContext(
-  "(function(){" + workbench.slice(libraryRemovalHelperStart, libraryRemovalHelperEnd).trim() +
-  ";return removeLibraryPaper;})()",
-  {
-    data:libraryRemovalData,
-    libraryEntry:key=>libraryRemovalData.library.find(entry=>entry.key===key),
-    confirm:message=>{libraryRemovalConfirmation=message;return allowLibraryRemoval;},
-    save:()=>{libraryRemovalSaveCount++;},
-    updateSidebarCounts:()=>{libraryRemovalCountUpdateCount++;},
-    render:()=>{libraryRemovalRenderCount++;},
-    toast:message=>{libraryRemovalToast=message;}
-  }
+function executeDeletion(kind,id,key,scope,data){
+  let saves=0,renders=0,updates=0,toastMessage="";
+  const modal={hidden:false};
+  const source=workbench.slice(deletionHelperStart,deletionHelperEnd);
+  const helpers=vm.runInNewContext(
+    "(function(){" + source + ";return applyPaperDeletion;})()",
+    {
+      data,
+      libraryEntry:value=>data.library.find(entry=>entry.key===value),
+      save:()=>saves++,
+      updateSidebarCounts:()=>updates++,
+      render:()=>renders++,
+      toast:value=>{toastMessage=value;},
+      $:selector=>selector==="#swaModal"?modal:null
+    }
+  );
+  const result=helpers(kind,id,key,scope);
+  return {result,saves,renders,updates,toastMessage,modal};
+}
+
+const projectOnlyData=deletionData();
+executeDeletion("project","pr1","p1","project-only",projectOnlyData);
+assert.deepEqual(Array.from(projectOnlyData.projects[0].paperKeys),["p2"]);
+assert.deepEqual(Array.from(projectOnlyData.projects[1].paperKeys),["p1"]);
+assert.deepEqual(Array.from(projectOnlyData.library,entry=>entry.key),["p1","p2"]);
+assert.deepEqual(Array.from(projectOnlyData.reviews[0].papers,entry=>entry.key),["p1","p2"],
+  "Project-only removal must preserve Library records and all review screening data.");
+
+const projectLibraryData=deletionData();
+executeDeletion("project","pr1","p1","project-library",projectLibraryData);
+assert.deepEqual(Array.from(projectLibraryData.library,entry=>entry.key),["p2"]);
+assert.deepEqual(Array.from(projectLibraryData.projects[0].paperKeys),["p2"]);
+assert.deepEqual(Array.from(projectLibraryData.projects[1].paperKeys),[]);
+assert.equal(projectLibraryData.reviews[0].papers.length,2,
+  "Project plus Library removal must keep literature-screening records intact.");
+
+const reviewOnlyData=deletionData();
+executeDeletion("review","r1","p1","review-only",reviewOnlyData);
+assert.deepEqual(Array.from(reviewOnlyData.reviews[0].papers,entry=>entry.key),["p2"]);
+assert.deepEqual(Array.from(reviewOnlyData.reviews[1].papers,entry=>entry.key),["p1"]);
+assert.deepEqual(Array.from(reviewOnlyData.library,entry=>entry.key),["p1","p2"],
+  "Removing a paper from one review must not erase it from the Library or other reviews.");
+
+const everywhereData=deletionData();
+executeDeletion("review","r1","p1","everywhere",everywhereData);
+assert.deepEqual(Array.from(everywhereData.library,entry=>entry.key),["p2"]);
+assert.deepEqual(Array.from(everywhereData.projects[0].paperKeys),["p2"]);
+assert.deepEqual(Array.from(everywhereData.projects[1].paperKeys),[]);
+assert.ok(everywhereData.reviews.every(review=>review.papers.every(record=>record.key!=="p1")),
+  "Everywhere removal must remove the paper from all review records too.");
+
+const libraryScopeData=deletionData();
+executeDeletion("library","","p1","library-projects",libraryScopeData);
+assert.deepEqual(Array.from(libraryScopeData.library,entry=>entry.key),["p2"]);
+assert.ok(libraryScopeData.projects.every(project=>!project.paperKeys.includes("p1")));
+assert.equal(libraryScopeData.reviews[0].papers.length,2,
+  "Removing from Library and Projects must preserve review-screening records.");
+
+const detailStart=workbench.indexOf("  function details(p) {");
+const detailEnd=workbench.indexOf("  function notesAndTags",detailStart);
+const detailSource=workbench.slice(detailStart,detailEnd);
+assert.ok(detailSource.indexOf('<h3>Abstract</h3>')<detailSource.indexOf('class="swa-detail-actions"'),
+  "Citations, references and copy citation must appear below the abstract.");
+assert.ok(workbench.includes('swa-modal-close-top') &&
+  workbench.includes('swa-modal-close-bottom') &&
+  workbench.includes('aria-label="Close dialog"') &&
+  workbench.includes('color:#B42318!important'),
+  "Dialogs must have small, accessible red X close controls at the top and bottom.");
+assert.ok(workbench.includes('data-tooltip="Close workspace"') &&
+  workbench.includes('uiIconMarkup("close")'),
+  "The workspace close control must also use a red X icon.");
+
+const searchStart=workbench.indexOf("  function decorate() {");
+const searchEnd=workbench.indexOf("  function onResults(ev)",searchStart);
+const searchSource=workbench.slice(searchStart,searchEnd);
+["toggle-favorite","save-paper","search-notes","details","review-paper","add-to-project"].forEach(action=>{
+  assert.ok(searchSource.includes('paperActionIcon("'+action+'"'),
+    "Search results must use an icon for "+action+".");
+});
+assert.ok(workbench.includes("function openReviewPicker(paper)") &&
+  workbench.includes('data-action="add-paper-to-review"'),
+  "Search results must allow a destination Literature Review to be selected.");
+
+const projectStart=workbench.indexOf("  function renderProject(panel,project){");
+const projectEnd=workbench.indexOf("  function addCurrentResultsToProject",projectStart);
+const projectSource=workbench.slice(projectStart,projectEnd);
+assert.ok(projectSource.includes('savedPaperActionsMarkup(entry,"remove-project-paper",project.id)') &&
+  !projectSource.includes("Details & notes") &&
+  !projectSource.includes("Remove from project</button>"),
+  "Project paper rows must use compact icon actions.");
+const reviewStart=workbench.indexOf("  function renderReview(panel,r) {");
+const reviewEnd=workbench.indexOf("  function exportReview(r)",reviewStart);
+const reviewSource=workbench.slice(reviewStart,reviewEnd);
+assert.ok(reviewSource.includes('savedPaperActionsMarkup(libraryEntry(x.key)') &&
+  !reviewSource.includes("Paper details</button>"),
+  "Literature Review paper rows must use compact icon actions.");
+assert.ok(workbench.includes('data-action="search-notes"') &&
+  workbench.includes('notesAndTags(paper)'),
+  "Notes & Tags must be available from Search as well as saved paper views.");
+
+const libraryCardSource=workbench.slice(
+  workbench.indexOf("  function renderLibrary(panel, favoritesOnly) {"),
+  workbench.indexOf("  function renderReviews(panel)")
 );
-assert.equal(removeLibraryPaperTest("missing-paper"), false,
-  "Removing a paper that is not in the Library must be a no-op.");
-assert.equal(removeLibraryPaperTest("paper-1"), false,
-  "Cancelling the confirmation must leave the Library unchanged.");
-assert.deepEqual(Array.from(libraryRemovalData.library,entry=>entry.key),["paper-1","paper-2"],
-  "Cancelling removal must preserve the Library record.");
-assert.ok(libraryRemovalConfirmation.includes("Projects") &&
-  libraryRemovalConfirmation.includes("Literature Reviews"),
-  "The confirmation must explain the impact on Projects and Literature Reviews.");
-allowLibraryRemoval = true;
-assert.equal(removeLibraryPaperTest("paper-1"), true,
-  "Confirming removal must remove the selected paper from the Library.");
-assert.deepEqual(Array.from(libraryRemovalData.library,entry=>entry.key),["paper-2"],
-  "The selected paper must be removed from My Library.");
-assert.deepEqual(Array.from(libraryRemovalData.projects[0].paperKeys),["paper-2"],
-  "The selected paper's link must be removed from the first Project.");
-assert.deepEqual(Array.from(libraryRemovalData.projects[1].paperKeys),[],
-  "The selected paper's link must be removed from every Project.");
-assert.equal(libraryRemovalData.reviews[0].papers[0].key,"paper-1",
-  "Existing Literature Review records must remain intact.");
-assert.equal(libraryRemovalSaveCount,1);
-assert.equal(libraryRemovalRenderCount,1);
-assert.equal(libraryRemovalCountUpdateCount,1);
-assert.equal(libraryRemovalToast,"Paper removed from My Library and Projects.");
+assert.ok(libraryCardSource.includes("libraryStatusControlMarkup(e)") &&
+  libraryCardSource.includes('data-tooltip="Notes & Tags"'),
+  "Favorites and My Library must retain compact icon actions and the status menu.");
