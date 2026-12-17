@@ -88,6 +88,21 @@
     return (authorsOf(p) || "Unknown authors") + " (" + y + "). " + (p.title || "Untitled") + ". " + journalOf(p) + (doiOf(p) ? ". https://doi.org/" + doiOf(p) : "");
   }
   function libraryEntry(key) { return data.library.find(e => e.key === key); }
+  function removeLibraryPaper(key) {
+    const entry=libraryEntry(key);
+    if(!entry)return false;
+    const title=entry.paper&&entry.paper.title||"this paper";
+    if(!confirm('Remove "'+title+'" from My Library? It will also be removed from Projects. Records already added to Literature Reviews will remain there.'))return false;
+    data.library=data.library.filter(item=>item.key!==key);
+    (data.projects||[]).forEach(project=>{
+      if(Array.isArray(project.paperKeys))project.paperKeys=project.paperKeys.filter(paperKey=>paperKey!==key);
+    });
+    save();
+    updateSidebarCounts();
+    render();
+    toast("Paper removed from My Library and Projects.");
+    return true;
+  }
   function normalizeLibraryTags(tags) {
     const values = Array.isArray(tags) ? tags : String(tags || "").split(",");
     const seen = new Set(), normalized = [];
@@ -405,7 +420,8 @@
         '<div class="swa-actions"><button class="swa-btn" data-action="detail-key" data-key="' + esc(e.key) + '">Details & notes</button>' +
         '<button class="swa-btn" data-action="tag" data-key="' + esc(e.key) + '">Edit tags</button>' +
         '<button class="swa-btn swa-fav-btn' + (e.favorite ? ' is-favorite' : '') + '" data-action="toggle-favorite" data-key="' + esc(e.key) + '" aria-pressed="' + (e.favorite ? 'true' : 'false') + '">' + (e.favorite ? '★ Favorited' : '☆ Favorite') + '</button>' +
-        '<select class="swa-select swa-status-select" data-status="' + esc(e.key) + '"><option value="unread">Unread</option><option value="reading">Reading</option><option value="read">Read</option><option value="important">Important</option></select></div></article>'
+        '<select class="swa-select swa-status-select" data-status="' + esc(e.key) + '"><option value="unread">Unread</option><option value="reading">Reading</option><option value="read">Read</option><option value="important">Important</option></select>' +
+        '<button class="swa-btn" type="button" data-action="remove-lib" data-key="' + esc(e.key) + '">Remove from Library</button></div></article>'
       ).join("") : '<div class="swa-empty">' + (base.length ? 'No papers match this search and these filters.' :
         (favoritesOnly ? 'No favorites yet. Select ☆ Favorite on a search result to save it here.' :
           'Your library is empty. Save a paper from its details or add it to Favorites.')) + '</div>');
@@ -1279,7 +1295,7 @@
       else if(a==="details"&&p)details(p);
       else if(a==="detail-key")details(findPaper(key));
       else if(a==="tag"){details(findPaper(key));}
-      else if(a==="remove-lib"){data.library=data.library.filter(x=>x.key!==key);save();render();}
+      else if(a==="remove-lib")removeLibraryPaper(key);
       else if(a==="collection"){const name=prompt("Collection name:");if(name&&name.trim()){data.collections.push({id:uid("collection"),name:name.trim()});save();toast("Collection created.");}}
       else if(a==="lib-ris"||a==="lib-bib"||a==="lib-csv"){
         if(!data.library.length)return toast("Your library is empty.");
