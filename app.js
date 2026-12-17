@@ -7703,10 +7703,12 @@ function matchesAdvancedCriteria(
 
                 <button
                   type="button"
-                  class="ghost-button ghost-button-danger delete-tracker-button"
+                  class="ghost-button ghost-button-danger delete-tracker-button tracker-delete-icon-button"
                   data-tracker-id="${trackerId}"
+                  aria-label="Delete tracked research profile"
+                  title="Delete tracked research profile"
                 >
-                  ${ICONS.trash} Delete
+                  ${ICONS.trash}
                 </button>
 
               </div>
