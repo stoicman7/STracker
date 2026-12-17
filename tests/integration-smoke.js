@@ -14,7 +14,7 @@ assert.ok(html.includes('workbench.js?v=sidebar-navigation-fix-20261217'),
   "The workbench script URL must change after navigation fixes so browsers do not reuse a cached broken script.");
 
 const sidebarMarkupStart = workbench.indexOf("sidebar.innerHTML='");
-const sidebarMarkupEnd = workbench.indexOf("';\\n    document.body.appendChild(sidebar);", sidebarMarkupStart);
+const sidebarMarkupEnd = workbench.indexOf("';\n    document.body.appendChild(sidebar);", sidebarMarkupStart);
 assert.ok(sidebarMarkupStart >= 0 && sidebarMarkupEnd > sidebarMarkupStart,
   "Could not isolate sidebar navigation markup.");
 const sidebarMarkup = workbench.slice(sidebarMarkupStart, sidebarMarkupEnd);
@@ -28,7 +28,7 @@ assert.ok(renderStart >= 0 && viewsStart > renderStart && viewsEnd > viewsStart,
   "Could not locate the workspace view registry.");
 const viewsMarkup = workbench.slice(viewsStart, viewsEnd);
 sidebarTabKeys.forEach(tab => {
-  assert.ok(new RegExp("\\\\b" + tab + "\\\\s*:").test(viewsMarkup),
+  assert.ok(viewsMarkup.includes(tab + ":"),
     "Every sidebar tab must map to a rendered workspace: " + tab);
 });
 sidebarScrollTargets.forEach(target => {
@@ -41,19 +41,20 @@ const sidebarHandlerEnd = workbench.indexOf("    const section=document.createEl
 assert.ok(sidebarHandlerStart >= 0 && sidebarHandlerEnd > sidebarHandlerStart,
   "Could not isolate the sidebar click handler.");
 const sidebarHandler = workbench.slice(sidebarHandlerStart, sidebarHandlerEnd);
+const allSelector = "$".repeat(2);
 assert.ok(sidebarHandler.includes('ev.target.closest(".swa-side-link")') &&
   sidebarHandler.includes("setTab(button.dataset.tab)") &&
   sidebarHandler.includes("button.dataset.scroll") &&
   sidebarHandler.includes("target.scrollIntoView") &&
-  sidebarHandler.includes("ev.stopPropagation()"),
-  "The sidebar must handle tab and scroll links locally without depending on document-level delegation.");
+  sidebarHandler.includes("ev.stopPropagation()") &&
+  sidebarHandler.includes(allSelector + '(".swa-side-link",sidebar).forEach'),
+  "The sidebar must handle tab and scroll links locally and query all links safely.");
 
-assert.ok(workbench.includes('$("[data-action="toggle-favorite"]")') ||
-  workbench.includes("$('[data-action=\\"toggle-favorite\\"]').forEach"),
-  "Favorite button updates must query all matching buttons rather than treating one element as a collection.");
-assert.ok(workbench.includes('$("#swaSidebar [data-tab]").forEach(x=>x.classList.remove("active"))'),
+assert.ok(workbench.includes(allSelector + '("[data-action="toggle-favorite"]")') ||
+  workbench.includes(allSelector + '(\u0027[data-action="toggle-favorite"]\u0027).forEach(button => {'),
+  "Favorite button updates must query all matching buttons.");
+assert.ok(workbench.includes(allSelector + '("#swaSidebar [data-tab]").forEach(x=>x.classList.remove("active"))'),
   "Closing the workspace must safely clear active sidebar states across all tab buttons.");
-
 
 assert.ok(app.includes("efetch.fcgi?"), "PubMed must retrieve full article XML through EFetch.");
 assert.ok(app.includes("await fetchText(abstractUrl)"), "PubMed EFetch must use the timeout-protected text fetcher.");
