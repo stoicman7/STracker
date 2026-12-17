@@ -1188,6 +1188,30 @@ assert.ok(projectSidebarMarkup.includes('data-tab="projects"') &&
   workbench.includes("function renderProject(panel,project)") &&
   workbench.includes('data-action="new-project">New project</button>'),
   "The sidebar should show only the Projects entry; project names, contents and creation controls should live inside the Projects workspace.");
+
+const sidebarCountsStart = workbench.indexOf("  function updateSidebarCounts() {");
+const sidebarCountsEnd = workbench.indexOf("  function setTab(t) {", sidebarCountsStart);
+assert.ok(sidebarCountsStart >= 0 && sidebarCountsEnd > sidebarCountsStart,
+  "Could not isolate the sidebar count and active-state updater.");
+const sidebarCountsSource = workbench.slice(sidebarCountsStart, sidebarCountsEnd).trim();
+const sidebarButtons = [
+  {dataset:{tab:"projects"},active:false,classList:{toggle(_name,value){this.owner.active=value;}}},
+  {dataset:{tab:"library"},active:false,classList:{toggle(_name,value){this.owner.active=value;}}}
+];
+sidebarButtons.forEach(button => { button.classList.owner = button; });
+const updateSidebarCounts = vm.runInNewContext("(" + sidebarCountsSource + ")", {
+  data:{library:[],projects:[],reviews:[],history:[]},
+  document:{querySelectorAll:()=>[]},
+  $:()=>null,
+  $:()=>sidebarButtons,
+  activeTab:"projects"
+});
+assert.doesNotThrow(() => updateSidebarCounts(),
+  "Opening Projects must not throw while updating sidebar active states.");
+assert.equal(sidebarButtons[0].active,true,
+  "The Projects sidebar entry must become active when the Projects workspace opens.");
+assert.equal(sidebarButtons[1].active,false,
+  "Opening Projects must not activate the Library entry.");
 assert.ok(workbench.includes('data-action="add-to-project"') && workbench.includes('data-action="remove-project-paper"'),
   "Papers should be addable to and removable from named projects.");
 assert.ok(workbench.includes('data.projects=merge(data.projects,incoming.projects||[],"id")') &&
