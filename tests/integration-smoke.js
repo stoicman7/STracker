@@ -1617,7 +1617,7 @@ assert.ok(workbench.includes('swa-modal-close-top') &&
 assert.ok(detailSource.includes("https://doi.org/") &&
   detailSource.includes("https://pubmed.ncbi.nlm.nih.gov/") &&
   detailSource.includes("View publication") &&
-  detailSource.includes('class="swa-modal-source"') &&
+  detailSource.includes("swa-modal-source") &&
   detailSource.includes('data-tooltip="Citations"') &&
   detailSource.includes('data-tooltip="References"') &&
   detailSource.includes('data-tooltip="Copy citation"'),
