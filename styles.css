@@ -1671,13 +1671,6 @@
     .results-heading-copy { flex:1 1 280px; min-width:0; }
     .results-heading-copy h2 { margin-bottom:5px; }
     .results-heading-copy #resultCounter { margin:0; }
-    .paper-abstract-preview { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; line-clamp:3; overflow:hidden; margin:9px 0 7px!important; color:var(--ink-muted)!important; font-size:12.5px!important; line-height:1.5!important; }
-    .paper-card-identifiers { display:flex; flex-wrap:wrap; align-items:center; gap:5px 8px; margin:7px 0 5px; color:var(--ink-muted); font-size:10.5px; line-height:1.4; }
-    .paper-card-identifiers strong { color:var(--ink-soft); font-weight:600; }
-    .paper-card-identifiers a { overflow-wrap:anywhere; }
-    .paper-source-meta { color:var(--ink-muted); }
-    .paper-citation-count { align-items:center; gap:6px; }
-    .paper-citation-source { color:var(--ink-muted); font-size:10px; font-weight:500; }
     .search-status { display:flex; align-items:center; gap:13px; }
     .search-status-copy { flex:1 1 auto; min-width:0; }
     .search-status-copy h2 { margin:0 0 5px; }
