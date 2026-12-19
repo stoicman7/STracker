@@ -28,6 +28,28 @@
 
   <main>
 
+      <div class="card welcome-card">
+
+        <div class="section-eyebrow">
+          <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3.5 17 7l-7 3.5L3 7l7-3.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M3 11l7 3.5L17 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 14.5 10 18l7-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Review</span>
+        </div>
+
+        <h2>Welcome to STracker</h2>
+
+        <p>
+          Discover, search, and monitor scientific research from
+          around the world.
+        </p>
+
+        <p>
+          Start with Quick Search or create an Advanced Research
+          Tracker above.
+        </p>
+
+      </div>
+
+
 
     <!-- =====================================================
          QUICK SEARCH
@@ -48,6 +70,7 @@
         <input
           type="text"
           id="searchInput"
+          aria-label="Search scientific papers"
           placeholder="Search scientific papers..."
         >
 
@@ -176,7 +199,7 @@
 
                     <input
                       type="text"
-                      class="excluded-keyword"
+                      class="excluded-keyword" aria-label="Excluded keyword"
                       placeholder="Example: animal studies"
                     >
 
@@ -199,10 +222,10 @@
               <!-- AUTHOR -->
 
               <div class="field">
-                <label>Author</label>
+                <label for="authorInput">Author</label>
                 <input
                   type="text"
-                  id="authorInput"
+                  id="authorInput" aria-label="Author"
                   placeholder="Example: Jennifer Doudna"
                 >
               </div>
@@ -211,10 +234,10 @@
               <!-- JOURNAL -->
 
               <div class="field">
-                <label>Journal / Source</label>
+                <label for="journalInput">Journal / Source</label>
                 <input
                   type="text"
-                  id="journalInput"
+                  id="journalInput" aria-label="Journal or source"
                   placeholder="Example: Nature"
                 >
               </div>
@@ -223,8 +246,8 @@
               <!-- FIELD -->
 
               <div class="field">
-                <label>Research field</label>
-                <select id="fieldInput">
+                <label for="fieldInput">Research field</label>
+                <select id="fieldInput" aria-label="Research field">
                   <option value="">Any field</option>
                   <option value="Neuroscience">Neuroscience</option>
                   <option value="Biology">Biology</option>
@@ -241,8 +264,8 @@
               <!-- DATE -->
 
               <div class="field">
-                <label>Publication period</label>
-                <select id="dateRangeInput">
+                <label for="dateRangeInput">Publication period</label>
+                <select id="dateRangeInput" aria-label="Publication period">
                   <option value="all">Any date</option>
                   <option value="7">Last 7 days</option>
                   <option value="30">Last 30 days</option>
@@ -254,9 +277,9 @@
 
               <!-- DOCUMENT TYPE -->
 
-              <div class="field">
-                <label>Document type</label>
-                <select id="documentTypeInput">
+              <div class="field full-width">
+                <label for="documentTypeInput">Document type</label>
+                <select id="documentTypeInput" aria-label="Document type">
                   <option value="">Any type</option>
                   <option value="article">Research article</option>
                   <option value="review">Review</option>
@@ -303,30 +326,7 @@
          RESULTS
          ===================================================== -->
 
-    <div id="results">
-
-      <div class="card">
-
-        <div class="section-eyebrow">
-          <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3.5 17 7l-7 3.5L3 7l7-3.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M3 11l7 3.5L17 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 14.5 10 18l7-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span>Review</span>
-        </div>
-
-        <h2>Welcome to STracker</h2>
-
-        <p>
-          Discover, search, and monitor scientific research from
-          around the world.
-        </p>
-
-        <p>
-          Start with Quick Search or create an Advanced Research
-          Tracker above.
-        </p>
-
-      </div>
-
-    </div>
+    <div id="results" aria-live="polite"></div>
 
   </main>
 
@@ -340,8 +340,8 @@
        JAVASCRIPT
        ======================================================= -->
 
-  <script src="app.js?v=tracked-icons-only-20261217-r2"></script>
-  <script src="workbench.js?v=remove-open-targets-20261219-r1"></script>
+  <script src="app.js?v=ui-state-sync-20261219-r1"></script>
+  <script src="workbench.js?v=nav-workflow-20261219-r1"></script>
 
 </body>
 
