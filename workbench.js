@@ -661,7 +661,7 @@
             '<option value="tag">Tag A–Z</option><option value="title">Title A–Z</option></select></div>' +
           '<div class="swa-field"><label for="swaLibFavoriteFilter">Favorite</label><select class="swa-select" id="swaLibFavoriteFilter"' + (favoritesOnly ? ' disabled' : '') + '>' +
             '<option value="all">All papers</option><option value="favorite">Favorites</option><option value="unfavorite">Unfavorited</option></select></div>' +
-        '</div></div>' + (favoritesOnly ? '' : '<div class="swa-library-export-row"><button class="swa-btn" data-action="lib-csv"${data.library.length ? "" : " disabled"}>Export CSV</button></div>') +
+        '</div></div>' + (favoritesOnly ? '' : '<div class="swa-library-export-row"><button class="swa-btn" data-action="lib-csv"' + (data.library.length ? '' : ' disabled') + '>Export CSV</button></div>') +
       '</div>' +
       (items.length ? items.map(e => {
         const date = '<span class="swa-muted">' + esc(formatPublicationDate(dateOf(e.paper)) || "Date unavailable") + '</span>';
@@ -735,7 +735,7 @@
     $$('[data-review="reason"]',panel).forEach(el=>{const x=r.papers.find(y=>y.key===el.dataset.key);if(x)el.value=x.reason||"";});
   }
   function renderHistory(panel) {
-    panel.innerHTML='<div class="swa-line"><strong>'+data.history.length+' recent searches</strong><button class="swa-btn" data-action="clear-history"${data.history.length ? "" : " disabled"}>Clear history</button></div>'+(data.history.length?data.history.map(h=>'<article class="swa-item"><div class="swa-line"><h3>'+esc(h.title)+'</h3><span class="swa-muted">'+esc(new Date(h.runAt).toLocaleString())+'</span></div><p>Query: '+esc(h.query||"Advanced criteria")+' · '+h.resultCount+' records</p><div class="swa-actions"><button class="swa-btn" data-action="rerun" data-id="'+h.id+'">Run query again</button><button class="swa-btn" data-action="snapshot" data-id="'+h.id+'">View saved snapshot</button></div></article>').join(""):'<div class="swa-empty">Completed searches will appear here with a compact result snapshot.</div>');
+    panel.innerHTML='<div class="swa-line"><strong>'+data.history.length+' recent searches</strong><button class="swa-btn" data-action="clear-history"' + (data.history.length ? '' : ' disabled') + '>Clear history</button></div>'+(data.history.length?data.history.map(h=>'<article class="swa-item"><div class="swa-line"><h3>'+esc(h.title)+'</h3><span class="swa-muted">'+esc(new Date(h.runAt).toLocaleString())+'</span></div><p>Query: '+esc(h.query||"Advanced criteria")+' · '+h.resultCount+' records</p><div class="swa-actions"><button class="swa-btn" data-action="rerun" data-id="'+h.id+'">Run query again</button><button class="swa-btn" data-action="snapshot" data-id="'+h.id+'">View saved snapshot</button></div></article>').join(""):'<div class="swa-empty">Completed searches will appear here with a compact result snapshot.</div>');
   }
   function renderAnalytics(panel) {
     const live = window.STrackerApp && window.STrackerApp.getCurrentResults
