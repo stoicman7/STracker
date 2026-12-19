@@ -5660,6 +5660,7 @@ function matchesAdvancedCriteria(
             <p id="resultCounter" aria-live="polite"></p>
           </div>
         </div>
+      </div>
 
       <div id="paperList"></div>
 
