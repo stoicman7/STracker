@@ -1344,13 +1344,23 @@
         '<button type="button" class="swa-detail-icon" data-action="show-citation-graph" data-relation="references" data-tooltip="References" aria-label="References"'+(!exactCitationId?' disabled':'')+'><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5c2.8-1 5.5-.6 8 1.2 2.5-1.8 5.2-2.2 8-1.2v13c-2.8-1-5.5-.6-8 1.2-2.5-1.8-5.2-2.2-8-1.2z"/><path d="M12 6.7v13"/></svg></button>' +
         '<button type="button" class="swa-detail-icon" data-action="copy-cite" data-tooltip="Copy citation" aria-label="Copy citation"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="11" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v10A1.5 1.5 0 0 0 5.5 17H8"/></svg></button>' +
       '</div>';
+    const doi = doiOf(p);
+    const pmid = String(p.pmid || p.externalIds?.PubMed || "").trim();
+    const publicationUrl = publicationUrlOf(p);
+    const doiMarkup = doi
+      ? '<a href="https://doi.org/' + esc(encodeURIComponent(doi)) + '" target="_blank" rel="noopener noreferrer">' + esc(doi) + '</a>'
+      : "Not supplied";
+    const pmidMarkup = pmid
+      ? '<a href="https://pubmed.ncbi.nlm.nih.gov/' + esc(encodeURIComponent(pmid)) + '/" target="_blank" rel="noopener noreferrer">' + esc(pmid) + '</a>'
+      : "Not supplied";
     $("#swaModalContent").innerHTML =
-      '<h2>'+esc(p.title||"Untitled")+'</h2>' +
-      '<p>'+esc(authorsOf(p)||"Unknown authors")+'</p>' +
-      '<p><strong>'+esc(journalOf(p)||"Unknown journal")+'</strong> · '+publicationDatesOf(p)+'</p>' +
-      '<p class="swa-muted">DOI: '+esc(doiOf(p)||"Not supplied")+' · PMID: '+esc(p.pmid||"Not supplied")+'</p>' +
-      (p.relatedTitleGroup?'<span class="swa-pill">Possible related title/version</span>':'') +
-      '<h3>Abstract</h3><div class="swa-abstract">'+esc(abstractOf(p)||(p.abstract_status==="retrieval-failed"?"The source could not retrieve this paper’s abstract. Try the search again or consult the publication record.":"No abstract was supplied by the source."))+'</div>' +
+      '<h2>' + esc(p.title || "Untitled") + '</h2>' +
+      '<p>' + esc(authorsOf(p) || "Unknown authors") + '</p>' +
+      '<p><strong>' + esc(journalOf(p) || "Unknown journal") + '</strong> · ' + publicationDatesOf(p) + '</p>' +
+      '<p class="swa-muted swa-modal-identifiers">DOI: ' + doiMarkup + ' · PMID: ' + pmidMarkup + '</p>' +
+      (publicationUrl ? '<p><a class="swa-publication-link" href="' + esc(publicationUrl) + '" target="_blank" rel="noopener noreferrer">View publication</a></p>' : "") +
+      (p.relatedTitleGroup ? '<span class="swa-pill">Possible related title/version</span>' : "") +
+      '<h3>Abstract</h3><div class="swa-abstract">' + esc(abstractOf(p) || (p.abstract_status === "retrieval-failed" ? "The source could not retrieve this paper abstract. Try the search again or consult the publication record." : "No abstract was supplied by the source.")) + '</div>' +
       graphActions +
       citationUnavailable +
       '<div id="swaCitationGraph" aria-live="polite"></div>';
