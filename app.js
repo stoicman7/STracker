@@ -404,8 +404,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     showSearchingMessage(
       "Searching…",
-      `Searching free research sources in <strong>${fieldLabel}${phraseLabel}</strong> for <strong>${escapeHtml(query)}</strong>`
+      `Searching free research sources in <strong>${fieldLabel}${phraseLabel}</strong> for <strong>${escapeHtml(query)}</strong>`,
+      true
     );
+    if (results) results.scrollIntoView({behavior:"smooth",block:"start"});
 
     try {
       // searchFreeSources waits for every provider (fulfilled or failed).
@@ -928,6 +930,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <input
           type="text"
           class="required-keyword"
+          aria-label="Required keyword"
           placeholder="Example: memory formation"
         >
 
@@ -1095,6 +1098,19 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==========================================
   // CREATE A KEYWORD GROUP
   // ==========================================
+
+  function updateKeywordGroupRemoveButtons() {
+    if (!keywordGroupsContainer) return;
+    const groups = Array.from(keywordGroupsContainer.querySelectorAll(".keyword-group"));
+    const cannotRemove = groups.length <= 1;
+    groups.forEach(group => {
+      const button = group.querySelector(".remove-keyword-group-button");
+      if (!button) return;
+      button.disabled = cannotRemove;
+      button.setAttribute("aria-disabled", cannotRemove ? "true" : "false");
+      button.title = cannotRemove ? "At least one keyword group is required" : "Remove keyword group";
+    });
+  }
 
   function createKeywordGroup() {
 
@@ -1285,6 +1301,8 @@ document.addEventListener("DOMContentLoaded", () => {
       group
     );
 
+    updateKeywordGroupRemoveButtons();
+
 
     ensureMatchModeHelpHandler();
 
@@ -1369,6 +1387,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
           group.remove();
+          updateKeywordGroupRemoveButtons();
 
         }
       );
@@ -5635,14 +5654,12 @@ function matchesAdvancedCriteria(
     results.innerHTML = `
 
       <div class="card">
-
-        <h2>
-          ${escapeHtml(title)}
-        </h2>
-
-        <p id="resultCounter" aria-live="polite"></p>
-
-      </div>
+        <div class="results-heading-row">
+          <div class="results-heading-copy">
+            <h2>${escapeHtml(title)}</h2>
+            <p id="resultCounter" aria-live="polite"></p>
+          </div>
+        </div>
 
       <div id="paperList"></div>
 
@@ -6053,7 +6070,7 @@ function matchesAdvancedCriteria(
     return '<span class="paper-citation-count" title="' +
       escapeAttribute("Citation count reported by " + source) +
       '" aria-label="' + escapeAttribute(label + " (" + source + ")") + '">' +
-      escapeHtml(label) + '</span>';
+      '<span>' + escapeHtml(label) + '</span><small class="paper-citation-source">via ' + escapeHtml(source) + '</small></span>';
   }
 
 
@@ -6112,17 +6129,18 @@ function matchesAdvancedCriteria(
     const title = paper.title || "Untitled record";
     const authors = getAuthors(paper);
     const journal = getJournal(paper);
-
-    const directPublicationUrl = [
-      paper.primary_location?.landing_page_url,
-      paper.url
-    ].find(
-      value => typeof value === "string" && /^https?:\/\//i.test(value.trim())
-    ) || "";
-    const publicationUrl = directPublicationUrl ||
-      (paper.doi
-        ? "https://doi.org/" + encodeURI(String(paper.doi).replace(/^https?:\/\/(dx\.)?doi\.org\//i, ""))
-        : "");
+    const abstractText = typeof paper.abstract_text === "string" ? paper.abstract_text : (typeof paper.abstract === "string" ? paper.abstract : "");
+    const abstractPreview = abstractText.trim().replace(/\s+/g, " ");
+    const doi = String(paper.doi || "").trim().replace(/^(https?:\/\/)?(dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "");
+    const pmid = String(paper.pmid || paper.externalIds?.PubMed || "").trim();
+    const sourceNames = getPaperSourceNames(paper);
+    const sourceLabel = (sourceNames.length ? sourceNames : [paper.primary_location?.source?.display_name || "Source not supplied"]).slice(0, 4).join(", ");
+    const directPublicationUrl = [paper.primary_location?.landing_page_url,paper.url].find(value => typeof value === "string" && /^https?:\/\//i.test(value.trim())) || "";
+    const publicationUrl = directPublicationUrl || (doi ? "https://doi.org/" + encodeURI(doi) : "");
+    const identifiers = [];
+    if (doi) identifiers.push('<span><strong>DOI</strong> <a href="https://doi.org/' + escapeAttribute(encodeURIComponent(doi)) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(doi) + '</a></span>');
+    if (pmid) identifiers.push('<span><strong>PMID</strong> <a href="https://pubmed.ncbi.nlm.nih.gov/' + escapeAttribute(encodeURIComponent(pmid)) + '/" target="_blank" rel="noopener noreferrer">' + escapeHtml(pmid) + '</a></span>');
+    identifiers.push('<span class="paper-source-meta"><strong>Source</strong> ' + escapeHtml(sourceLabel) + '</span>');
 
     card.innerHTML = `
       ${getPaperToplineMarkup(paper)}
@@ -6131,11 +6149,10 @@ function matchesAdvancedCriteria(
         <p><strong>Authors</strong><span>${escapeHtml(authors || "Author information not supplied by the source.")}</span></p>
         <p><strong>Journal / venue</strong><span>${escapeHtml(journal || "Journal or venue not supplied by the source.")}</span></p>
       </div>
-      ${publicationUrl
-        ? '<a class="paper-link" href="' + escapeAttribute(publicationUrl) + '" target="_blank" rel="noopener noreferrer">View publication ' + ICONS.external + '</a>'
-        : '<span class="paper-link paper-link-unavailable">Publication link unavailable</span>'}
+      ${abstractPreview ? '<p class="paper-abstract-preview">' + escapeHtml(abstractPreview) + '</p>' : ""}
+      <div class="paper-identifiers paper-card-identifiers">${identifiers.join('<span class="paper-identifier-separator" aria-hidden="true">·</span>')}</div>
+      ${publicationUrl ? '<a class="paper-link" href="' + escapeAttribute(publicationUrl) + '" target="_blank" rel="noopener noreferrer">View publication ' + ICONS.external + '</a>' : '<span class="paper-link paper-link-unavailable">Publication link unavailable</span>'}
     `;
-
     return card;
   }
 
@@ -7636,7 +7653,7 @@ function matchesAdvancedCriteria(
         <div class="section-eyebrow">${ICONS.flask}<span>My tracked research</span></div>
         <h2>No research profiles yet</h2>
         <p>
-          Build an Advanced Research Tracker below to start
+          Build an Advanced Research Tracker above to start
           monitoring a topic — new matching papers will appear
           here every time you check it.
         </p>
@@ -8564,25 +8581,22 @@ function matchesAdvancedCriteria(
   // SEARCHING MESSAGE
   // ==========================================
 
-  function showSearchingMessage(
-    heading,
-    message
-  ) {
-
+  function showSearchingMessage(heading, message, allowCancel = false) {
     showMessage(`
-
-      <h2>
-        ${heading}
-      </h2>
-
-      <p>
-        ${message}
-      </p>
-
+      <div class="search-status" role="status" aria-live="polite" aria-atomic="true">
+        <span class="search-spinner" aria-hidden="true"></span>
+        <div class="search-status-copy"><h2>${heading}</h2><p>${message}</p></div>
+        ${allowCancel ? '<button type="button" class="secondary search-cancel-button" id="cancelQuickSearchButton">Cancel</button>' : ""}
+      </div>
     `);
-
+    if (allowCancel) {
+      const cancelButton = document.getElementById("cancelQuickSearchButton");
+      if (cancelButton) cancelButton.addEventListener("click", () => {
+        quickSearchRunId += 1;
+        showMessage('<div role="status" aria-live="polite"><h2>Search cancelled</h2><p>Results from this request will be ignored.</p></div>');
+      });
+    }
   }
-
 
   // ==========================================
   // MESSAGE
