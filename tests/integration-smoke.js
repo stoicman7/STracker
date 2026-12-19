@@ -1379,30 +1379,32 @@ assert.ok(projectSidebarMarkup.includes('data-tab="projects"') &&
   workbench.includes('data-action="new-project">New project</button>'),
   "The sidebar should show only the Projects entry; project names, contents and creation controls should live inside the Projects workspace.");
 
-const sidebarCountsStart = workbench.indexOf("  function updateSidebarCounts() {");
-const sidebarCountsEnd = workbench.indexOf("  function setTab(t) {", sidebarCountsStart);
-assert.ok(sidebarCountsStart >= 0 && sidebarCountsEnd > sidebarCountsStart,
-  "Could not isolate the sidebar count and active-state updater.");
-const sidebarCountsSource = workbench.slice(sidebarCountsStart, sidebarCountsEnd).trim();
+const sidebarSyncStart = workbench.indexOf("  function syncSidebarNavigation() {");
+const sidebarSyncEnd = workbench.indexOf("  function updateSidebarCounts() {", sidebarSyncStart);
+assert.ok(sidebarSyncStart >= 0 && sidebarSyncEnd > sidebarSyncStart,
+  "Could not isolate the shared active-navigation synchronizer.");
+const sidebarSyncSource = workbench.slice(sidebarSyncStart, sidebarSyncEnd).trim();
 const sidebarButtons = [
-  {dataset:{tab:"projects"},active:false,classList:{toggle(_name,value){this.owner.active=value;}}},
-  {dataset:{tab:"library"},active:false,classList:{toggle(_name,value){this.owner.active=value;}}}
+  {dataset:{tab:"projects"},active:false,attrs:{},classList:{toggle(_name,value){this.owner.active=value;}},setAttribute(name,value){this.attrs[name]=value;},removeAttribute(name){delete this.attrs[name];}},
+  {dataset:{tab:"library"},active:false,attrs:{},classList:{toggle(_name,value){this.owner.active=value;}},setAttribute(name,value){this.attrs[name]=value;},removeAttribute(name){delete this.attrs[name];}}
 ];
 sidebarButtons.forEach(button => { button.classList.owner = button; });
 const sidebarTestContext = {
-  data:{library:[],projects:[],reviews:[],history:[]},
-  document:{querySelectorAll:()=>[]},
-  $:()=>null,
-  activeTab:"projects"
+  activeNavigationKey:"tab:projects",
+  $:selector => selector==="#swaSidebar" ? {} : null
 };
 sidebarTestContext["$"+"$"] = () => sidebarButtons;
-const updateSidebarCounts = vm.runInNewContext("(" + sidebarCountsSource + ")", sidebarTestContext);
-assert.doesNotThrow(() => updateSidebarCounts(),
-  "Opening Projects must not throw while updating sidebar active states.");
+const syncSidebarNavigation = vm.runInNewContext("(" + sidebarSyncSource + ")", sidebarTestContext);
+assert.doesNotThrow(() => syncSidebarNavigation(),
+  "Opening Projects must not throw while synchronizing active navigation.");
 assert.equal(sidebarButtons[0].active,true,
   "The Projects sidebar entry must become active when the Projects workspace opens.");
+assert.equal(sidebarButtons[0].attrs["aria-current"],"page",
+  "The active Projects item must expose aria-current=page.");
 assert.equal(sidebarButtons[1].active,false,
   "Opening Projects must not activate the Library entry.");
+assert.equal(sidebarButtons[1].attrs["aria-current"],undefined,
+  "Inactive sidebar entries must not retain aria-current.");
 assert.ok(workbench.includes('paperActionIcon("add-to-project"') &&
   workbench.includes('savedPaperActionsMarkup(entry,"remove-project-paper",project.id)'),
   "Project paper rows must expose Add to Project and scoped Remove icon actions.");
