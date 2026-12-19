@@ -1347,6 +1347,8 @@
     const doi = doiOf(p);
     const pmid = String(p.pmid || p.externalIds?.PubMed || "").trim();
     const publicationUrl = publicationUrlOf(p);
+    const sourceNames = Array.isArray(p.source_names) ? p.source_names : (p.source_name ? [p.source_name] : []);
+    const sourceLabel = Array.from(new Set(sourceNames.map(value => String(value || "").trim()).filter(Boolean))).join(", ") || p.primary_location?.source?.display_name || "Not supplied";
     const doiMarkup = doi
       ? '<a href="https://doi.org/' + esc(encodeURIComponent(doi)) + '" target="_blank" rel="noopener noreferrer">' + esc(doi) + '</a>'
       : "Not supplied";
@@ -1358,6 +1360,7 @@
       '<p>' + esc(authorsOf(p) || "Unknown authors") + '</p>' +
       '<p><strong>' + esc(journalOf(p) || "Unknown journal") + '</strong> · ' + publicationDatesOf(p) + '</p>' +
       '<p class="swa-muted swa-modal-identifiers">DOI: ' + doiMarkup + ' · PMID: ' + pmidMarkup + '</p>' +
+      '<p class="swa-muted swa-modal-source">Source: ' + esc(sourceLabel) + '</p>' +
       (publicationUrl ? '<p><a class="swa-publication-link" href="' + esc(publicationUrl) + '" target="_blank" rel="noopener noreferrer">View publication</a></p>' : "") +
       (p.relatedTitleGroup ? '<span class="swa-pill">Possible related title/version</span>' : "") +
       '<h3>Abstract</h3><div class="swa-abstract">' + esc(abstractOf(p) || (p.abstract_status === "retrieval-failed" ? "The source could not retrieve this paper abstract. Try the search again or consult the publication record." : "No abstract was supplied by the source.")) + '</div>' +
