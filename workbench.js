@@ -28,7 +28,7 @@
   };
   const keyOf = p => doiOf(p) ? "doi:" + doiOf(p).toLowerCase() : p && p.pmid ? "pmid:" + p.pmid : p && p.id || "title:" + norm(p && p.title) + "|" + String(dateOf(p)).slice(0,4);
   const fresh = () => ({schemaVersion:VERSION,library:[],collections:[{id:"inbox",name:"Inbox"}],projects:[],reviews:[],history:[],preferences:{autoCheckMinutes:0,lastAutoCheck:0,nextTracker:0,notifications:false}});
-  let data = fresh(), activeTab = null, activeReview = null, activeProject = null, searchResults = [], searchOrder = [], diagnostics = [];
+  let data = fresh(), activeTab = null, activeReview = null, activeProject = null, activeNavigationKey = "scroll:#searchInput", searchResults = [], searchOrder = [], diagnostics = [];
   const libraryView = {status:"all",tag:"all",sort:"published-newest",favorite:"all"};
 
   function toast(msg) {
@@ -432,15 +432,26 @@
     if (activeTab === "favorites" || activeTab === "library") render();
   }
   function updateFavoriteButtons(key, favorite) {
-    $$('[data-action="toggle-favorite"]').forEach(button => {
+    $$("[data-action=\"toggle-favorite\"]").forEach(button => {
       if (button.dataset.key !== key) return;
       const label = favorite ? "Remove from favorites" : "Add to favorites";
       button.setAttribute("aria-label", label);
+      button.dataset.tooltip = label;
       button.title = label;
       button.classList.toggle("is-favorite", favorite);
       button.setAttribute("aria-pressed", favorite ? "true" : "false");
     });
+    $$("[data-action=\"save-paper\"]").forEach(button => {
+      if (button.dataset.key !== key) return;
+      button.classList.add("is-saved");
+      button.setAttribute("aria-pressed", "true");
+      button.setAttribute("aria-label", "Saved to My Library");
+      button.dataset.tooltip = "Saved to My Library";
+      button.title = "Saved to My Library";
+    });
   }
+
+
   function createReview() {
     const title = prompt("Review project title:");
     if (!title || !title.trim()) return null;
@@ -466,9 +477,32 @@
     const meta = detail.searchMeta || window.STrackerCurrentSearch || {};
     const papers = Array.isArray(detail.papers) ? detail.papers : [];
     if (!meta.query && !meta.criteria) return;
-    data.history.unshift({id:uid("search"),title:detail.title || "Search",query:meta.query || "",criteria:meta.criteria || null,mode:meta.type || "quick",runAt:new Date().toISOString(),resultCount:papers.length,papers:papers.slice(0,100).map(p=>({key:keyOf(p),title:p.title,authors:authorsOf(p),date:dateOf(p),doi:doiOf(p),url:urlOf(p)}))});
+    const query = String(meta.query || "").trim().replace(/\s+/g, " ");
+    const mode = meta.type || "quick";
+    const criteriaKey = JSON.stringify(meta.criteria || null);
+    const optionsKey = JSON.stringify(meta.searchOptions || null);
+    const duplicateIndex = data.history.findIndex(entry =>
+      entry.mode === mode &&
+      String(entry.query || "").trim().replace(/\s+/g, " ").toLocaleLowerCase() === query.toLocaleLowerCase() &&
+      JSON.stringify(entry.criteria || null) === criteriaKey &&
+      JSON.stringify(entry.searchOptions || null) === optionsKey
+    );
+    const existing = duplicateIndex >= 0 ? data.history.splice(duplicateIndex, 1)[0] : null;
+    data.history.unshift({
+      id:existing ? existing.id : uid("search"),
+      title:detail.title || "Search",
+      query,
+      criteria:meta.criteria || null,
+      searchOptions:meta.searchOptions || null,
+      mode,
+      runAt:new Date().toISOString(),
+      resultCount:papers.length,
+      papers:papers.slice(0,100).map(p=>({key:keyOf(p),title:p.title,authors:authorsOf(p),date:dateOf(p),doi:doiOf(p),url:urlOf(p)}))
+    });
     data.history = data.history.slice(0,35); save();
   }
+
+
   function addStyles() {
     if ($("#swaStyles")) return;
     const s=document.createElement("style"); s.id="swaStyles";
@@ -525,15 +559,23 @@
           closeMobileSidebar();
           return;
         }
+        activeTab=null;
+        activeReview=null;
+        activeProject=null;
+        activeNavigationKey="scroll:"+button.dataset.scroll;
+        const workspace=$("#researchWorkbench");
+        if(workspace)workspace.hidden=true;
+        syncSidebarNavigation();
         target.scrollIntoView({behavior:"smooth",block:"start"});
         if(target.id==="searchInput")target.focus({preventScroll:true});
-        $$(".swa-side-link",sidebar).forEach(link=>link.classList.toggle("active",link===button));
         closeMobileSidebar();
       }
     });
     const section=document.createElement("section"); section.id="researchWorkbench"; section.className="card swa-section"; section.hidden=true;
     section.innerHTML='<div class="swa-workspace-head"><div><div class="section-eyebrow">Workspace</div><h2 id="swaTitle">Favorites</h2></div><button class="swa-close-workspace" type="button" data-action="close-workspace" aria-label="Close workspace" data-tooltip="Close workspace">'+uiIconMarkup("close")+'</button></div><div id="swaPanel"></div><input hidden id="swaImport" type="file" accept=".json,application/json">';
-    anchor.insertAdjacentElement("afterend",section);
+    const welcome=document.querySelector(".welcome-card");
+    if(welcome)welcome.insertAdjacentElement("afterend",section);
+    else anchor.insertAdjacentElement("afterend",section);
     const modal=document.createElement("div"); modal.id="swaModal"; modal.className="swa-modal"; modal.hidden=true; modal.innerHTML='<div class="swa-dialog"><button class="swa-modal-close swa-modal-close-top" type="button" data-action="close" aria-label="Close dialog" data-tooltip="Close">'+uiIconMarkup("close")+'</button><div id="swaModalContent"></div><div class="swa-modal-footer"><button class="swa-modal-close swa-modal-close-bottom" type="button" data-action="close" aria-label="Close dialog">'+uiIconMarkup("close")+'</button></div></div>'; document.body.appendChild(modal);
     window.addEventListener("stracker:trackers-updated", updateSidebarCounts);
     updateSidebarCounts();
@@ -543,13 +585,25 @@
     document.body.classList.remove("swa-sidebar-open");
     const menu=$(".swa-menu-toggle"); if(menu)menu.setAttribute("aria-expanded","false");
   }
+  function syncSidebarNavigation() {
+    const sidebar=$("#swaSidebar");
+    if(!sidebar)return;
+    $$(".swa-side-link",sidebar).forEach(button=>{
+      const key=button.dataset.tab ? "tab:"+button.dataset.tab : "scroll:"+button.dataset.scroll;
+      const active=key===activeNavigationKey;
+      button.classList.toggle("active",active);
+      if(active)button.setAttribute("aria-current","page");
+      else button.removeAttribute("aria-current");
+    });
+  }
   function updateSidebarCounts() {
     const counts={tracked:document.querySelectorAll("#trackedTopics .tracker-card").length,library:data.library.length,projects:data.projects.length,reviews:data.reviews.length,history:data.history.length};
     Object.keys(counts).forEach(key=>{const el=$('[data-count="'+key+'"]');if(el)el.textContent=String(counts[key]);});
-    $$("#swaSidebar [data-tab]").forEach(button=>button.classList.toggle("active",button.dataset.tab===activeTab||(activeTab==="project"&&button.dataset.tab==="projects")));
   }
+
   function setTab(t) {
     activeTab=t; activeReview=null; activeProject=null;
+    activeNavigationKey="tab:"+(t==="project"?"projects":t);
     render();
     closeMobileSidebar();
     const section=$("#researchWorkbench");
@@ -559,7 +613,8 @@
     const section=$("#researchWorkbench"), p=$("#swaPanel");
     if(!section||!p)return;
     updateSidebarCounts();
-    $$("#swaSidebar [data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===activeTab));
+    if(activeTab)activeNavigationKey="tab:"+(activeTab==="project"?"projects":activeTab);
+    syncSidebarNavigation();
     if(!activeTab){section.hidden=true;return;}
     section.hidden=false;
     const project=activeTab==="project"?projectById(activeProject):null;
@@ -1641,7 +1696,7 @@
       }
       else if(a==="storage-info"){const kb=(new Blob([JSON.stringify(data)]).size/1024).toFixed(1);alert("Approximate workspace size: "+kb+" KB\nPapers: "+data.library.length+"\nProjects: "+data.projects.length+"\nReviews: "+data.reviews.length+"\nSearches: "+data.history.length);}
       else if(a==="close")$("#swaModal").hidden=true;
-      else if(a==="close-workspace"){activeTab=null;activeProject=null;const section=$("#researchWorkbench");if(section)section.hidden=true;$$("#swaSidebar [data-tab]").forEach(x=>x.classList.remove("active"));}
+      else if(a==="close-workspace"){activeTab=null;activeProject=null;activeReview=null;activeNavigationKey="scroll:#searchInput";const section=$("#researchWorkbench");if(section)section.hidden=true;syncSidebarNavigation();}
     });
     root.addEventListener("input",ev=>{
       if(ev.target.id==="swaLibSearch"){window.swaLibraryQuery=ev.target.value;const pos=ev.target.selectionStart;renderLibrary($("#swaPanel"),activeTab==="favorites");const f=$("#swaLibSearch");f.focus();f.setSelectionRange(pos,pos);}
