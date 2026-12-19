@@ -9,7 +9,7 @@ const css = fs.readFileSync("styles.css", "utf8");
 
 assert.ok(html.includes('<script src="app.js?v='), "The app script must use a cache-busted version.");
 assert.ok(html.includes('<link rel="stylesheet" href="styles.css?v=20261219-r1">' ) &&
-  !/<style\\b/i.test(html) && css.includes("--accent: #950606"),
+  !html.includes("<style") && css.includes("--accent: #950606"),
   "The visual stylesheet must load externally without changing the existing theme.");
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
 assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="workbench.js?v='), "The app must load before the workbench.");
@@ -36,10 +36,10 @@ assert.ok(trackedActionsMarkup.includes('class="ghost-button view-tracker-button
   trackedActionsMarkup.includes('${ICONS.trash}') &&
   !trackedActionsMarkup.includes('ICONS.trash} Delete'),
   "Tracked cards must show View, Check and Delete as accessible icon-only actions.");
-assert.ok(html.includes('.tracker-actions .ghost-button.tracker-action-icon-button') &&
-  html.includes('.tracker-actions .ghost-button.tracker-delete-icon-button') &&
-  html.includes('margin-left: auto') &&
-  html.includes('flex-direction: row'),
+assert.ok(css.includes('.tracker-actions .ghost-button.tracker-action-icon-button') &&
+  css.includes('.tracker-actions .ghost-button.tracker-delete-icon-button') &&
+  css.includes('margin-left: auto') &&
+  css.includes('flex-direction: row'),
   "Tracked-card icon actions must remain compact, with Delete aligned right on desktop and mobile.");
 
 const navAuditMarkupStart = workbench.indexOf("sidebar.innerHTML='");
@@ -230,7 +230,7 @@ assert.equal(
 assert.ok(workbench.includes("getPublicationDatesText"), "Paper Details must use the same future-only print issue rule.");
 assert.ok(!app.includes("Published online:"), "Single-date paper cards must not display a redundant Published online label.");
 assert.ok(app.includes('paper?.published_online_date ||'),"Recency classification must prefer the online publication date over a future print issue.");
-assert.ok(html.includes(".badge-tracker-neutral"),"Older, baseline and undated results must have a neutral status style.");
+assert.ok(css.includes(".badge-tracker-neutral"),"Older, baseline and undated results must have a neutral status style.");
 
 
 // Tracker identity must survive alternate source identifiers and refreshes.
@@ -455,12 +455,12 @@ assert.equal(neutralPreview.isPreviouslySeenByTracker,undefined);
 assert.equal(neutralPreview.isNewToTracker,undefined);
 
 assert.ok(app.includes('class="paper-status-date"'));
-assert.ok(html.includes(".paper-status-date"),"The seen badge and publication date must share one aligned row.");
-const trackerBadgeMarginOverride = html.indexOf("    .paper-topline .paper-tracker-status {");
+assert.ok(css.includes(".paper-status-date"),"The seen badge and publication date must share one aligned row.");
+const trackerBadgeMarginOverride = css.indexOf("    .paper-topline .paper-tracker-status {");
 assert.ok(trackerBadgeMarginOverride !== -1,"A more-specific tracker badge rule must override the global badge margins.");
-assert.ok(html.slice(trackerBadgeMarginOverride,trackerBadgeMarginOverride+300).includes("margin: 0;"),"The tracker badge must have no bottom or right margin.");
-assert.ok(html.includes("flex-wrap: nowrap;"),"The tracker status and publication date must remain on one row.");
-assert.ok(html.includes("align-self: center;"),"The tracker badge and date must use the same vertical alignment.");
+assert.ok(css.slice(trackerBadgeMarginOverride,trackerBadgeMarginOverride+300).includes("margin: 0;"),"The tracker badge must have no bottom or right margin.");
+assert.ok(css.includes("flex-wrap: nowrap;"),"The tracker status and publication date must remain on one row.");
+assert.ok(css.includes("align-self: center;"),"The tracker badge and date must use the same vertical alignment.");
 assert.ok(workbench.includes('data-scroll="#trackedTopics"'),"The sidebar must navigate to tracked topics.");
 assert.ok(workbench.includes('data-count="tracked"'),"The sidebar must show the tracked-profile count.");
 assert.ok(workbench.includes('stracker:trackers-updated'),"Tracked-profile changes must refresh the sidebar count.");
@@ -656,10 +656,10 @@ assert.ok(app.includes("getPaperToplineMarkup(paper)"));
 assert.ok(app.includes("getTrackerSeenMarkup(paper)"));
 assert.ok(app.includes("getStablePaperIdAliases(paper)"));
 assert.ok(app.includes("seenPaperAliases"));
-assert.ok(html.includes(".paper-tracker-status") && html.includes(".paper-date-chip"));
-assert.ok(html.includes("background: var(--danger-tint);") && html.includes("background: var(--success-tint);"));
-assert.ok(html.includes(".paper-topline") && html.includes(".paper-citation-count"));
-assert.ok(html.includes("margin-left: auto;") && html.includes("background: var(--paper-sunken);"), "Citation count must remain a restrained, right-aligned metric.");
+assert.ok(css.includes(".paper-tracker-status") && css.includes(".paper-date-chip"));
+assert.ok(css.includes("background: var(--danger-tint);") && css.includes("background: var(--success-tint);"));
+assert.ok(css.includes(".paper-topline") && css.includes(".paper-citation-count"));
+assert.ok(css.includes("margin-left: auto;") && css.includes("background: var(--paper-sunken);"), "Citation count must remain a restrained, right-aligned metric.");
 
 const parserStart = app.indexOf("  function parsePubMedAbstracts(xmlText) {");
 const parserEnd = app.indexOf("\n\n  // ==========================================", parserStart);
