@@ -14,8 +14,8 @@ assert.ok(html.includes('<link rel="stylesheet" href="styles.css?v=20261219-r1">
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
 assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="workbench.js?v='), "The app must load before the workbench.");
 
-assert.ok(html.includes('workbench.js?v=remove-open-targets-20261219-r1') &&
-  html.includes('app.js?v=tracked-icons-only-20261217-r2'),
+assert.ok(html.includes('workbench.js?v=nav-workflow-20261219-r1') &&
+  html.includes('app.js?v=ui-state-sync-20261219-r1'),
   "The modified tracked-card and workspace scripts must have refreshed cache URLs.");
 
 const trackedActionsStart = app.indexOf('<div class="tracker-actions">');
@@ -75,15 +75,21 @@ assert.ok(navAuditHandler.includes('ev.target.closest(".swa-side-link")') &&
   navAuditHandler.includes("setTab(button.dataset.tab)") &&
   navAuditHandler.includes("button.dataset.scroll") &&
   navAuditHandler.includes("target.scrollIntoView") &&
-  navAuditHandler.includes("ev.stopPropagation()") &&
-  navAuditHandler.includes(navAuditAllSelector + '(".swa-side-link",sidebar).forEach'),
-  "The sidebar must handle tab and scroll links locally and query all links safely.");
+  navAuditHandler.includes("activeTab=null") &&
+  navAuditHandler.includes('activeNavigationKey="scroll:"+button.dataset.scroll') &&
+  navAuditHandler.includes("syncSidebarNavigation()") &&
+  navAuditHandler.includes("ev.stopPropagation()"),
+  "Sidebar links must switch between page and workspace views with one active item.");
 
-assert.ok(workbench.includes(navAuditAllSelector + '("[data-action="toggle-favorite"]")') ||
-  workbench.includes(navAuditAllSelector + '(\u0027[data-action="toggle-favorite"]\u0027).forEach(button => {'),
-  "Favorite button updates must query all matching buttons.");
-assert.ok(workbench.includes(navAuditAllSelector + '("#swaSidebar [data-tab]").forEach(x=>x.classList.remove("active"))'),
-  "Closing the workspace must safely clear active sidebar states across all tab buttons.");
+assert.ok(workbench.includes("function syncSidebarNavigation()") &&
+  workbench.includes('activeNavigationKey = "scroll:#searchInput"') &&
+  workbench.includes('button.setAttribute("aria-current","page")') &&
+  workbench.includes('button.removeAttribute("aria-current")'),
+  "The sidebar must start with one accessible active item and clear aria-current elsewhere.");
+assert.ok(workbench.includes("button.dataset.tooltip = label") &&
+  workbench.includes('button.dataset.tooltip = "Saved to My Library"') &&
+  workbench.includes('button.setAttribute("aria-pressed", "true")'),
+  "Favorite changes must update its tooltip and the Save to My Library button state.");
 
 assert.ok(app.includes("efetch.fcgi?"), "PubMed must retrieve full article XML through EFetch.");
 assert.ok(app.includes("await fetchText(abstractUrl)"), "PubMed EFetch must use the timeout-protected text fetcher.");
@@ -720,9 +726,12 @@ for (const token of [
 ]) {
   assert.ok(resultCard.includes(token), "Search-result cards must show " + token + ".");
 }
-for (const token of ["paper-abstract", "paper-identifiers", "Indexed in", "Cited by", "relatedTitleGroup"]) {
-  assert.ok(!resultCard.includes(token), "Search-result cards must not display " + token + ".");
+for (const token of ["paper-abstract-preview", "paper-identifiers", "paper-source-meta", "DOI</strong>", "PMID</strong>", "Source</strong>"]) {
+  assert.ok(resultCard.includes(token), "Search-result cards must show " + token + ".");
 }
+assert.ok(app.includes("paper-citation-source"), "Citation counts must visibly identify their reporting source.");
+assert.ok(css.includes("-webkit-line-clamp:3") || css.includes("-webkit-line-clamp: 3"),
+  "Search-result abstracts must be clamped to a compact three-line preview.");
 for (const token of ['paperActionIcon("toggle-favorite"', 'paperActionIcon("details"', 'paperActionIcon("review-paper"']) {
   assert.ok(workbench.includes(token), "Search results must retain the icon action " + token + ".");
 }
@@ -731,7 +740,7 @@ const displayStart = app.indexOf("  function displayResults(");
 const displayEnd = app.indexOf("  function renderCurrentResults()", displayStart);
 assert.ok(displayStart !== -1 && displayEnd > displayStart, "Could not isolate the search-results header.");
 const displayMarkup = app.slice(displayStart, displayEnd);
-assert.ok(displayMarkup.includes('id="resultCounter"'), "Search results must retain the concise results counter.");
+assert.ok(displayMarkup.includes('id="resultCounter"') && displayMarkup.includes("results-heading-row"), "Search results must keep the counter in a compact header row.");
 assert.ok(!displayMarkup.includes("buildResultsCoverageMarkup"), "Verbose source coverage must not appear in the visible search-results header.");
 assert.ok(!app.includes("function buildResultsCoverageMarkup"), "The removed coverage summary must not remain as unused code.");
 
@@ -1354,7 +1363,7 @@ assert.ok(!workbench.includes("libraryFiltersOpen") && workbench.includes('if(el
   "Library filters should always be visible and the favorite-state selector must update the view.");
 assert.ok(!workbench.includes('data-tab="favorites"'),
   "Favorites should no longer occupy a separate sidebar tab.");
-assert.ok(workbench.includes("repeat(4,minmax(145px,1fr))") && workbench.includes("swa-library-filter-scroll"),
+assert.ok(workbench.includes("minmax(230px,1.4fr)") && workbench.includes("swa-library-filter-scroll"),
   "All four Library filters should remain on one horizontal row, with scrolling on narrow screens.");
 assert.ok(workbench.includes('for="swaLibSort">Order by</label>'),
   "The sorting control should use the more appropriate Order by label.");
@@ -1599,10 +1608,18 @@ const citationAssemblyIndex=detailSource.indexOf("graphActions +",abstractAssemb
 assert.ok(abstractAssemblyIndex>=0 && citationAssemblyIndex>abstractAssemblyIndex,
   "Citations, references and copy citation must appear below the abstract in the rendered modal.");
 assert.ok(workbench.includes('swa-modal-close-top') &&
-  workbench.includes('swa-modal-close-bottom') &&
+  !workbench.includes('swa-modal-close-bottom') &&
+  !workbench.includes('swa-modal-footer') &&
   workbench.includes('aria-label="Close dialog"') &&
   workbench.includes('color:#B42318!important'),
-  "Dialogs must have small, accessible red X close controls at the top and bottom.");
+  "Paper Details must expose only the accessible top-right close control.");
+assert.ok(detailSource.includes("https://doi.org/") &&
+  detailSource.includes("https://pubmed.ncbi.nlm.nih.gov/") &&
+  detailSource.includes("View publication") &&
+  detailSource.includes('data-tooltip="Citations"') &&
+  detailSource.includes('data-tooltip="References"') &&
+  detailSource.includes('data-tooltip="Copy citation"'),
+  "Paper Details must link DOI, PMID and publication while retaining icon-only citation actions.");
 assert.ok(workbench.includes('data-tooltip="Close workspace"') &&
   workbench.includes('uiIconMarkup("close")'),
   "The workspace close control must also use a red X icon.");
@@ -1669,3 +1686,45 @@ assert.ok(libraryCardSource.includes("libraryStatusControlMarkup(e)") &&
 const libraryActionsOrder = "detailAction + tagAction + favoriteAction + libraryStatusControlMarkup(e) + addProjectAction + addReviewAction + removeAction";
 assert.equal(libraryCardSource.split(libraryActionsOrder).length - 1, 2,
   "Both My Library and Favorites must keep the same Details, Tags, Favorite, Status, Project, Review, Delete action order.");
+
+// Regression checks for the navigation, search-feedback, empty-state and accessibility fixes.
+assert.ok(app.includes('role="status" aria-live="polite" aria-atomic="true"') &&
+  app.includes("search-spinner") && app.includes("cancelQuickSearchButton") &&
+  app.includes('results.scrollIntoView({behavior:"smooth",block:"start"})'),
+  "Quick Search must announce progress, show a spinner, allow cancellation and scroll into results.");
+assert.ok(workbench.includes("const duplicateIndex = data.history.findIndex") &&
+  workbench.includes("JSON.stringify(entry.searchOptions || null)"),
+  "Repeated identical searches must update the existing Search History entry.");
+assert.ok(workbench.includes("data.library.length ? '' : ' disabled'") &&
+  workbench.includes("data.history.length ? '' : ' disabled'"),
+  "Library export and Search History clear must be disabled when empty.");
+assert.ok(app.includes("updateKeywordGroupRemoveButtons()") &&
+  app.includes("button.disabled = cannotRemove"),
+  "The final required keyword group must not be removable.");
+assert.ok(html.indexOf("welcome-card") < html.indexOf("Quick Search") &&
+  html.includes('aria-label="Search scientific papers"') &&
+  html.includes('for="authorInput"') && html.includes('for="journalInput"') &&
+  html.includes('aria-label="Research field"') && html.includes('aria-label="Publication period"') &&
+  html.includes('aria-label="Document type"') && html.includes('aria-label="Excluded keyword"') &&
+  app.includes('aria-label="Required keyword"'),
+  "Welcome and landing controls must be accessible and correctly ordered.");
+assert.ok(css.includes("white-space: nowrap;") &&
+  css.includes(".filter-disclosure:not(.expanded) .filter-disclosure-panel-inner") &&
+  css.includes(".paper-abstract-preview") && css.includes("color: var(--ink-muted);"),
+  "Quick Search, collapsed filters, abstract previews and footer contrast must be styled.");
+assert.ok(workbench.includes("activeNavigationKey") &&
+  workbench.includes('button.setAttribute("aria-current","page")') &&
+  workbench.includes(".swa-side-footer .swa-side-link:not(.active)"),
+  "Navigation must enforce one current item and keep inactive Settings neutral.");
+assert.ok(workbench.includes(".swa-result-actions .swa-action-icon[data-tooltip]::after{top:calc(100% + 6px)") &&
+  workbench.includes(".swa-toast{position:fixed;z-index:11000;top:18px;bottom:auto"),
+  "Result tooltips must not cover publication links and toasts must stay clear of lower cards.");
+assert.ok(workbench.includes(".swa-action-icon.is-favorite{background:var(--accent-tint)!important;color:var(--accent-dark)!important}"),
+  "Active Favorite buttons must retain their red styling.");
+assert.ok(workbench.includes('paperActionIcon("details"') &&
+  workbench.includes('paperActionIcon("search-notes"') &&
+  workbench.includes('paperActionIcon("toggle-favorite"') &&
+  workbench.includes('paperActionIcon("save-paper"') &&
+  workbench.includes('paperActionIcon("add-to-project"') &&
+  workbench.includes('paperActionIcon("review-paper"'),
+  "Paper actions must remain icon-only.");
