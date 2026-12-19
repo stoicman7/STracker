@@ -5,12 +5,16 @@ const vm = require("node:vm");
 const app = fs.readFileSync("app.js", "utf8");
 const workbench = fs.readFileSync("workbench.js", "utf8");
 const html = fs.readFileSync("index.html", "utf8");
+const css = fs.readFileSync("styles.css", "utf8");
 
 assert.ok(html.includes('<script src="app.js?v='), "The app script must use a cache-busted version.");
+assert.ok(html.includes('<link rel="stylesheet" href="styles.css?v=20261219-r1">' ) &&
+  !/<style\\b/i.test(html) && css.includes("--accent: #950606"),
+  "The visual stylesheet must load externally without changing the existing theme.");
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
 assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="workbench.js?v='), "The app must load before the workbench.");
 
-assert.ok(html.includes('workbench.js?v=review-status-click-fix-20261217-r4') &&
+assert.ok(html.includes('workbench.js?v=remove-open-targets-20261219-r1') &&
   html.includes('app.js?v=tracked-icons-only-20261217-r2'),
   "The modified tracked-card and workspace scripts must have refreshed cache URLs.");
 
@@ -20,11 +24,11 @@ assert.ok(trackedActionsStart >= 0 && trackedActionsEnd > trackedActionsStart,
   "Could not isolate tracked-card actions.");
 const trackedActionsMarkup = app.slice(trackedActionsStart, trackedActionsEnd);
 assert.ok(trackedActionsMarkup.includes('class="ghost-button view-tracker-button tracker-action-icon-button"') &&
-  trackedActionsMarkup.includes('aria-label="View tracked results"') &&
+  trackedActionsMarkup.includes('aria-label="View tracked papers"') &&
   trackedActionsMarkup.includes('${ICONS.eye}') &&
   !trackedActionsMarkup.includes('View results') &&
   trackedActionsMarkup.includes('class="ghost-button check-tracker-button tracker-action-icon-button"') &&
-  trackedActionsMarkup.includes('aria-label="Check tracker now"') &&
+  trackedActionsMarkup.includes('aria-label="Check for new papers"') &&
   trackedActionsMarkup.includes('${ICONS.refresh}') &&
   !trackedActionsMarkup.includes('Check now') &&
   trackedActionsMarkup.includes('class="ghost-button ghost-button-danger delete-tracker-button tracker-delete-icon-button"') &&
