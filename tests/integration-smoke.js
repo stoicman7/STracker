@@ -726,12 +726,11 @@ for (const token of [
 ]) {
   assert.ok(resultCard.includes(token), "Search-result cards must show " + token + ".");
 }
-for (const token of ["paper-abstract-preview", "paper-identifiers", "paper-source-meta", "DOI</strong>", "PMID</strong>", "Source</strong>"]) {
-  assert.ok(resultCard.includes(token), "Search-result cards must show " + token + ".");
+for (const token of ["paper-abstract-preview", "paper-identifiers", "paper-source-meta", "DOI</strong>", "PMID</strong>", "Source</strong>", "paper-citation-source"]) {
+  assert.ok(!resultCard.includes(token), "Search-result cards must keep " + token + " inside Paper Details.");
 }
-assert.ok(app.includes("paper-citation-source"), "Citation counts must visibly identify their reporting source.");
-assert.ok(css.includes("-webkit-line-clamp:3") || css.includes("-webkit-line-clamp: 3"),
-  "Search-result abstracts must be clamped to a compact three-line preview.");
+assert.ok(!app.includes("paper-citation-source"),
+  "Citation-count source names must not be shown on compact search-result cards.");
 for (const token of ['paperActionIcon("toggle-favorite"', 'paperActionIcon("details"', 'paperActionIcon("review-paper"']) {
   assert.ok(workbench.includes(token), "Search results must retain the icon action " + token + ".");
 }
@@ -1618,6 +1617,7 @@ assert.ok(workbench.includes('swa-modal-close-top') &&
 assert.ok(detailSource.includes("https://doi.org/") &&
   detailSource.includes("https://pubmed.ncbi.nlm.nih.gov/") &&
   detailSource.includes("View publication") &&
+  detailSource.includes('class="swa-modal-source"') &&
   detailSource.includes('data-tooltip="Citations"') &&
   detailSource.includes('data-tooltip="References"') &&
   detailSource.includes('data-tooltip="Copy citation"'),
@@ -1712,8 +1712,8 @@ assert.ok(html.indexOf("welcome-card") < html.indexOf("Quick Search") &&
   "Welcome and landing controls must be accessible and correctly ordered.");
 assert.ok(css.includes("white-space: nowrap;") &&
   css.includes(".filter-disclosure:not(.expanded) .filter-disclosure-panel-inner") &&
-  css.includes(".paper-abstract-preview") && css.includes("color: var(--ink-muted);"),
-  "Quick Search, collapsed filters, abstract previews and footer contrast must be styled.");
+  !css.includes(".paper-abstract-preview") && css.includes("color: var(--ink-muted);"),
+  "Quick Search, collapsed filters and footer contrast must be styled without adding card previews.");
 assert.ok(workbench.includes("activeNavigationKey") &&
   workbench.includes('button.setAttribute("aria-current","page")') &&
   workbench.includes(".swa-side-footer .swa-side-link:not(.active)"),
