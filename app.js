@@ -6067,11 +6067,8 @@ function matchesAdvancedCriteria(
     const count = Number(rawCount);
     if (!Number.isFinite(count) || count < 0) return "";
     const label = new Intl.NumberFormat().format(Math.floor(count)) + " citations";
-    const source = paper.citation_count_source || paper.source_name || "source index";
-    return '<span class="paper-citation-count" title="' +
-      escapeAttribute("Citation count reported by " + source) +
-      '" aria-label="' + escapeAttribute(label + " (" + source + ")") + '">' +
-      '<span>' + escapeHtml(label) + '</span><small class="paper-citation-source">via ' + escapeHtml(source) + '</small></span>';
+    return '<span class="paper-citation-count" aria-label="' + escapeAttribute(label) + '">' +
+      escapeHtml(label) + '</span>';
   }
 
 
@@ -6130,18 +6127,17 @@ function matchesAdvancedCriteria(
     const title = paper.title || "Untitled record";
     const authors = getAuthors(paper);
     const journal = getJournal(paper);
-    const abstractText = typeof paper.abstract_text === "string" ? paper.abstract_text : (typeof paper.abstract === "string" ? paper.abstract : "");
-    const abstractPreview = abstractText.trim().replace(/\s+/g, " ");
-    const doi = String(paper.doi || "").trim().replace(/^(https?:\/\/)?(dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "");
-    const pmid = String(paper.pmid || paper.externalIds?.PubMed || "").trim();
-    const sourceNames = getPaperSourceNames(paper);
-    const sourceLabel = (sourceNames.length ? sourceNames : [paper.primary_location?.source?.display_name || "Source not supplied"]).slice(0, 4).join(", ");
-    const directPublicationUrl = [paper.primary_location?.landing_page_url,paper.url].find(value => typeof value === "string" && /^https?:\/\//i.test(value.trim())) || "";
-    const publicationUrl = directPublicationUrl || (doi ? "https://doi.org/" + encodeURI(doi) : "");
-    const identifiers = [];
-    if (doi) identifiers.push('<span><strong>DOI</strong> <a href="https://doi.org/' + escapeAttribute(encodeURIComponent(doi)) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(doi) + '</a></span>');
-    if (pmid) identifiers.push('<span><strong>PMID</strong> <a href="https://pubmed.ncbi.nlm.nih.gov/' + escapeAttribute(encodeURIComponent(pmid)) + '/" target="_blank" rel="noopener noreferrer">' + escapeHtml(pmid) + '</a></span>');
-    identifiers.push('<span class="paper-source-meta"><strong>Source</strong> ' + escapeHtml(sourceLabel) + '</span>');
+
+    const directPublicationUrl = [
+      paper.primary_location?.landing_page_url,
+      paper.url
+    ].find(
+      value => typeof value === "string" && /^https?:\/\//i.test(value.trim())
+    ) || "";
+    const publicationUrl = directPublicationUrl ||
+      (paper.doi
+        ? "https://doi.org/" + encodeURI(String(paper.doi).replace(/^https?:\/\/(dx\.)?doi\.org\//i, ""))
+        : "");
 
     card.innerHTML = `
       ${getPaperToplineMarkup(paper)}
@@ -6150,13 +6146,12 @@ function matchesAdvancedCriteria(
         <p><strong>Authors</strong><span>${escapeHtml(authors || "Author information not supplied by the source.")}</span></p>
         <p><strong>Journal / venue</strong><span>${escapeHtml(journal || "Journal or venue not supplied by the source.")}</span></p>
       </div>
-      ${abstractPreview ? '<p class="paper-abstract-preview">' + escapeHtml(abstractPreview) + '</p>' : ""}
-      <div class="paper-identifiers paper-card-identifiers">${identifiers.join('<span class="paper-identifier-separator" aria-hidden="true">·</span>')}</div>
-      ${publicationUrl ? '<a class="paper-link" href="' + escapeAttribute(publicationUrl) + '" target="_blank" rel="noopener noreferrer">View publication ' + ICONS.external + '</a>' : '<span class="paper-link paper-link-unavailable">Publication link unavailable</span>'}
+      ${publicationUrl
+        ? '<a class="paper-link" href="' + escapeAttribute(publicationUrl) + '" target="_blank" rel="noopener noreferrer">View publication ' + ICONS.external + '</a>'
+        : '<span class="paper-link paper-link-unavailable">Publication link unavailable</span>'}
     `;
     return card;
   }
-
   // ==========================================
   // CREATE OR UPDATE TRACKER
   // ==========================================
