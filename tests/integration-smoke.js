@@ -809,9 +809,15 @@ const sidebarMarkup = workbench.slice(sidebarMarkupStart, sidebarMarkupEnd);
 assert.ok(sidebarMarkup.includes('<nav class="swa-side-nav"'), "Scrollable navigation links must be grouped inside their own nav region.");
 assert.ok(sidebarMarkup.includes('<div class="swa-side-footer"><button class="swa-side-link" type="button" data-tab="settings">Settings & Backup</button></div>'), "Settings & Backup must be pinned in the sidebar footer.");
 assert.ok(sidebarMarkup.indexOf('data-tab="settings"') > sidebarMarkup.indexOf("</nav>"), "Settings & Backup must remain outside the scrollable navigation list.");
-assert.ok(!sidebarMarkup.includes("swa-brand-mark") && sidebarMarkup.includes("<strong>STracker</strong>") &&
-  !workbench.includes(".swa-brand-mark{"),
-  "The sidebar must show the STracker wordmark without the separate S icon.");
+assert.ok(!sidebarMarkup.includes("swa-brand-mark") &&
+  !sidebarMarkup.includes("swa-side-brand") &&
+  !sidebarMarkup.includes("STracker</strong>") &&
+  !sidebarMarkup.includes("RESEARCH DESK") &&
+  !workbench.includes(".swa-brand-mark{") && !workbench.includes(".swa-side-brand{"),
+  "The sidebar must contain navigation only, without a duplicate STracker brand block.");
+assert.ok(html.includes("<h1>STracker</h1>") &&
+  css.includes("max-width: none;") && css.includes("margin: 0;"),
+  "The single STracker wordmark must remain in the left-aligned header.");
 assert.ok(workbench.includes("height:100dvh;display:flex;flex-direction:column;overflow:hidden;"), "The sidebar must use a viewport-sized flex layout.");
 assert.ok(workbench.includes(".swa-side-nav{flex:1 1 auto;min-height:0;overflow-y:auto;"), "Only the navigation list should scroll.");
 assert.ok(workbench.includes(".swa-side-footer{flex:0 0 auto;"), "The Settings & Backup footer must remain fixed below the scrolling list.");
