@@ -8,7 +8,7 @@ const html = fs.readFileSync("index.html", "utf8");
 const css = fs.readFileSync("styles.css", "utf8");
 
 assert.ok(html.includes('<script src="app.js?v='), "The app script must use a cache-busted version.");
-assert.ok(html.includes('<link rel="stylesheet" href="styles.css?v=required-keywords-help-20261221-r1">' ) &&
+assert.ok(html.includes('<link rel="stylesheet" href="styles.css?v=compact-tracker-heading-20261221-r1">' ) &&
   !html.includes("<style") && css.includes("--accent: #950606"),
   "The visual stylesheet must load externally without changing the existing theme.");
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
@@ -32,6 +32,15 @@ assert.ok(css.includes('.keyword-heading-row') &&
   css.includes('position: absolute;') &&
   css.includes('z-index: 30;'),
   "Required-keyword guidance must appear in a compact popover positioned beside the heading.");
+
+assert.ok(html.includes('<div class="card advanced-tracker-card">') &&
+  html.includes('<div class="field full-width advanced-required-keywords">') &&
+  css.includes('.advanced-tracker-card {') &&
+  css.includes('.advanced-tracker-card .section-eyebrow { margin-bottom: 5px; }') &&
+  css.includes('.advanced-tracker-card h2 { margin-bottom: 3px; }') &&
+  css.includes('.advanced-tracker-card > p {\n  margin: 0 0 10px;') &&
+  css.includes('.advanced-tracker-card > .advanced-required-keywords { margin-top: 0; }'),
+  "The Advanced Research Tracker heading and Required keywords section must use compact, locally scoped vertical spacing.");
 
 const trackedActionsStart = app.indexOf('<div class="tracker-actions">');
 const trackedActionsEnd = app.indexOf('</div>', trackedActionsStart);
