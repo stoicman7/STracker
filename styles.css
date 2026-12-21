@@ -246,13 +246,49 @@
       max-width: 56ch;
     }
 
+/* Quiet, compact title rows for the two primary research cards */
+.card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  margin: 0 0 7px;
+}
+.card-title-row h2 {
+  margin: 0;
+}
+.card-title-icon {
+  display: block;
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  color: var(--accent);
+}
+.quick-search-card {
+  padding: 22px 26px 21px;
+}
+.quick-search-card .card-title-row { margin-bottom: 3px; }
+.quick-search-card .card-title-row h2 { font-size: 21px; }
+.quick-search-card .card-description {
+  margin: 0 0 10px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.quick-search-card .search-box {
+  margin-top: 0;
+  margin-bottom: 8px;
+}
+.quick-search-card .quick-search-options { margin-top: 8px; }
+.quick-search-card .quick-search-hint { margin-top: 5px; }
+
 /* Compact header spacing for the Advanced Research Tracker only */
 .advanced-tracker-card {
   padding-top: 23px;
   padding-bottom: 24px;
 }
-.advanced-tracker-card .section-eyebrow { margin-bottom: 5px; }
-.advanced-tracker-card h2 { margin-bottom: 3px; }
+.advanced-tracker-card .card-title-row { margin-bottom: 4px; }
+.advanced-tracker-card h2 { margin-bottom: 0; }
 .advanced-tracker-card > p {
   margin: 0 0 10px;
   line-height: 1.4;
