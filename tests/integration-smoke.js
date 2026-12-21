@@ -1724,10 +1724,13 @@ assert.ok(workbench.includes("activeNavigationKey") &&
   workbench.includes("color:var(--accent-dark)!important"),
   "Navigation must enforce one current item and use a white, neutral sidebar with burgundy active states.");
 assert.ok(html.includes('class="header-brand"') &&
+  html.includes('class="header-science-mark"') &&
+  html.includes('<ellipse cx="132" cy="23"') &&
   css.includes("background: var(--paper-raised);") &&
   css.includes("padding: 9px 28px;") && css.includes("font-size: 24px;") &&
+  css.includes(".header-science-mark") && css.includes("display: none;") &&
   css.includes("color: var(--ink-muted);") && !css.includes("header::before"),
-  "The masthead must be a very compact light-neutral row with the existing burgundy accent.");
+  "The compact light masthead must include subtle vector science decoration without changing the existing palette.");
 assert.ok(workbench.includes(".swa-menu-toggle") &&
   workbench.includes("background:var(--paper-sunken)!important") &&
   workbench.includes("color:var(--ink-soft)!important"),
