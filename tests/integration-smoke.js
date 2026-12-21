@@ -1703,13 +1703,13 @@ assert.ok(workbench.includes("data.library.length ? '' : ' disabled'") &&
 assert.ok(app.includes("updateKeywordGroupRemoveButtons()") &&
   app.includes("button.disabled = cannotRemove"),
   "The final required keyword group must not be removable.");
-assert.ok(html.indexOf("welcome-card") < html.indexOf("Quick Search") &&
+assert.ok(!html.includes("welcome-card") && html.includes("Quick Search") &&
   html.includes('aria-label="Search scientific papers"') &&
   html.includes('for="authorInput"') && html.includes('for="journalInput"') &&
   html.includes('aria-label="Research field"') && html.includes('aria-label="Publication period"') &&
   html.includes('aria-label="Document type"') && html.includes('aria-label="Excluded keyword"') &&
   app.includes('aria-label="Required keyword"'),
-  "Welcome and landing controls must be accessible and correctly ordered.");
+  "The landing page must omit the welcome card while retaining accessible search and tracker controls.");
 assert.ok(css.includes("white-space: nowrap;") &&
   css.includes(".filter-disclosure:not(.expanded) .filter-disclosure-panel-inner") &&
   !css.includes(".paper-abstract-preview") && css.includes("color: var(--ink-muted);"),
