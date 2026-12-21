@@ -291,6 +291,7 @@
 .advanced-tracker-card h2 { margin-bottom: 0; }
 .advanced-tracker-card > p {
   margin: 0 0 10px;
+  font-size: 12px;
   line-height: 1.4;
 }
 .advanced-tracker-card > .advanced-required-keywords { margin-top: 0; }
