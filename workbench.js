@@ -80,6 +80,7 @@
   }
   let data = fresh(), activeTab = null, activeReview = null, activeProject = null, activeNavigationKey = "scroll:#searchInput", searchResults = [], searchOrder = [], diagnostics = [];
   const libraryView = {status:"all",tag:"all",sort:"published-newest",favorite:"all"};
+  let appearanceDarkPalettesExpanded=false;
 
   function toast(msg) {
     let el = $("#swaToast");
@@ -900,6 +901,12 @@
       ["ocean","Deep Ocean","Dark teal-blue"],
       ["plum","Aubergine","Subtle dark plum"]
     ];
+    const visibleDarkPaletteChoices=appearanceDarkPalettesExpanded
+      ? darkPaletteChoices
+      : darkPaletteChoices.filter(option=>option[0]===appearance.darkPalette);
+    const darkPaletteToggleText=appearanceDarkPalettesExpanded
+      ? "− Show fewer finishes"
+      : "+ "+(darkPaletteChoices.length-1)+" more finishes";
     const makeOptions=(setting,options,current,extraClass)=>options.map(option=>{
       const value=option[0],label=option[1],description=(setting==="theme"||setting==="darkPalette")?(option[2]||""):"";
       const pressed=String(current)===String(value)?"true":"false";
@@ -917,7 +924,7 @@
     content.innerHTML=
       '<div class="swa-appearance-dialog"><div class="swa-appearance-intro"><h2>Customize appearance</h2><p>Changes apply immediately and are saved on this device.</p></div>'+
       '<section class="swa-appearance-section"><h3>Color mode</h3><div class="swa-appearance-grid">'+makeOptions("theme",modeChoices,appearance.theme,"swa-theme-option")+'</div></section>'+
-      '<section class="swa-appearance-section"><h3>Dark theme finish</h3><p class="swa-appearance-help">Used in Dark mode and when System mode follows your device’s dark setting.</p><div class="swa-dark-palette-grid">'+makeOptions("darkPalette",darkPaletteChoices,appearance.darkPalette,"swa-dark-palette-option")+'</div></section>'+
+      '<section class="swa-appearance-section"><h3>Dark theme finish</h3><p class="swa-appearance-help">Used in Dark mode and when System mode follows your device’s dark setting.</p><div class="swa-dark-palette-picker"><div class="swa-dark-palette-grid" id="swaDarkPaletteGrid">'+makeOptions("darkPalette",visibleDarkPaletteChoices,appearance.darkPalette,"swa-dark-palette-option")+'</div><button type="button" class="swa-dark-palette-toggle" data-dark-palette-toggle aria-expanded="'+(appearanceDarkPalettesExpanded?"true":"false")+'" aria-controls="swaDarkPaletteGrid">'+darkPaletteToggleText+'</button></div></section>'+
       '<section class="swa-appearance-section"><h3>Accent color</h3><div class="swa-accent-grid">'+makeOptions("accent",accentChoices,appearance.accent,"swa-accent-option")+'</div></section>'+
       '<section class="swa-appearance-section"><h3>Text size</h3><div class="swa-appearance-choice-row">'+simpleOptions("textSize",[["small","Small"],["standard","Standard"],["large","Large"]],appearance.textSize)+'</div></section>'+
       '<section class="swa-appearance-section"><h3>Interface spacing</h3><div class="swa-appearance-choice-row">'+simpleOptions("density",[["comfortable","Comfortable"],["compact","Compact"]],appearance.density)+'</div></section>'+
@@ -926,6 +933,7 @@
       '<div class="swa-appearance-actions"><button type="button" class="swa-appearance-reset" data-appearance-reset>Reset to defaults</button><button type="button" class="swa-btn primary" data-action="close">Done</button></div></div>';
   }
   function openAppearanceDialog() {
+    appearanceDarkPalettesExpanded=false;
     renderAppearanceDialog();
     const modal=$("#swaModal");
     if(modal)modal.hidden=false;
@@ -1851,6 +1859,15 @@
     $("#swaModal").addEventListener("input",ev=>{if(ev.target.id==="swaTags")renderTagSuggestions();});
     $("#swaModal").addEventListener("click",ev=>{
       if(ev.target.id==="swaModal"){$("#swaModal").hidden=true;return;}
+      const darkPaletteToggle=ev.target.closest("[data-dark-palette-toggle]");
+      if(darkPaletteToggle){
+        ev.preventDefault();
+        appearanceDarkPalettesExpanded=!appearanceDarkPalettesExpanded;
+        renderAppearanceDialog();
+        const next=$("#swaModal").querySelector("[data-dark-palette-toggle]");
+        if(next)next.focus({preventScroll:true});
+        return;
+      }
       const appearanceChoice=ev.target.closest("[data-appearance-setting]");
       if(appearanceChoice){
         ev.preventDefault();
