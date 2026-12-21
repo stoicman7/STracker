@@ -1447,11 +1447,10 @@
 
 
     /* =========================================================
-       WELCOME AREA
+       RESULTS CARD ACCENT
        ========================================================= */
 
-    #results .card:first-child,
-    .welcome-card { border-top: 3px solid var(--accent); }
+    #results .card:first-child { border-top: 3px solid var(--accent); }
 
 
     /* =========================================================
