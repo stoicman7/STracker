@@ -8,7 +8,7 @@ const html = fs.readFileSync("index.html", "utf8");
 const css = fs.readFileSync("styles.css", "utf8");
 
 assert.ok(html.includes('<script src="app.js?v='), "The app script must use a cache-busted version.");
-assert.ok(html.includes('<link rel="stylesheet" href="styles.css?v=dark-finish-progressive-20261221-r1">' ) &&
+assert.ok(html.includes('<link rel="stylesheet" href="styles.css?v=required-keywords-help-20261221-r1">' ) &&
   !html.includes("<style") && css.includes("--accent: #950606"),
   "The visual stylesheet must load externally without changing the existing theme.");
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
@@ -17,6 +17,21 @@ assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="wo
 assert.ok(html.includes('workbench.js?v=dark-finish-progressive-20261221-r1') &&
   html.includes('app.js?v=ui-state-sync-20261219-r3'),
   "The modified tracked-card and workspace scripts must have refreshed cache URLs.");
+
+
+assert.ok(html.includes('<div class="keyword-heading-row">') &&
+  html.includes('<details class="keyword-help">') &&
+  html.includes('aria-label="How required keywords work"') &&
+  html.includes('<strong>How it works</strong>') &&
+  html.includes('Keyword groups are combined with AND. Example: (memory OR cognition) AND (inflammation OR neuroinflammation).') &&
+  !html.includes('<p class="hint">\n          Keyword groups are combined with AND.'),
+  "Required-keyword logic must be available through a compact, accessible click-to-open help mark.");
+assert.ok(css.includes('.keyword-heading-row') &&
+  css.includes('.keyword-help summary') &&
+  css.includes('.keyword-help-panel') &&
+  css.includes('position: absolute;') &&
+  css.includes('z-index: 30;'),
+  "Required-keyword guidance must appear in a compact popover positioned beside the heading.");
 
 const trackedActionsStart = app.indexOf('<div class="tracker-actions">');
 const trackedActionsEnd = app.indexOf('</div>', trackedActionsStart);
