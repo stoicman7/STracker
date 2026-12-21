@@ -795,7 +795,7 @@ for (const token of [
   "swa-year-bar",
   "swa-year-track",
   "With publication year",
-  "header.insertAdjacentElement(\"afterbegin\",menu)",
+  "header.insertAdjacentElement(\"afterend\",menu)",
   "position:absolute",
   "Export CSV"
 ]) {
@@ -1750,10 +1750,12 @@ assert.ok(html.includes('class="header-brand"') &&
 assert.ok(workbench.includes(".swa-menu-toggle") &&
   workbench.includes("background:var(--paper-sunken)!important") &&
   workbench.includes("color:var(--ink-soft)!important") &&
-  workbench.includes(".swa-menu-toggle{display:inline-flex;position:static") &&
-  workbench.includes("header{display:flex!important;align-items:center!important;gap:12px!important;padding:8px 14px!important}") &&
-  workbench.includes(".header-inner{flex:1 1 auto;min-width:0;min-height:30px;flex-wrap:wrap"),
-  "The mobile menu and STracker wordmark must occupy separate side-by-side header space without overlap.");
+  workbench.includes(".swa-menu-toggle{display:flex;position:static") &&
+  workbench.includes("width:max-content;margin:8px 14px 0") &&
+  workbench.includes('header.insertAdjacentElement("afterend",menu)') &&
+  !workbench.includes('header.insertAdjacentElement("afterbegin",menu)') &&
+  workbench.includes("header{padding:8px 14px!important}"),
+  "The mobile Menu button must sit below the header without displacing or covering the STracker wordmark.");
 assert.ok(workbench.includes(".swa-result-actions .swa-action-icon[data-tooltip]::after{top:calc(100% + 6px)") &&
   workbench.includes(".swa-toast{position:fixed;z-index:11000;top:18px;bottom:auto"),
   "Result tooltips must not cover publication links and toasts must stay clear of lower cards.");
