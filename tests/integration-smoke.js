@@ -127,6 +127,32 @@ assert.ok(workbench.includes("function syncSidebarNavigation()") &&
   workbench.includes('button.setAttribute("aria-current","page")') &&
   workbench.includes('button.removeAttribute("aria-current")'),
   "The sidebar must start with one accessible active item and clear aria-current elsewhere.");
+const activeViewNormalizerStart=workbench.indexOf("  function normalizeActiveViewState(saved, workspace) {");
+const activeViewNormalizerEnd=workbench.indexOf("  function restoreActiveViewState()",activeViewNormalizerStart);
+assert.ok(activeViewNormalizerStart>=0&&activeViewNormalizerEnd>activeViewNormalizerStart,
+  "Could not isolate active workspace view restoration.");
+const normalizeActiveViewState=vm.runInNewContext("(function(){"+workbench.slice(activeViewNormalizerStart,activeViewNormalizerEnd)+";return normalizeActiveViewState;})()",{});
+const viewFixture={projects:[{id:"project-1"}],reviews:[{id:"review-1"}]};
+const restoredReviewView=normalizeActiveViewState({activeTab:"reviews",activeReview:"review-1",scrollY:420,activeNavigationKey:"tab:reviews"},viewFixture);
+assert.equal(restoredReviewView.activeTab,"reviews");
+assert.equal(restoredReviewView.activeReview,"review-1");
+assert.equal(restoredReviewView.activeNavigationKey,"tab:reviews");
+assert.equal(restoredReviewView.scrollY,420);
+const restoredProjectView=normalizeActiveViewState({activeTab:"project",activeProject:"project-1",scrollY:180},viewFixture);
+assert.equal(restoredProjectView.activeTab,"project");
+assert.equal(restoredProjectView.activeProject,"project-1");
+const removedProjectView=normalizeActiveViewState({activeTab:"project",activeProject:"deleted-project"},viewFixture);
+assert.equal(removedProjectView.activeTab,"projects",
+  "A deleted project must safely restore to the Projects overview.");
+assert.equal(removedProjectView.activeProject,null);
+assert.ok(workbench.includes('const ACTIVE_VIEW_KEY = "stracker_active_view"')&&
+  workbench.includes("sessionStorage.getItem(ACTIVE_VIEW_KEY)")&&
+  workbench.includes("sessionStorage.setItem(ACTIVE_VIEW_KEY")&&
+  workbench.includes('window.addEventListener("pagehide",persistActiveViewState)')&&
+  workbench.includes('window.addEventListener("scroll",()=>{')&&
+  workbench.includes("history.scrollRestoration=\"manual\"")&&
+  workbench.includes("requestAnimationFrame(()=>window.scrollTo(0,restoredScrollY))"),
+  "The active workspace and scroll position must persist across reloads and restore after the workspace is mounted.");
 assert.ok(workbench.includes("button.dataset.tooltip = label") &&
   workbench.includes('button.dataset.tooltip = "Saved to My Library"') &&
   workbench.includes('button.setAttribute("aria-pressed", "true")'),
