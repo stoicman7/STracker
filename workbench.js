@@ -29,6 +29,7 @@
   const keyOf = p => doiOf(p) ? "doi:" + doiOf(p).toLowerCase() : p && p.pmid ? "pmid:" + p.pmid : p && p.id || "title:" + norm(p && p.title) + "|" + String(dateOf(p)).slice(0,4);
   const DEFAULT_APPEARANCE = Object.freeze({
     theme:"light",
+    darkPalette:"charcoal",
     accent:"burgundy",
     textSize:"standard",
     density:"comfortable",
@@ -39,6 +40,7 @@
   function normalizeAppearance(value) {
     const appearance=Object.assign({},DEFAULT_APPEARANCE,value||{});
     if(!["light","dark","system","sepia"].includes(appearance.theme))appearance.theme=DEFAULT_APPEARANCE.theme;
+    if(!["charcoal","black","onyx","obsidian","midnight","graphite","carbon","slate","espresso","burgundy","forest","ocean","plum"].includes(appearance.darkPalette))appearance.darkPalette=DEFAULT_APPEARANCE.darkPalette;
     if(!["burgundy","blue","green","violet","slate"].includes(appearance.accent))appearance.accent=DEFAULT_APPEARANCE.accent;
     if(!["small","standard","large"].includes(appearance.textSize))appearance.textSize=DEFAULT_APPEARANCE.textSize;
     if(!["comfortable","compact"].includes(appearance.density))appearance.density=DEFAULT_APPEARANCE.density;
@@ -55,6 +57,7 @@
     const reduced=appearance.motion==="reduced"||(appearance.motion==="system"&&Boolean(motionQuery&&motionQuery.matches));
     const root=document.documentElement;
     root.dataset.theme=theme;
+    root.dataset.darkPalette=appearance.darkPalette;
     root.dataset.accent=appearance.accent;
     root.dataset.textSize=appearance.textSize;
     root.dataset.density=appearance.density;
@@ -882,11 +885,27 @@
       ["violet","Violet","#63458c"],
       ["slate","Graphite","#58616c"]
     ];
+    const darkPaletteChoices=[
+      ["charcoal","Charcoal","The original warm dark finish"],
+      ["black","True Black","Pure black · OLED friendly"],
+      ["onyx","Onyx","Deep neutral black"],
+      ["obsidian","Obsidian","Soft black with cool depth"],
+      ["midnight","Midnight","Quiet blue-black"],
+      ["graphite","Graphite","Balanced mineral grey"],
+      ["carbon","Carbon","Dense industrial charcoal"],
+      ["slate","Slate Night","Cool slate, low saturation"],
+      ["espresso","Espresso","Deep roasted brown"],
+      ["burgundy","Burgundy Noir","Subtle wine undertone"],
+      ["forest","Forest Night","Muted deep green"],
+      ["ocean","Deep Ocean","Dark teal-blue"],
+      ["plum","Aubergine","Subtle dark plum"]
+    ];
     const makeOptions=(setting,options,current,extraClass)=>options.map(option=>{
-      const value=option[0],label=option[1],description=setting==="theme"?(option[2]||""):"";
+      const value=option[0],label=option[1],description=(setting==="theme"||setting==="darkPalette")?(option[2]||""):"";
       const pressed=String(current)===String(value)?"true":"false";
       const swatch=setting==="accent"?'<span class="swa-accent-dot" style="--appearance-swatch:'+option[2]+'"></span>':
-        setting==="theme"?'<span class="swa-theme-preview swa-preview-'+value+'" aria-hidden="true"><i></i><i></i><i></i></span>':"";
+        setting==="theme"?'<span class="swa-theme-preview swa-preview-'+value+'" aria-hidden="true"><i></i><i></i><i></i></span>':
+        setting==="darkPalette"?'<span class="swa-dark-preview swa-dark-preview-'+value+'" aria-hidden="true"><i></i><b></b></span>':"";
       return '<button type="button" class="swa-appearance-option '+(extraClass||"")+'" data-appearance-setting="'+setting+'" data-value="'+value+'" aria-pressed="'+pressed+'">'+swatch+'<span class="swa-appearance-option-label">'+label+'</span>'+(description?'<span class="swa-appearance-option-description">'+description+'</span>':"")+'</button>';
     }).join("");
     const simpleOptions=(setting,options,current)=>options.map(option=>{
@@ -898,6 +917,7 @@
     content.innerHTML=
       '<div class="swa-appearance-dialog"><div class="swa-appearance-intro"><h2>Customize appearance</h2><p>Changes apply immediately and are saved on this device.</p></div>'+
       '<section class="swa-appearance-section"><h3>Color mode</h3><div class="swa-appearance-grid">'+makeOptions("theme",modeChoices,appearance.theme,"swa-theme-option")+'</div></section>'+
+      '<section class="swa-appearance-section"><h3>Dark theme finish</h3><p class="swa-appearance-help">Used in Dark mode and when System mode follows your device’s dark setting.</p><div class="swa-dark-palette-grid">'+makeOptions("darkPalette",darkPaletteChoices,appearance.darkPalette,"swa-dark-palette-option")+'</div></section>'+
       '<section class="swa-appearance-section"><h3>Accent color</h3><div class="swa-accent-grid">'+makeOptions("accent",accentChoices,appearance.accent,"swa-accent-option")+'</div></section>'+
       '<section class="swa-appearance-section"><h3>Text size</h3><div class="swa-appearance-choice-row">'+simpleOptions("textSize",[["small","Small"],["standard","Standard"],["large","Large"]],appearance.textSize)+'</div></section>'+
       '<section class="swa-appearance-section"><h3>Interface spacing</h3><div class="swa-appearance-choice-row">'+simpleOptions("density",[["comfortable","Comfortable"],["compact","Compact"]],appearance.density)+'</div></section>'+
@@ -1836,7 +1856,7 @@
         ev.preventDefault();
         const setting=appearanceChoice.dataset.appearanceSetting;
         const value=appearanceChoice.dataset.value;
-        if(["theme","accent","textSize","density","motion"].includes(setting)){
+        if(["theme","darkPalette","accent","textSize","density","motion"].includes(setting)){
           data.preferences.appearance=normalizeAppearance(Object.assign({},data.preferences.appearance,{[setting]:value}));
         } else if(setting==="contrast") {
           data.preferences.appearance=normalizeAppearance(Object.assign({},data.preferences.appearance,{contrast:value==="true"}));
