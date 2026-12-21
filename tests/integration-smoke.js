@@ -8,13 +8,13 @@ const html = fs.readFileSync("index.html", "utf8");
 const css = fs.readFileSync("styles.css", "utf8");
 
 assert.ok(html.includes('<script src="app.js?v='), "The app script must use a cache-busted version.");
-assert.ok(html.includes('<link rel="stylesheet" href="styles.css?v=dark-finish-collection-20261221-r1">' ) &&
+assert.ok(html.includes('<link rel="stylesheet" href="styles.css?v=dark-finish-progressive-20261221-r1">' ) &&
   !html.includes("<style") && css.includes("--accent: #950606"),
   "The visual stylesheet must load externally without changing the existing theme.");
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
 assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="workbench.js?v='), "The app must load before the workbench.");
 
-assert.ok(html.includes('workbench.js?v=dark-finish-collection-20261221-r1') &&
+assert.ok(html.includes('workbench.js?v=dark-finish-progressive-20261221-r1') &&
   html.includes('app.js?v=ui-state-sync-20261219-r3'),
   "The modified tracked-card and workspace scripts must have refreshed cache URLs.");
 
@@ -823,7 +823,11 @@ assert.ok(workbench.includes("height:100dvh;display:flex;flex-direction:column;o
 assert.ok(workbench.includes('darkPalette:"charcoal"') &&
   workbench.includes('appearance.darkPalette=DEFAULT_APPEARANCE.darkPalette') &&
   workbench.includes('root.dataset.darkPalette=appearance.darkPalette') &&
-  workbench.includes('makeOptions("darkPalette",darkPaletteChoices,appearance.darkPalette') &&
+  workbench.includes('makeOptions("darkPalette",visibleDarkPaletteChoices,appearance.darkPalette') &&
+  workbench.includes("appearanceDarkPalettesExpanded=false") &&
+  workbench.includes("const visibleDarkPaletteChoices=appearanceDarkPalettesExpanded") &&
+  workbench.includes('data-dark-palette-toggle') &&
+  workbench.includes('aria-controls="swaDarkPaletteGrid"') &&
   workbench.includes('["black","True Black","Pure black · OLED friendly"]') &&
   workbench.includes('["midnight","Midnight","Quiet blue-black"]') &&
   workbench.includes('["espresso","Espresso","Deep roasted brown"]') &&
@@ -837,7 +841,9 @@ assert.ok(css.includes(':root[data-theme="dark"][data-dark-palette="black"]') &&
   css.includes(':root[data-theme="dark"][data-dark-palette="burgundy"]') &&
   css.includes(':root[data-theme="dark"] .swa-tag-color-0') &&
   css.includes(':root[data-theme="dark"] .swa-status-reading') &&
-  css.includes('.swa-dark-palette-grid'),
+  css.includes('.swa-dark-palette-grid') &&
+  css.includes('.swa-dark-palette-toggle') &&
+  css.includes('.swa-dark-palette-picker'),
   "Each dark finish must have a dedicated palette and the interface's fixed-color chips must remain legible.");
 
 assert.ok(workbench.includes('data-action="open-appearance"') &&
