@@ -36,8 +36,8 @@ assert.ok(css.includes('.keyword-heading-row') &&
 assert.ok(html.includes('<div class="card advanced-tracker-card">') &&
   html.includes('<div class="field full-width advanced-required-keywords">') &&
   css.includes('.advanced-tracker-card {') &&
-  css.includes('.advanced-tracker-card .section-eyebrow { margin-bottom: 5px; }') &&
-  css.includes('.advanced-tracker-card h2 { margin-bottom: 3px; }') &&
+  css.includes('.advanced-tracker-card .card-title-row { margin-bottom: 4px; }') &&
+  css.includes('.advanced-tracker-card h2 { margin-bottom: 0; }') &&
   css.includes('.advanced-tracker-card > p {\n  margin: 0 0 10px;\n  font-size: 12px;\n  line-height: 1.4;') &&
   css.includes('.advanced-tracker-card > .advanced-required-keywords { margin-top: 0; }'),
   "The Advanced Research Tracker heading and Required keywords section must use compact, locally scoped vertical spacing.");
