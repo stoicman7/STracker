@@ -1741,12 +1741,12 @@ assert.ok(html.includes('class="header-brand"') &&
   html.includes('<ellipse cx="132" cy="23"') &&
   html.includes('circle cx="62" cy="40"') &&
   css.includes("@media (max-width: 1000px)") &&
-  css.includes("@media (max-width: 650px)") &&
+  css.includes("@media (max-width: 800px)") &&
   css.includes("background: var(--paper-raised);") &&
   css.includes("padding: 9px 28px;") && css.includes("font-size: 24px;") &&
   css.includes(".header-science-mark") && css.includes("display: none;") &&
   css.includes(".header-message") && css.includes(".header-message-separator") &&
-  css.includes("flex: 1 0 100%;") &&
+  css.includes("flex: 1 1 100%;") &&
   !css.includes(".header-kicker") && !css.includes("header::before"),
   "The compact light masthead must show the new two-part message, retain the vector motif and adapt cleanly to mobile.");
 assert.ok(workbench.includes(".swa-menu-toggle") &&
