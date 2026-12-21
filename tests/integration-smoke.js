@@ -8,7 +8,7 @@ const html = fs.readFileSync("index.html", "utf8");
 const css = fs.readFileSync("styles.css", "utf8");
 
 assert.ok(html.includes('<script src="app.js?v='), "The app script must use a cache-busted version.");
-assert.ok(html.includes('<link rel="stylesheet" href="styles.css?v=compact-tracker-heading-20261221-r1">' ) &&
+assert.ok(html.includes('<link rel="stylesheet" href="styles.css?v=quiet-compact-card-headings-20261221-r1">' ) &&
   !html.includes("<style") && css.includes("--accent: #950606"),
   "The visual stylesheet must load externally without changing the existing theme.");
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
@@ -41,6 +41,23 @@ assert.ok(html.includes('<div class="card advanced-tracker-card">') &&
   css.includes('.advanced-tracker-card > p {\n  margin: 0 0 10px;') &&
   css.includes('.advanced-tracker-card > .advanced-required-keywords { margin-top: 0; }'),
   "The Advanced Research Tracker heading and Required keywords section must use compact, locally scoped vertical spacing.");
+
+assert.ok(html.includes('<div class="card quick-search-card">') &&
+  html.includes('<div class="card-title-row">') &&
+  html.includes('<h2>Quick Search</h2>') &&
+  html.includes('<p class="card-description">Search scientific papers by topic across free research sources.</p>') &&
+  html.includes('<div class="card advanced-tracker-card">') &&
+  html.includes('<h2>Advanced Research Tracker</h2>') &&
+  html.includes('class="card-title-icon"') &&
+  !html.includes('<span>Discover</span>') &&
+  !html.includes('<span>Configure</span>'),
+  "Quick Search and Advanced Research Tracker must keep their icons beside the titles without the Discover/Configure labels.");
+assert.ok(css.includes('.quick-search-card {') &&
+  css.includes('.quick-search-card .card-description {') &&
+  css.includes('font-size: 12px;') &&
+  css.includes('.card-title-row {') &&
+  css.includes('.advanced-tracker-card .card-title-row { margin-bottom: 4px; }'),
+  "Primary card headings and Quick Search description must use subtle, compact spacing.");
 
 const trackedActionsStart = app.indexOf('<div class="tracker-actions">');
 const trackedActionsEnd = app.indexOf('</div>', trackedActionsStart);
