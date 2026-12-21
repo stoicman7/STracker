@@ -140,6 +140,16 @@
       gap: 16px;
     }
 
+    .header-science-mark {
+      display: block;
+      flex: 0 0 160px;
+      width: 160px;
+      height: 44px;
+      color: var(--line-strong);
+      opacity: 0.9;
+      pointer-events: none;
+    }
+
     .header-brand {
       display: flex;
       align-items: baseline;
@@ -1705,11 +1715,35 @@
       }
 
       header {
-        padding: 42px 18px 32px;
+        padding: 8px 18px;
+      }
+
+      .header-inner {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 4px 12px;
+      }
+
+      .header-science-mark {
+        display: none;
       }
 
       header h1 {
-        font-size: 32px;
+        font-size: 22px;
+      }
+
+      header p {
+        flex: 1 1 100%;
+        text-align: left;
+        font-size: 10px;
+      }
+
+      .header-brand {
+        gap: 9px;
+      }
+
+      .header-kicker {
+        font-size: 8px;
       }
 
       .tracker-readout {
