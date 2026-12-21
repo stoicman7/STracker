@@ -8,13 +8,13 @@ const html = fs.readFileSync("index.html", "utf8");
 const css = fs.readFileSync("styles.css", "utf8");
 
 assert.ok(html.includes('<script src="app.js?v='), "The app script must use a cache-busted version.");
-assert.ok(html.includes('<link rel="stylesheet" href="styles.css?v=appearance-controls-20261221-r2">' ) &&
+assert.ok(html.includes('<link rel="stylesheet" href="styles.css?v=dark-finish-collection-20261221-r1">' ) &&
   !html.includes("<style") && css.includes("--accent: #950606"),
   "The visual stylesheet must load externally without changing the existing theme.");
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
 assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="workbench.js?v='), "The app must load before the workbench.");
 
-assert.ok(html.includes('workbench.js?v=appearance-controls-20261221-r2') &&
+assert.ok(html.includes('workbench.js?v=dark-finish-collection-20261221-r1') &&
   html.includes('app.js?v=ui-state-sync-20261219-r3'),
   "The modified tracked-card and workspace scripts must have refreshed cache URLs.");
 
