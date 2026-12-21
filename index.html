@@ -7,7 +7,7 @@
 
   <title>STracker - Scientific Paper Discovery</title>
 
-  <link rel="stylesheet" href="styles.css?v=dark-finish-progressive-20261221-r1">
+  <link rel="stylesheet" href="styles.css?v=required-keywords-help-20261221-r1">
 </head>
 
 
@@ -103,12 +103,18 @@
 
       <div class="field full-width" style="margin-top: 22px;">
 
-        <label>Required keywords</label>
-
-        <p class="hint">
-          Keyword groups are combined with AND.
-          Example: (memory OR cognition) AND (inflammation OR neuroinflammation).
-        </p>
+        <div class="keyword-heading-row">
+          <label>Required keywords</label>
+          <details class="keyword-help">
+            <summary aria-label="How required keywords work" title="How required keywords work">
+              <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7.1"></circle><path d="M10 9v4M10 6.5h.01"></path></svg>
+            </summary>
+            <div class="keyword-help-panel">
+              <strong>How it works</strong>
+              <p>Keyword groups are combined with AND. Example: (memory OR cognition) AND (inflammation OR neuroinflammation).</p>
+            </div>
+          </details>
+        </div>
 
         <div id="keywordGroupsContainer"></div>
 
