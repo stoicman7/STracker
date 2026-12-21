@@ -819,6 +819,27 @@ assert.ok(html.includes("<h1>STracker</h1>") &&
   css.includes("max-width: none;") && css.includes("margin: 0;"),
   "The single STracker wordmark must remain in the left-aligned header.");
 assert.ok(workbench.includes("height:100dvh;display:flex;flex-direction:column;overflow:hidden;"), "The sidebar must use a viewport-sized flex layout.");
+
+assert.ok(workbench.includes('darkPalette:"charcoal"') &&
+  workbench.includes('appearance.darkPalette=DEFAULT_APPEARANCE.darkPalette') &&
+  workbench.includes('root.dataset.darkPalette=appearance.darkPalette') &&
+  workbench.includes('makeOptions("darkPalette",darkPaletteChoices,appearance.darkPalette') &&
+  workbench.includes('["black","True Black","Pure black · OLED friendly"]') &&
+  workbench.includes('["midnight","Midnight","Quiet blue-black"]') &&
+  workbench.includes('["espresso","Espresso","Deep roasted brown"]') &&
+  workbench.includes('setting==="darkPalette"') &&
+  workbench.includes('"darkPalette"'),
+  "Dark mode must offer a curated set of independent, persistent finishes including true black and subtle luxury palettes.");
+assert.ok(css.includes(':root[data-theme="dark"][data-dark-palette="black"]') &&
+  css.includes('--paper:#000000; --paper-raised:#080808;') &&
+  css.includes(':root[data-theme="dark"][data-dark-palette="midnight"]') &&
+  css.includes(':root[data-theme="dark"][data-dark-palette="espresso"]') &&
+  css.includes(':root[data-theme="dark"][data-dark-palette="burgundy"]') &&
+  css.includes(':root[data-theme="dark"] .swa-tag-color-0') &&
+  css.includes(':root[data-theme="dark"] .swa-status-reading') &&
+  css.includes('.swa-dark-palette-grid'),
+  "Each dark finish must have a dedicated palette and the interface's fixed-color chips must remain legible.");
+
 assert.ok(workbench.includes('data-action="open-appearance"') &&
   workbench.includes("function renderAppearanceDialog()") &&
   workbench.includes("function openAppearanceDialog()") &&
