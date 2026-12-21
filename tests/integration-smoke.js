@@ -14,7 +14,7 @@ assert.ok(html.includes('<link rel="stylesheet" href="styles.css?v=quiet-compact
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
 assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="workbench.js?v='), "The app must load before the workbench.");
 
-assert.ok(html.includes('workbench.js?v=dark-finish-progressive-20261221-r1') &&
+assert.ok(html.includes('workbench.js?v=dark-finish-progressive-20261221-r2') &&
   html.includes('app.js?v=ui-state-sync-20261219-r3'),
   "The modified tracked-card and workspace scripts must have refreshed cache URLs.");
 
@@ -1746,6 +1746,20 @@ assert.ok(searchSource.includes('paperActionIcon("save-paper",isSaved?"Saved to 
   searchSource.includes('saveButton.classList.toggle("is-saved",isSaved)') &&
   workbench.includes(".swa-action-icon.is-saved{background:#e5f5eb"),
   "The Save to My Library icon must visibly change to green after saving.");
+const reviewListStart=workbench.indexOf("  function renderReviews(panel) {");
+const reviewListEnd=workbench.indexOf("  function renderReview(panel,r) {",reviewListStart);
+assert.ok(reviewListStart>=0&&reviewListEnd>reviewListStart,"Could not isolate the Literature Reviews list renderer.");
+const reviewListSource=workbench.slice(reviewListStart,reviewListEnd);
+assert.ok(reviewListSource.includes("swa-review-projects-grid")&&
+  reviewListSource.includes("swa-review-card-metrics")&&
+  reviewListSource.includes("swa-review-card-actions")&&
+  !reviewListSource.includes('class="swa-grid"'),
+  "Literature Review project cards must use compact metric strips instead of large statistic tiles.");
+assert.ok(workbench.includes(".swa-review-projects-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))")&&
+  workbench.includes(".swa-review-project-card:hover{transform:translateY(-2px)")&&
+  workbench.includes("@media(max-width:720px){.swa-review-projects-grid{grid-template-columns:1fr}}")&&
+  workbench.includes("@media(prefers-reduced-motion:reduce){.swa-review-project-card{transition:none}"),
+  "Literature Review cards must be compact, softly interactive, responsive and respect reduced-motion preferences.");
 const reviewPickerStart = workbench.indexOf("  function openReviewPicker(paper){");
 const reviewPickerEnd = workbench.indexOf("  function renderReviews(panel)", reviewPickerStart);
 assert.ok(reviewPickerStart >= 0 && reviewPickerEnd > reviewPickerStart,
