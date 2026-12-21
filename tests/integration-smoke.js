@@ -8,13 +8,13 @@ const html = fs.readFileSync("index.html", "utf8");
 const css = fs.readFileSync("styles.css", "utf8");
 
 assert.ok(html.includes('<script src="app.js?v='), "The app script must use a cache-busted version.");
-assert.ok(html.includes('<link rel="stylesheet" href="styles.css?v=ui-polish-20261219-r3">' ) &&
+assert.ok(html.includes('<link rel="stylesheet" href="styles.css?v=header-tagline-20261221-r1">' ) &&
   !html.includes("<style") && css.includes("--accent: #950606"),
   "The visual stylesheet must load externally without changing the existing theme.");
 assert.ok(html.includes('<script src="workbench.js?v='), "The workbench script must use a cache-busted version.");
 assert.ok(html.indexOf('<script src="app.js?v=') < html.indexOf('<script src="workbench.js?v='), "The app must load before the workbench.");
 
-assert.ok(html.includes('workbench.js?v=nav-workflow-20261219-r3') &&
+assert.ok(html.includes('workbench.js?v=sidebar-nav-only-20261221-r1') &&
   html.includes('app.js?v=ui-state-sync-20261219-r3'),
   "The modified tracked-card and workspace scripts must have refreshed cache URLs.");
 
@@ -1730,15 +1730,25 @@ assert.ok(workbench.includes("activeNavigationKey") &&
   workbench.includes("color:var(--accent-dark)!important"),
   "Navigation must enforce one current item and use a white, neutral sidebar with burgundy active states.");
 assert.ok(html.includes('class="header-brand"') &&
+  html.includes('<h1>STracker</h1>') &&
+  html.includes('class="header-message"') &&
+  html.includes('<span>Search scientific literature</span>') &&
+  html.includes('<span>Track new publications</span>') &&
+  html.includes('class="header-message-separator"') &&
+  !html.includes("Scientific literature platform") &&
+  !html.includes("Discover, search, and monitor scientific research as it publishes.") &&
   html.includes('class="header-science-mark"') &&
   html.includes('<ellipse cx="132" cy="23"') &&
   html.includes('circle cx="62" cy="40"') &&
   css.includes("@media (max-width: 1000px)") &&
+  css.includes("@media (max-width: 650px)") &&
   css.includes("background: var(--paper-raised);") &&
   css.includes("padding: 9px 28px;") && css.includes("font-size: 24px;") &&
   css.includes(".header-science-mark") && css.includes("display: none;") &&
-  css.includes("color: var(--ink-muted);") && !css.includes("header::before"),
-  "The compact light masthead must include subtle vector science decoration without changing the existing palette.");
+  css.includes(".header-message") && css.includes(".header-message-separator") &&
+  css.includes("flex: 1 0 100%;") &&
+  !css.includes(".header-kicker") && !css.includes("header::before"),
+  "The compact light masthead must show the new two-part message, retain the vector motif and adapt cleanly to mobile.");
 assert.ok(workbench.includes(".swa-menu-toggle") &&
   workbench.includes("background:var(--paper-sunken)!important") &&
   workbench.includes("color:var(--ink-soft)!important"),
