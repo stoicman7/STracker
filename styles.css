@@ -246,6 +246,20 @@
       max-width: 56ch;
     }
 
+/* Compact header spacing for the Advanced Research Tracker only */
+.advanced-tracker-card {
+  padding-top: 23px;
+  padding-bottom: 24px;
+}
+.advanced-tracker-card .section-eyebrow { margin-bottom: 5px; }
+.advanced-tracker-card h2 { margin-bottom: 3px; }
+.advanced-tracker-card > p {
+  margin: 0 0 10px;
+  line-height: 1.4;
+}
+.advanced-tracker-card > .advanced-required-keywords { margin-top: 0; }
+
+
 
     /* =========================================================
        QUICK SEARCH
