@@ -1726,6 +1726,8 @@ assert.ok(workbench.includes("activeNavigationKey") &&
 assert.ok(html.includes('class="header-brand"') &&
   html.includes('class="header-science-mark"') &&
   html.includes('<ellipse cx="132" cy="23"') &&
+  html.includes('circle cx="62" cy="40"') &&
+  css.includes("@media (max-width: 1000px)") &&
   css.includes("background: var(--paper-raised);") &&
   css.includes("padding: 9px 28px;") && css.includes("font-size: 24px;") &&
   css.includes(".header-science-mark") && css.includes("display: none;") &&
