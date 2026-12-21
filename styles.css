@@ -1912,6 +1912,13 @@ header h1 {
 :root[data-theme="dark"][data-accent="violet"] { --accent-tint: #2b2238; --accent-tint-strong: #4b3963; --accent-ink: #f7f0ff; }
 :root[data-theme="dark"][data-accent="slate"] { --accent-tint: #292e34; --accent-tint-strong: #454d57; --accent-ink: #f1f4f8; }
 
+
+:root[data-theme="dark"] { --accent-dark: #e5a19d; --accent-darker: #f2c3bf; }
+:root[data-theme="dark"][data-accent="blue"] { --accent-dark: #a9c9ed; --accent-darker: #d0e2f8; }
+:root[data-theme="dark"][data-accent="green"] { --accent-dark: #a9d8bd; --accent-darker: #ccebd8; }
+:root[data-theme="dark"][data-accent="violet"] { --accent-dark: #ccb2ed; --accent-darker: #e3d2f8; }
+:root[data-theme="dark"][data-accent="slate"] { --accent-dark: #c2cad2; --accent-darker: #e0e5eb; }
+
 :root[data-contrast="high"] {
   --ink-soft: var(--ink);
   --ink-muted: var(--ink);
