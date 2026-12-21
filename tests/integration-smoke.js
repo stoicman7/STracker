@@ -1720,9 +1720,15 @@ assert.ok(workbench.includes("activeNavigationKey") &&
   workbench.includes(".swa-side-footer .swa-side-link:not(.active)") &&
   workbench.includes("color:var(--accent-dark)!important"),
   "Navigation must enforce one current item and use a white, neutral sidebar with burgundy active states.");
-assert.ok(css.includes("padding: 25px 20px 20px;") &&
-  css.includes("font-size: 32px;") && css.includes("color: #cabdb3;"),
-  "The masthead must be compact while preserving its existing dark and warm-neutral palette.");
+assert.ok(html.includes('class="header-brand"') &&
+  css.includes("background: var(--paper-raised);") &&
+  css.includes("padding: 9px 28px;") && css.includes("font-size: 24px;") &&
+  css.includes("color: var(--ink-muted);") && !css.includes("header::before"),
+  "The masthead must be a very compact light-neutral row with the existing burgundy accent.");
+assert.ok(workbench.includes(".swa-menu-toggle") &&
+  workbench.includes("background:var(--paper-sunken)!important") &&
+  workbench.includes("color:var(--ink-soft)!important"),
+  "The mobile menu control must remain visible and readable on the light masthead.");
 assert.ok(workbench.includes(".swa-result-actions .swa-action-icon[data-tooltip]::after{top:calc(100% + 6px)") &&
   workbench.includes(".swa-toast{position:fixed;z-index:11000;top:18px;bottom:auto"),
   "Result tooltips must not cover publication links and toasts must stay clear of lower cards.");
