@@ -883,7 +883,7 @@
       ["slate","Graphite","#58616c"]
     ];
     const makeOptions=(setting,options,current,extraClass)=>options.map(option=>{
-      const value=option[0],label=option[1],description=option[2]||"";
+      const value=option[0],label=option[1],description=setting==="theme"?(option[2]||""):"";
       const pressed=String(current)===String(value)?"true":"false";
       const swatch=setting==="accent"?'<span class="swa-accent-dot" style="--appearance-swatch:'+option[2]+'"></span>':
         setting==="theme"?'<span class="swa-theme-preview swa-preview-'+value+'" aria-hidden="true"><i></i><i></i><i></i></span>':"";
@@ -895,9 +895,6 @@
     }).join("");
     const modal=$("#swaModal"),content=$("#swaModalContent");
     if(!modal||!content)return;
-    modal.setAttribute("role","dialog");
-    modal.setAttribute("aria-modal","true");
-    modal.setAttribute("aria-label","Customize appearance");
     content.innerHTML=
       '<div class="swa-appearance-dialog"><div class="swa-appearance-intro"><h2>Customize appearance</h2><p>Changes apply immediately and are saved on this device.</p></div>'+
       '<section class="swa-appearance-section"><h3>Color mode</h3><div class="swa-appearance-grid">'+makeOptions("theme",modeChoices,appearance.theme,"swa-theme-option")+'</div></section>'+
