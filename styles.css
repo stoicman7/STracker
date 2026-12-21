@@ -134,7 +134,7 @@
 
       color: #f3ece6;
 
-      padding: 54px 20px 40px;
+      padding: 25px 20px 20px;
       text-align: center;
 
       border-bottom: 3px solid var(--accent);
@@ -177,7 +177,7 @@
 
       color: #e0a89f;
 
-      margin-bottom: 16px;
+      margin-bottom: 7px;
     }
 
     .header-kicker::before {
@@ -190,8 +190,8 @@
     }
 
     header h1 {
-      margin: 0 0 10px;
-      font-size: 40px;
+      margin: 0 0 4px;
+      font-size: 32px;
       font-weight: 600;
       letter-spacing: -0.015em;
       color: #fff;
@@ -200,7 +200,7 @@
     header p {
       margin: 0;
       color: #cabdb3;
-      font-size: 16px;
+      font-size: 13px;
       font-family: var(--font-body);
     }
 
