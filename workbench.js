@@ -27,7 +27,54 @@
     return direct ? direct.trim() : (doi ? "https://doi.org/" + encodeURI(doi) : "");
   };
   const keyOf = p => doiOf(p) ? "doi:" + doiOf(p).toLowerCase() : p && p.pmid ? "pmid:" + p.pmid : p && p.id || "title:" + norm(p && p.title) + "|" + String(dateOf(p)).slice(0,4);
-  const fresh = () => ({schemaVersion:VERSION,library:[],collections:[{id:"inbox",name:"Inbox"}],projects:[],reviews:[],history:[],preferences:{autoCheckMinutes:0,lastAutoCheck:0,nextTracker:0,notifications:false}});
+  const DEFAULT_APPEARANCE = Object.freeze({
+    theme:"light",
+    accent:"burgundy",
+    textSize:"standard",
+    density:"comfortable",
+    contrast:false,
+    motion:"system"
+  });
+  const fresh = () => ({schemaVersion:VERSION,library:[],collections:[{id:"inbox",name:"Inbox"}],projects:[],reviews:[],history:[],preferences:{autoCheckMinutes:0,lastAutoCheck:0,nextTracker:0,notifications:false,appearance:Object.assign({},DEFAULT_APPEARANCE)}});
+  function normalizeAppearance(value) {
+    const appearance=Object.assign({},DEFAULT_APPEARANCE,value||{});
+    if(!["light","dark","system","sepia"].includes(appearance.theme))appearance.theme=DEFAULT_APPEARANCE.theme;
+    if(!["burgundy","blue","green","violet","slate"].includes(appearance.accent))appearance.accent=DEFAULT_APPEARANCE.accent;
+    if(!["small","standard","large"].includes(appearance.textSize))appearance.textSize=DEFAULT_APPEARANCE.textSize;
+    if(!["comfortable","compact"].includes(appearance.density))appearance.density=DEFAULT_APPEARANCE.density;
+    if(!["system","reduced","full"].includes(appearance.motion))appearance.motion=DEFAULT_APPEARANCE.motion;
+    appearance.contrast=Boolean(appearance.contrast);
+    return appearance;
+  }
+  function applyAppearance() {
+    const appearance=normalizeAppearance(data.preferences.appearance);
+    data.preferences.appearance=appearance;
+    const darkQuery=typeof window.matchMedia==="function"?window.matchMedia("(prefers-color-scheme: dark)"):null;
+    const motionQuery=typeof window.matchMedia==="function"?window.matchMedia("(prefers-reduced-motion: reduce)"):null;
+    const theme=appearance.theme==="system"?(darkQuery&&darkQuery.matches?"dark":"light"):appearance.theme;
+    const reduced=appearance.motion==="reduced"||(appearance.motion==="system"&&Boolean(motionQuery&&motionQuery.matches));
+    const root=document.documentElement;
+    root.dataset.theme=theme;
+    root.dataset.accent=appearance.accent;
+    root.dataset.textSize=appearance.textSize;
+    root.dataset.density=appearance.density;
+    root.dataset.contrast=appearance.contrast?"high":"normal";
+    root.dataset.motion=reduced?"reduced":"full";
+  }
+  function watchSystemAppearance() {
+    if(typeof window.matchMedia!=="function")return;
+    const queries=["(prefers-color-scheme: dark)","(prefers-reduced-motion: reduce)"];
+    queries.forEach(query=>{
+      const media=window.matchMedia(query);
+      const refresh=()=>{
+        const appearance=normalizeAppearance(data.preferences.appearance);
+        if((query.includes("color-scheme")&&appearance.theme==="system")||
+           (query.includes("reduced-motion")&&appearance.motion==="system"))applyAppearance();
+      };
+      if(media.addEventListener)media.addEventListener("change",refresh);
+      else if(media.addListener)media.addListener(refresh);
+    });
+  }
   let data = fresh(), activeTab = null, activeReview = null, activeProject = null, activeNavigationKey = "scroll:#searchInput", searchResults = [], searchOrder = [], diagnostics = [];
   const libraryView = {status:"all",tag:"all",sort:"published-newest",favorite:"all"};
 
@@ -50,6 +97,7 @@
       ["library","collections","projects","reviews","history"].forEach(k => { if (!Array.isArray(data[k])) data[k] = []; });
       data.projects.forEach(project => { if (!Array.isArray(project.paperKeys)) project.paperKeys = []; });
       data.preferences = Object.assign(fresh().preferences, data.preferences || {});
+      data.preferences.appearance = normalizeAppearance(data.preferences.appearance);
       data.library.forEach(entry => {
         if (!entry || typeof entry !== "object") return;
         entry.tags = normalizeLibraryTags(entry.tags);
@@ -817,6 +865,55 @@
     const pref=data.preferences;
     panel.innerHTML='<h3>Data portability</h3><p class="swa-muted">Library records, notes, paper projects, literature reviews and search history remain on this device. Export a backup before clearing browser data.</p><div class="swa-actions"><button class="swa-btn primary" data-action="backup">Download JSON backup</button><button class="swa-btn" data-action="import">Restore / merge backup</button><button class="swa-btn" data-action="storage-info">Storage overview</button></div><h3 style="margin-top:20px">Automatic checks while STracker is open</h3><p class="swa-muted">One saved profile is checked at a time, only while this tab is visible. Checks cannot run after the browser closes.</p><div class="swa-field"><label>Checking interval</label><select class="swa-select" id="swaAuto"><option value="0">Off</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option><option value="240">Every 4 hours</option></select></div><button class="swa-btn" data-action="notifications">Enable browser notifications</button><p class="swa-muted">Browser throttling, network availability and source rate limits can delay checks. This is not background push notification delivery.</p>';
     $("#swaAuto",panel).value=String(pref.autoCheckMinutes||0);
+    panel.insertAdjacentHTML("beforeend",'<div class="swa-settings-appearance"><div><strong>Appearance</strong><span>Theme, colors and display preferences</span></div><button type="button" class="swa-appearance-trigger" data-action="open-appearance" aria-haspopup="dialog">Customize</button></div>');
+  }
+  function renderAppearanceDialog() {
+    const appearance=normalizeAppearance(data.preferences.appearance);
+    const modeChoices=[
+      ["light","Light","Warm paper interface"],
+      ["dark","Dark","A darker low-light interface"],
+      ["system","System","Follow your device setting"],
+      ["sepia","Sepia","A softer paper-inspired palette"]
+    ];
+    const accentChoices=[
+      ["burgundy","Burgundy","#950606"],
+      ["blue","Blue","#2d6094"],
+      ["green","Forest","#28684f"],
+      ["violet","Violet","#63458c"],
+      ["slate","Graphite","#58616c"]
+    ];
+    const makeOptions=(setting,options,current,extraClass)=>options.map(option=>{
+      const value=option[0],label=option[1],description=option[2]||"";
+      const pressed=String(current)===String(value)?"true":"false";
+      const swatch=setting==="accent"?'<span class="swa-accent-dot" style="--appearance-swatch:'+option[2]+'"></span>':
+        setting==="theme"?'<span class="swa-theme-preview swa-preview-'+value+'" aria-hidden="true"><i></i><i></i><i></i></span>':"";
+      return '<button type="button" class="swa-appearance-option '+(extraClass||"")+'" data-appearance-setting="'+setting+'" data-value="'+value+'" aria-pressed="'+pressed+'">'+swatch+'<span class="swa-appearance-option-label">'+label+'</span>'+(description?'<span class="swa-appearance-option-description">'+description+'</span>':"")+'</button>';
+    }).join("");
+    const simpleOptions=(setting,options,current)=>options.map(option=>{
+      const value=option[0],label=option[1];
+      return '<button type="button" class="swa-appearance-choice" data-appearance-setting="'+setting+'" data-value="'+value+'" aria-pressed="'+(String(current)===String(value)?"true":"false")+'">'+label+'</button>';
+    }).join("");
+    const modal=$("#swaModal"),content=$("#swaModalContent");
+    if(!modal||!content)return;
+    modal.setAttribute("role","dialog");
+    modal.setAttribute("aria-modal","true");
+    modal.setAttribute("aria-label","Customize appearance");
+    content.innerHTML=
+      '<div class="swa-appearance-dialog"><div class="swa-appearance-intro"><h2>Customize appearance</h2><p>Changes apply immediately and are saved on this device.</p></div>'+
+      '<section class="swa-appearance-section"><h3>Color mode</h3><div class="swa-appearance-grid">'+makeOptions("theme",modeChoices,appearance.theme,"swa-theme-option")+'</div></section>'+
+      '<section class="swa-appearance-section"><h3>Accent color</h3><div class="swa-accent-grid">'+makeOptions("accent",accentChoices,appearance.accent,"swa-accent-option")+'</div></section>'+
+      '<section class="swa-appearance-section"><h3>Text size</h3><div class="swa-appearance-choice-row">'+simpleOptions("textSize",[["small","Small"],["standard","Standard"],["large","Large"]],appearance.textSize)+'</div></section>'+
+      '<section class="swa-appearance-section"><h3>Interface spacing</h3><div class="swa-appearance-choice-row">'+simpleOptions("density",[["comfortable","Comfortable"],["compact","Compact"]],appearance.density)+'</div></section>'+
+      '<section class="swa-appearance-section"><h3>Motion</h3><div class="swa-appearance-choice-row">'+simpleOptions("motion",[["system","System"],["reduced","Reduced"],["full","Full"]],appearance.motion)+'</div><p class="swa-appearance-help">System follows your device accessibility preference.</p></section>'+
+      '<section class="swa-appearance-section swa-appearance-contrast"><div><h3>High contrast</h3><p>Strengthen text and boundary contrast across the interface.</p></div><button type="button" class="swa-appearance-choice" data-appearance-setting="contrast" data-value="'+(appearance.contrast?"false":"true")+'" aria-pressed="'+(appearance.contrast?"true":"false")+'">'+(appearance.contrast?"On":"Off")+'</button></section>'+
+      '<div class="swa-appearance-actions"><button type="button" class="swa-appearance-reset" data-appearance-reset>Reset to defaults</button><button type="button" class="swa-btn primary" data-action="close">Done</button></div></div>';
+  }
+  function openAppearanceDialog() {
+    renderAppearanceDialog();
+    const modal=$("#swaModal");
+    if(modal)modal.hidden=false;
+    const selected=modal&&modal.querySelector('[data-appearance-setting="theme"][aria-pressed="true"]');
+    if(selected)selected.focus({preventScroll:true});
   }
   function openAlexWorkLookupUrl(p) {
     if (!p) return "";
@@ -1560,10 +1657,12 @@
           ["library","collections","projects","reviews","history"].forEach(k=>{if(!Array.isArray(data[k]))data[k]=[];});
           data.projects.forEach(project=>{if(!Array.isArray(project.paperKeys))project.paperKeys=[];});
           data.preferences=Object.assign(fresh().preferences,data.preferences||{});
+          data.preferences.appearance=normalizeAppearance(data.preferences.appearance);
           if(!data.collections.length)data.collections.push({id:"inbox",name:"Inbox"});
           data.schemaVersion=VERSION;
         }
-        save();render();toast("Backup imported.");
+        data.preferences.appearance=normalizeAppearance(data.preferences.appearance);
+        applyAppearance();save();render();toast("Backup imported.");
       }catch(e){toast(e.message||"Could not import backup.");}
     };reader.readAsText(file);
   }
@@ -1602,7 +1701,8 @@
       const a=b.dataset.action,id=b.dataset.id,key=b.dataset.key,idx=Number(b.dataset.index);
       const live=(window.STrackerApp&&window.STrackerApp.getCurrentResults&&window.STrackerApp.getCurrentResults())||searchResults;
       const p=b.dataset.index!==undefined?live[idx]:(key?findPaper(key):null);
-      if(a==="backup")backup();
+      if(a==="open-appearance")openAppearanceDialog();
+      else if(a==="backup")backup();
       else if(a==="back-to-projects"){activeProject=null;activeTab="projects";activeReview=null;render();const section=$("#researchWorkbench");if(section)section.scrollIntoView({behavior:"smooth",block:"start"});}
       else if(a==="import")$("#swaImport").click();
       else if(a==="new-project")createProject();
@@ -1734,6 +1834,28 @@
     $("#swaModal").addEventListener("input",ev=>{if(ev.target.id==="swaTags")renderTagSuggestions();});
     $("#swaModal").addEventListener("click",ev=>{
       if(ev.target.id==="swaModal"){$("#swaModal").hidden=true;return;}
+      const appearanceChoice=ev.target.closest("[data-appearance-setting]");
+      if(appearanceChoice){
+        ev.preventDefault();
+        const setting=appearanceChoice.dataset.appearanceSetting;
+        const value=appearanceChoice.dataset.value;
+        if(["theme","accent","textSize","density","motion"].includes(setting)){
+          data.preferences.appearance=normalizeAppearance(Object.assign({},data.preferences.appearance,{[setting]:value}));
+        } else if(setting==="contrast") {
+          data.preferences.appearance=normalizeAppearance(Object.assign({},data.preferences.appearance,{contrast:value==="true"}));
+        } else return;
+        save();applyAppearance();renderAppearanceDialog();
+        const next=$("#swaModal").querySelector('[data-appearance-setting="'+setting+'"][aria-pressed="true"]');
+        if(next)next.focus({preventScroll:true});
+        return;
+      }
+      if(ev.target.closest("[data-appearance-reset]")){
+        data.preferences.appearance=Object.assign({},DEFAULT_APPEARANCE);
+        save();applyAppearance();renderAppearanceDialog();
+        const done=$("#swaModal").querySelector('[data-action="close"]');
+        if(done)done.focus({preventScroll:true});
+        return;
+      }
       const b=ev.target.closest("[data-action]");if(!b)return;
       const a=b.dataset.action,key=$("#swaModal").dataset.key;let p=null;try{p=JSON.parse($("#swaModal").dataset.paper||"null");}catch(_){}
       if(a==="delete-paper-choice"){
@@ -1776,7 +1898,7 @@
     list.hidden=!suggestions.length;
   }
   function boot() {
-    load();addStyles();mount();bind();
+    load();addStyles();applyAppearance();watchSystemAppearance();mount();bind();
     window.addEventListener("stracker:results",onResults);
     window.addEventListener("stracker:sources",ev=>{diagnostics=ev.detail&&ev.detail.sources||[];if(activeTab==="sources")render();});
     window.addEventListener("stracker:tracker-check",ev=>{
