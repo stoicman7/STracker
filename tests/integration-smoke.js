@@ -819,6 +819,33 @@ assert.ok(html.includes("<h1>STracker</h1>") &&
   css.includes("max-width: none;") && css.includes("margin: 0;"),
   "The single STracker wordmark must remain in the left-aligned header.");
 assert.ok(workbench.includes("height:100dvh;display:flex;flex-direction:column;overflow:hidden;"), "The sidebar must use a viewport-sized flex layout.");
+assert.ok(workbench.includes('data-action="open-appearance"') &&
+  workbench.includes("function renderAppearanceDialog()") &&
+  workbench.includes("function openAppearanceDialog()") &&
+  workbench.includes('data-appearance-setting="theme"') &&
+  workbench.includes('data-appearance-reset') &&
+  workbench.includes('data.preferences.appearance=normalizeAppearance') &&
+  workbench.includes("watchSystemAppearance()"),
+  "Settings must expose a persistent appearance dialog with theme choices, reset and system preference support.");
+assert.ok(workbench.includes('theme:"light"') &&
+  workbench.includes('accent:"burgundy"') &&
+  workbench.includes('textSize:"standard"') &&
+  workbench.includes('density:"comfortable"') &&
+  workbench.includes('motion:"system"') &&
+  workbench.includes('contrast:false') &&
+  workbench.includes('localStorage.setItem(KEY, JSON.stringify(data))'),
+  "Appearance preferences must default to the current design and persist with the local workspace backup.");
+assert.ok(css.includes(':root[data-theme="dark"]') &&
+  css.includes(':root[data-theme="sepia"]') &&
+  css.includes(':root[data-accent="blue"]') &&
+  css.includes(':root[data-accent="green"]') &&
+  css.includes(':root[data-accent="violet"]') &&
+  css.includes(':root[data-accent="slate"]') &&
+  css.includes(':root[data-contrast="high"]') &&
+  css.includes(':root[data-density="compact"]') &&
+  css.includes(':root[data-motion="reduced"]') &&
+  css.includes(".swa-appearance-dialog"),
+  "Theme modes, accent palettes and accessibility/display options must have application-wide styles.");
 assert.ok(workbench.includes(".swa-side-nav{flex:1 1 auto;min-height:0;overflow-y:auto;"), "Only the navigation list should scroll.");
 assert.ok(workbench.includes(".swa-side-footer{flex:0 0 auto;"), "The Settings & Backup footer must remain fixed below the scrolling list.");
 
