@@ -81,6 +81,51 @@
   let data = fresh(), activeTab = null, activeReview = null, activeProject = null, activeNavigationKey = "scroll:#searchInput", searchResults = [], searchOrder = [], diagnostics = [];
   const libraryView = {status:"all",tag:"all",sort:"published-newest",favorite:"all"};
   let appearanceDarkPalettesExpanded=false;
+  const ACTIVE_VIEW_KEY = "stracker_active_view";
+
+  function normalizeActiveViewState(saved, workspace) {
+    if(!saved||typeof saved!=="object")return null;
+    const tabs=["favorites","library","projects","project","reviews","history","analytics","sources","settings"];
+    let activeTab=tabs.includes(saved.activeTab)?saved.activeTab:null;
+    let activeProject=null,activeReview=null;
+    const projects=Array.isArray(workspace&&workspace.projects)?workspace.projects:[];
+    const reviews=Array.isArray(workspace&&workspace.reviews)?workspace.reviews:[];
+    if(activeTab==="project"){
+      activeProject=projects.some(project=>project&&project.id===saved.activeProject)?saved.activeProject:null;
+      if(!activeProject)activeTab="projects";
+    }
+    if(activeTab==="reviews"&&reviews.some(review=>review&&review.id===saved.activeReview))activeReview=saved.activeReview;
+    const scrollKeys=["scroll:#searchInput","scroll:#advancedTrackButton","scroll:#results","scroll:#trackedTopics"];
+    const activeNavigationKey=activeTab
+      ?"tab:"+(activeTab==="project"?"projects":activeTab)
+      :(scrollKeys.includes(saved.activeNavigationKey)?saved.activeNavigationKey:"scroll:#searchInput");
+    const scrollY=Number(saved.scrollY);
+    return {
+      activeTab,activeReview,activeProject,activeNavigationKey,
+      scrollY:Number.isFinite(scrollY)&&scrollY>=0?Math.min(scrollY,1000000):null
+    };
+  }
+
+  function restoreActiveViewState() {
+    try {
+      const saved=JSON.parse(sessionStorage.getItem(ACTIVE_VIEW_KEY)||"null");
+      const restored=normalizeActiveViewState(saved,data);
+      if(!restored)return null;
+      activeTab=restored.activeTab;
+      activeReview=restored.activeReview;
+      activeProject=restored.activeProject;
+      activeNavigationKey=restored.activeNavigationKey;
+      return restored.scrollY;
+    } catch(_) { return null; }
+  }
+
+  function persistActiveViewState() {
+    try {
+      sessionStorage.setItem(ACTIVE_VIEW_KEY,JSON.stringify({
+        activeTab,activeReview,activeProject,activeNavigationKey,scrollY:window.scrollY||0
+      }));
+    } catch(_) {}
+  }
 
   function toast(msg) {
     let el = $("#swaToast");
@@ -619,6 +664,7 @@
         const workspace=$("#researchWorkbench");
         if(workspace)workspace.hidden=true;
         syncSidebarNavigation();
+        persistActiveViewState();
         target.scrollIntoView({behavior:"smooth",block:"start"});
         if(target.id==="searchInput")target.focus({preventScroll:true});
         closeMobileSidebar();
@@ -668,6 +714,7 @@
     updateSidebarCounts();
     if(activeTab)activeNavigationKey="tab:"+(activeTab==="project"?"projects":activeTab);
     syncSidebarNavigation();
+    persistActiveViewState();
     if(!activeTab){section.hidden=true;return;}
     section.hidden=false;
     const project=activeTab==="project"?projectById(activeProject):null;
@@ -1855,7 +1902,7 @@
       }
       else if(a==="storage-info"){const kb=(new Blob([JSON.stringify(data)]).size/1024).toFixed(1);alert("Approximate workspace size: "+kb+" KB\nPapers: "+data.library.length+"\nProjects: "+data.projects.length+"\nReviews: "+data.reviews.length+"\nSearches: "+data.history.length);}
       else if(a==="close")$("#swaModal").hidden=true;
-      else if(a==="close-workspace"){activeTab=null;activeProject=null;activeReview=null;activeNavigationKey="scroll:#searchInput";const section=$("#researchWorkbench");if(section)section.hidden=true;syncSidebarNavigation();}
+      else if(a==="close-workspace"){activeTab=null;activeProject=null;activeReview=null;activeNavigationKey="scroll:#searchInput";const section=$("#researchWorkbench");if(section)section.hidden=true;syncSidebarNavigation();persistActiveViewState();}
     });
     root.addEventListener("input",ev=>{
       if(ev.target.id==="swaLibSearch"){window.swaLibraryQuery=ev.target.value;const pos=ev.target.selectionStart;renderLibrary($("#swaPanel"),activeTab==="favorites");const f=$("#swaLibSearch");f.focus();f.setSelectionRange(pos,pos);}
@@ -1952,7 +1999,16 @@
     list.hidden=!suggestions.length;
   }
   function boot() {
-    load();addStyles();applyAppearance();watchSystemAppearance();mount();bind();
+    load();
+    const restoredScrollY=restoreActiveViewState();
+    if("scrollRestoration"in history)history.scrollRestoration="manual";
+    addStyles();applyAppearance();watchSystemAppearance();mount();bind();
+    window.addEventListener("pagehide",persistActiveViewState);
+    let activeViewScrollTimer=0;
+    window.addEventListener("scroll",()=>{
+      clearTimeout(activeViewScrollTimer);
+      activeViewScrollTimer=setTimeout(persistActiveViewState,140);
+    },{passive:true});
     window.addEventListener("stracker:results",onResults);
     window.addEventListener("stracker:sources",ev=>{diagnostics=ev.detail&&ev.detail.sources||[];if(activeTab==="sources")render();});
     window.addEventListener("stracker:tracker-check",ev=>{
@@ -1969,6 +2025,7 @@
     const observer=new MutationObserver(decorate);const results=$("#results");if(results)observer.observe(results,{childList:true,subtree:true});
     setInterval(monitor,60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")monitor();});
     render();decorate();
+    if(restoredScrollY!==null)requestAnimationFrame(()=>window.scrollTo(0,restoredScrollY));
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
 })();
