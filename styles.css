@@ -140,17 +140,7 @@
       gap: 16px;
     }
 
-    .header-science-mark {
-      display: block;
-      flex: 0 0 160px;
-      width: 160px;
-      height: 44px;
-      color: var(--line-strong);
-      opacity: 0.9;
-      pointer-events: none;
-    }
-
-    .header-brand {
+.header-brand {
       display: flex;
       align-items: center;
       min-width: 0;
@@ -187,11 +177,7 @@
       opacity: 0.85;
     }
 
-    @media (max-width: 1000px) {
-      .header-science-mark { display: none; }
-    }
-
-    /* =========================================================
+/* =========================================================
        MAIN
        ========================================================= */
 
@@ -1718,11 +1704,7 @@
         gap: 4px 12px;
       }
 
-      .header-science-mark {
-        display: none;
-      }
-
-      header h1 {
+header h1 {
         font-size: 22px;
       }
 
