@@ -1749,8 +1749,11 @@ assert.ok(html.includes('class="header-brand"') &&
   "The compact light masthead must show the two-part message without decorative header shapes and adapt cleanly to mobile.");
 assert.ok(workbench.includes(".swa-menu-toggle") &&
   workbench.includes("background:var(--paper-sunken)!important") &&
-  workbench.includes("color:var(--ink-soft)!important"),
-  "The mobile menu control must remain visible and readable on the light masthead.");
+  workbench.includes("color:var(--ink-soft)!important") &&
+  workbench.includes(".swa-menu-toggle{display:inline-flex;position:static") &&
+  workbench.includes("header{display:flex!important;align-items:center!important;gap:12px!important;padding:8px 14px!important}") &&
+  workbench.includes(".header-inner{flex:1 1 auto;min-width:0;min-height:30px;flex-wrap:wrap"),
+  "The mobile menu and STracker wordmark must occupy separate side-by-side header space without overlap.");
 assert.ok(workbench.includes(".swa-result-actions .swa-action-icon[data-tooltip]::after{top:calc(100% + 6px)") &&
   workbench.includes(".swa-toast{position:fixed;z-index:11000;top:18px;bottom:auto"),
   "Result tooltips must not cover publication links and toasts must stay clear of lower cards.");
