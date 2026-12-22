@@ -2201,6 +2201,87 @@ body { font-size: 1rem; }
   --paper:#15101a; --paper-raised:#211a29; --paper-sunken:#30243a; --ink:#f1edf5; --ink-soft:#d9d0e3; --ink-muted:#b5a8c2; --ink-faint:#8c7f9b; --line:#40334c; --line-strong:#574667; --shadow-color:0,0,0;
 }
 
+:root[data-theme="dark"][data-dark-palette="raven"] {
+  --paper:#07090c; --paper-raised:#10141a; --paper-sunken:#1a2029;
+  --ink:#f2f5f8; --ink-soft:#d5dce4; --ink-muted:#a6b1bf; --ink-faint:#7e8a99;
+  --line:#2c3541; --line-strong:#42505f; --shadow-color:0,0,0;
+}
+:root[data-theme="dark"][data-dark-palette="titanium"] {
+  --paper:#101316; --paper-raised:#1a2025; --paper-sunken:#252d35;
+  --ink:#f0f3f5; --ink-soft:#d2d9df; --ink-muted:#a8b2bc; --ink-faint:#808c97;
+  --line:#343e48; --line-strong:#4c5966; --shadow-color:0,0,0;
+}
+:root[data-theme="dark"][data-dark-palette="phantom"] {
+  --paper:#0b0911; --paper-raised:#15111d; --paper-sunken:#211a2c;
+  --ink:#f2eef8; --ink-soft:#d9d0e6; --ink-muted:#b2a7c3; --ink-faint:#8b7d9e;
+  --line:#393044; --line-strong:#51435f; --shadow-color:0,0,0;
+}
+:root[data-theme="dark"][data-dark-palette="bloodmoon"] {
+  --paper:#10090d; --paper-raised:#1b1118; --paper-sunken:#2a1922;
+  --ink:#f5edf0; --ink-soft:#e0ced5; --ink-muted:#bca5ae; --ink-faint:#967e88;
+  --line:#49303b; --line-strong:#654653; --shadow-color:0,0,0;
+}
+:root[data-theme="dark"][data-dark-palette="stealth"] {
+  --paper:#0a100d; --paper-raised:#131b16; --paper-sunken:#1e2a23;
+  --ink:#edf4ef; --ink-soft:#d0dfd5; --ink-muted:#a5baad; --ink-faint:#7e9888;
+  --line:#2e4337; --line-strong:#445c4c; --shadow-color:0,0,0;
+}
+:root[data-theme="dark"][data-dark-palette="arctic"] {
+  --paper:#0a1118; --paper-raised:#121f2b; --paper-sunken:#1f3040;
+  --ink:#edf5fc; --ink-soft:#d0dfeb; --ink-muted:#a7bdcf; --ink-faint:#7f99ad;
+  --line:#2b4053; --line-strong:#405a70; --shadow-color:0,0,0;
+}
+:root[data-theme="dark"][data-dark-palette="stormfront"] {
+  --paper:#10151c; --paper-raised:#1b2530; --paper-sunken:#2a3745;
+  --ink:#f0f4f8; --ink-soft:#d2dce7; --ink-muted:#aab8c7; --ink-faint:#8293a4;
+  --line:#364757; --line-strong:#4e6377; --shadow-color:0,0,0;
+}
+:root[data-theme="dark"][data-dark-palette="cinder"] {
+  --paper:#130e0b; --paper-raised:#201814; --paper-sunken:#2f241d;
+  --ink:#f5ede7; --ink-soft:#dccfc5; --ink-muted:#bba99c; --ink-faint:#938173;
+  --line:#46372d; --line-strong:#614c3e; --shadow-color:0,0,0;
+}
+:root[data-theme="dark"][data-dark-palette="deep-space"] {
+  --paper:#060811; --paper-raised:#0e1220; --paper-sunken:#191f33;
+  --ink:#f1f1fa; --ink-soft:#d6d7e8; --ink-muted:#a9acc8; --ink-faint:#8186a6;
+  --line:#303650; --line-strong:#485073; --shadow-color:0,0,0;
+}
+:root[data-theme="dark"][data-dark-palette="vanta"] {
+  --paper:#030405; --paper-raised:#090b0e; --paper-sunken:#14171b;
+  --ink:#f4f5f6; --ink-soft:#d7dadd; --ink-muted:#a9afb5; --ink-faint:#7f878f;
+  --line:#23292f; --line-strong:#39434c; --shadow-color:0,0,0;
+}
+:root[data-theme="dark"][data-dark-palette="sapphire"] {
+  --paper:#07101b; --paper-raised:#0e1b2b; --paper-sunken:#172b42;
+  --ink:#edf4fd; --ink-soft:#cddbea; --ink-muted:#a4bbd5; --ink-faint:#7b95b0;
+  --line:#293f59; --line-strong:#3e5d7d; --shadow-color:0,0,0;
+}
+:root[data-theme="dark"][data-dark-palette="blacktop"] {
+  --paper:#0d100f; --paper-raised:#171c19; --paper-sunken:#252c27;
+  --ink:#f0f3f0; --ink-soft:#d0d9d2; --ink-muted:#a8b6ac; --ink-faint:#818e85;
+  --line:#333d36; --line-strong:#4b5a4f; --shadow-color:0,0,0;
+}
+:root[data-theme="dark"][data-dark-palette="obsidian-bronze"] {
+  --paper:#100e0a; --paper-raised:#1b1811; --paper-sunken:#2a2418;
+  --ink:#f4f0e6; --ink-soft:#ded5c0; --ink-muted:#b7aa8c; --ink-faint:#918369;
+  --line:#433a2a; --line-strong:#5e5138; --shadow-color:0,0,0;
+}
+:root[data-theme="dark"][data-dark-palette="glacier"] {
+  --paper:#0a1417; --paper-raised:#122125; --paper-sunken:#1e343a;
+  --ink:#edf5f5; --ink-soft:#d0e0e1; --ink-muted:#a2bfc1; --ink-faint:#78999c;
+  --line:#2b4448; --line-strong:#416168; --shadow-color:0,0,0;
+}
+:root[data-theme="dark"][data-dark-palette="nightshift"] {
+  --paper:#0d0c12; --paper-raised:#191722; --paper-sunken:#262332;
+  --ink:#f1eef7; --ink-soft:#d9d4e4; --ink-muted:#b0a9c1; --ink-faint:#89829d;
+  --line:#3a3548; --line-strong:#534b66; --shadow-color:0,0,0;
+}
+:root[data-theme="dark"][data-dark-palette="abyssal"] {
+  --paper:#050e13; --paper-raised:#0c1b22; --paper-sunken:#152c35;
+  --ink:#edf5f7; --ink-soft:#d0e0e3; --ink-muted:#a4bdc3; --ink-faint:#78979d;
+  --line:#29434a; --line-strong:#3d606a; --shadow-color:0,0,0;
+}
+
 /* Rebalance fixed-color status and tag chips for dark surfaces. */
 :root[data-theme="dark"] .swa-tag-color-0 { background:rgba(95,145,205,.17)!important; border-color:rgba(130,175,225,.30)!important; color:#b7d4f5!important; }
 :root[data-theme="dark"] .swa-tag-color-1 { background:rgba(190,105,105,.17)!important; border-color:rgba(215,135,135,.30)!important; color:#f0b9b9!important; }
@@ -2243,6 +2324,22 @@ body { font-size: 1rem; }
 .swa-dark-preview-forest { --preview-page:#0d1511; --preview-surface:#15211a; --preview-sunken:#213128; --preview-border:#435b4a; --preview-accent:#b86a65; }
 .swa-dark-preview-ocean { --preview-page:#09151a; --preview-surface:#102129; --preview-sunken:#18323a; --preview-border:#3d5c64; --preview-accent:#b86a65; }
 .swa-dark-preview-plum { --preview-page:#15101a; --preview-surface:#211a29; --preview-sunken:#30243a; --preview-border:#574667; --preview-accent:#b86a65; }
+.swa-dark-preview-raven { --preview-page:#07090c; --preview-surface:#10141a; --preview-sunken:#1a2029; --preview-border:#42505f; --preview-accent:#b86a65; }
+.swa-dark-preview-titanium { --preview-page:#101316; --preview-surface:#1a2025; --preview-sunken:#252d35; --preview-border:#4c5966; --preview-accent:#b86a65; }
+.swa-dark-preview-phantom { --preview-page:#0b0911; --preview-surface:#15111d; --preview-sunken:#211a2c; --preview-border:#51435f; --preview-accent:#b86a65; }
+.swa-dark-preview-bloodmoon { --preview-page:#10090d; --preview-surface:#1b1118; --preview-sunken:#2a1922; --preview-border:#654653; --preview-accent:#b86a65; }
+.swa-dark-preview-stealth { --preview-page:#0a100d; --preview-surface:#131b16; --preview-sunken:#1e2a23; --preview-border:#445c4c; --preview-accent:#b86a65; }
+.swa-dark-preview-arctic { --preview-page:#0a1118; --preview-surface:#121f2b; --preview-sunken:#1f3040; --preview-border:#405a70; --preview-accent:#b86a65; }
+.swa-dark-preview-stormfront { --preview-page:#10151c; --preview-surface:#1b2530; --preview-sunken:#2a3745; --preview-border:#4e6377; --preview-accent:#b86a65; }
+.swa-dark-preview-cinder { --preview-page:#130e0b; --preview-surface:#201814; --preview-sunken:#2f241d; --preview-border:#614c3e; --preview-accent:#b86a65; }
+.swa-dark-preview-deep-space { --preview-page:#060811; --preview-surface:#0e1220; --preview-sunken:#191f33; --preview-border:#485073; --preview-accent:#b86a65; }
+.swa-dark-preview-vanta { --preview-page:#030405; --preview-surface:#090b0e; --preview-sunken:#14171b; --preview-border:#39434c; --preview-accent:#b86a65; }
+.swa-dark-preview-sapphire { --preview-page:#07101b; --preview-surface:#0e1b2b; --preview-sunken:#172b42; --preview-border:#3e5d7d; --preview-accent:#b86a65; }
+.swa-dark-preview-blacktop { --preview-page:#0d100f; --preview-surface:#171c19; --preview-sunken:#252c27; --preview-border:#4b5a4f; --preview-accent:#b86a65; }
+.swa-dark-preview-obsidian-bronze { --preview-page:#100e0a; --preview-surface:#1b1811; --preview-sunken:#2a2418; --preview-border:#5e5138; --preview-accent:#b86a65; }
+.swa-dark-preview-glacier { --preview-page:#0a1417; --preview-surface:#122125; --preview-sunken:#1e343a; --preview-border:#416168; --preview-accent:#b86a65; }
+.swa-dark-preview-nightshift { --preview-page:#0d0c12; --preview-surface:#191722; --preview-sunken:#262332; --preview-border:#534b66; --preview-accent:#b86a65; }
+.swa-dark-preview-abyssal { --preview-page:#050e13; --preview-surface:#0c1b22; --preview-sunken:#152c35; --preview-border:#3d606a; --preview-accent:#b86a65; }
 @media (max-width: 800px) {
   .swa-dark-palette-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
   .swa-dark-palette-option { min-height:82px; padding:8px; }

@@ -40,7 +40,7 @@
   function normalizeAppearance(value) {
     const appearance=Object.assign({},DEFAULT_APPEARANCE,value||{});
     if(!["light","dark","system","sepia"].includes(appearance.theme))appearance.theme=DEFAULT_APPEARANCE.theme;
-    if(!["charcoal","black","onyx","obsidian","midnight","graphite","carbon","slate","espresso","burgundy","forest","ocean","plum"].includes(appearance.darkPalette))appearance.darkPalette=DEFAULT_APPEARANCE.darkPalette;
+    if(!["charcoal","black","onyx","obsidian","midnight","graphite","carbon","slate","espresso","burgundy","forest","ocean","plum","raven","titanium","phantom","bloodmoon","stealth","arctic","stormfront","cinder","deep-space","vanta","sapphire","blacktop","obsidian-bronze","glacier","nightshift","abyssal"].includes(appearance.darkPalette))appearance.darkPalette=DEFAULT_APPEARANCE.darkPalette;
     if(!["burgundy","blue","green","violet","slate"].includes(appearance.accent))appearance.accent=DEFAULT_APPEARANCE.accent;
     if(!["small","standard","large"].includes(appearance.textSize))appearance.textSize=DEFAULT_APPEARANCE.textSize;
     if(!["comfortable","compact"].includes(appearance.density))appearance.density=DEFAULT_APPEARANCE.density;
@@ -966,7 +966,23 @@
       ["burgundy","Burgundy Noir","Subtle wine undertone"],
       ["forest","Forest Night","Muted deep green"],
       ["ocean","Deep Ocean","Dark teal-blue"],
-      ["plum","Aubergine","Subtle dark plum"]
+      ["plum","Aubergine","Subtle dark plum"],
+      ["raven","Raven","Near-black graphite with cold steel depth."],
+      ["titanium","Titanium","Industrial gunmetal with crisp silver contrast."],
+      ["phantom","Phantom","Stealth black with restrained violet undertones."],
+      ["bloodmoon","Blood Moon","Deep oxblood shadows with muted wine surfaces."],
+      ["stealth","Stealth Ops","Tactical black with quiet field-green layers."],
+      ["arctic","Arctic Ops","Cold navy steel with clear, icy contrast."],
+      ["stormfront","Stormfront","Storm-grey layers with a hard blue edge."],
+      ["cinder","Cinder","Charred black with warm ash and ember tones."],
+      ["deep-space","Deep Space","Almost-black indigo with cosmic blue depth."],
+      ["vanta","Vanta","Ultra-deep black with minimal, precise surfaces."],
+      ["sapphire","Sapphire Protocol","Blackened sapphire with rich midnight-blue layers."],
+      ["blacktop","Blacktop","Asphalt black with subtle tactical-grey surfaces."],
+      ["obsidian-bronze","Obsidian Bronze","Black stone with restrained antique-bronze warmth."],
+      ["glacier","Glacier","Deep polar teal with cold, glassy contrast."],
+      ["nightshift","Nightshift","Noir charcoal with a subtle midnight-violet cast."],
+      ["abyssal","Abyssal","Deep-sea black with dark teal undertones."]
     ];
     const visibleDarkPaletteChoices=appearanceDarkPalettesExpanded
       ? darkPaletteChoices

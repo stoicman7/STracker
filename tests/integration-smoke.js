@@ -912,6 +912,13 @@ assert.ok(css.includes(':root[data-theme="dark"][data-dark-palette="black"]') &&
   css.includes('.swa-dark-palette-toggle') &&
   css.includes('.swa-dark-palette-picker'),
   "Each dark finish must have a dedicated palette and the interface's fixed-color chips must remain legible.");
+const addedDarkPaletteIds = ["raven","titanium","phantom","bloodmoon","stealth","arctic","stormfront","cinder","deep-space","vanta","sapphire","blacktop","obsidian-bronze","glacier","nightshift","abyssal"];
+for (const paletteId of addedDarkPaletteIds) {
+  assert.ok(workbench.includes('"'+paletteId+'"') &&
+    css.includes(':root[data-theme="dark"][data-dark-palette="'+paletteId+'"]') &&
+    css.includes('.swa-dark-preview-'+paletteId),
+    "The "+paletteId+" dark finish must be selectable, styled and previewed.");
+}
 
 assert.ok(workbench.includes('data-action="open-appearance"') &&
   workbench.includes("function renderAppearanceDialog()") &&
